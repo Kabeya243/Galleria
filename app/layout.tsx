@@ -129,7 +129,7 @@ export default async function RootLayout({
     signedIn = false;
   }
   return (
-    <html lang="en" className={`${fraunces.variable} ${dmSans.variable} ${playfair.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html lang="en" translate="no" className={`${fraunces.variable} ${dmSans.variable} ${playfair.variable} ${manrope.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <PwaRegister />

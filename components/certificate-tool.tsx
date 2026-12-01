@@ -112,16 +112,16 @@ type TemplateMeta = {
 };
 
 const TEMPLATES: TemplateMeta[] = [
-  { id: "classic", name: "Classic", blurb: "Centred, formal, double rule: the traditional certificate.", align: "center", bg: "#fdfdfc", ink: "#1a1a1a", muted: "#666666", accent: "#111111", ornament: "none", details: "stack", kickerSpacing: "0.22em", titleSize: 30 },
-  { id: "minimal", name: "Minimal", blurb: "Quiet and spare: small type, wide margins, one thin rule.", align: "left", bg: "#fdfdfc", ink: "#1a1a1a", muted: "#666666", accent: "#1a1a1a", ornament: "none", details: "stack", kickerSpacing: "0.18em", titleSize: 26 },
-  { id: "gallery", name: "Gallery", blurb: "The work leads: large image, generous title, gallery-label details.", align: "center", bg: "#fdfdfc", ink: "#1a1a1a", muted: "#666666", accent: "#111111", ornament: "none", details: "stack", kickerSpacing: "0.22em", titleSize: 30 },
-  { id: "heritage", name: "Heritage", blurb: "Warm ivory paper, double black rule, corner flourishes and a wax seal.", align: "center", bg: "#faf6ec", ink: "#2b2416", muted: "#7a6a45", accent: "#111111", ornament: "corners", details: "stack", kickerSpacing: "0.3em", titleSize: 30 },
-  { id: "modern", name: "Modern", blurb: "Left-aligned, thick black top bar, bold grotesque type, details in two columns.", align: "left", bg: "#ffffff", ink: "#111111", muted: "#555555", accent: "#111111", ornament: "topbar", details: "grid", kickerSpacing: "0.2em", titleSize: 32 },
-  { id: "noir", name: "Atelier Noir", blurb: "Charcoal sheet, light type: the certificate as a dark gallery wall.", align: "center", bg: "#111111", ink: "#f5f5f5", muted: "#a3a3a3", accent: "#f5f5f5", ornament: "none", details: "stack", kickerSpacing: "0.3em", titleSize: 30 },
-  { id: "deco", name: "Deco", blurb: "A row of black diamonds, wide letterspacing, double rule: geometry, not clutter.", align: "center", bg: "#fdfdfc", ink: "#1a1a1a", muted: "#666666", accent: "#111111", ornament: "diamonds", details: "stack", kickerSpacing: "0.34em", titleSize: 30 },
-  { id: "monogram", name: "Monogram", blurb: "The artist's initial as a pale watermark behind the title, hairline frame.", align: "center", bg: "#fdfdfc", ink: "#1a1a1a", muted: "#666666", accent: "#111111", ornament: "watermark", details: "stack", kickerSpacing: "0.22em", titleSize: 30 },
-  { id: "ledger", name: "Ledger", blurb: "An archival ledger: ruled lines, typewriter details, an ORIGINAL stamp box.", align: "left", bg: "#fbfaf6", ink: "#22201a", muted: "#6b6558", accent: "#22201a", ornament: "ruled", details: "stack", kickerSpacing: "0.12em", titleSize: 26 },
-  { id: "ribbon", name: "Ribbon", blurb: "A black band across the top and a seal circle: the certificate as an award.", align: "center", bg: "#fdfdfc", ink: "#1a1a1a", muted: "#666666", accent: "#111111", ornament: "band", details: "stack", kickerSpacing: "0.22em", titleSize: 30 },
+  { id: "classic", name: "Classic Gold", blurb: "Ivory paper, gold rules, centred and formal: the classic certificate, dressed for a gallery wall.", align: "center", bg: "#fbf7ee", ink: "#231f18", muted: "#8a7a55", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
+  { id: "minimal", name: "Minimal Ivory", blurb: "Quiet luxury: wide margins, small type, one gold hairline.", align: "left", bg: "#fdfbf6", ink: "#1f1d1a", muted: "#8a8172", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 26 },
+  { id: "gallery", name: "Gallery Ivory", blurb: "The work leads: large image, generous title, gallery label details on ivory.", align: "center", bg: "#fbf9f4", ink: "#1c1a17", muted: "#7a7264", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
+  { id: "heritage", name: "Heritage Gold", blurb: "Warm champagne paper, gold corner flourishes and a wax seal.", align: "center", bg: "#f7efdc", ink: "#2b2416", muted: "#7a6a45", accent: "#b08d3e", ornament: "corners", details: "stack", kickerSpacing: "0.3em", titleSize: 30 },
+  { id: "modern", name: "Modern Graphite", blurb: "Left aligned, black top bar, gold details in two columns: graphite and gold.", align: "left", bg: "#f6f3ec", ink: "#111111", muted: "#5c5648", accent: "#b08d3e", ornament: "topbar", details: "grid", kickerSpacing: "0.22em", titleSize: 32 },
+  { id: "noir", name: "Atelier Noir", blurb: "Charcoal sheet, ivory type, gold rules: the certificate as a dark gallery wall.", align: "center", bg: "#141210", ink: "#f5f2eb", muted: "#c9b896", accent: "#c9a227", ornament: "none", details: "stack", kickerSpacing: "0.32em", titleSize: 30 },
+  { id: "deco", name: "Deco Gold", blurb: "Gold diamonds, wide letterspacing, double gold rule: geometry, not clutter.", align: "center", bg: "#fbf6ea", ink: "#221d12", muted: "#8a7a55", accent: "#b08d3e", ornament: "diamonds", details: "stack", kickerSpacing: "0.34em", titleSize: 30 },
+  { id: "monogram", name: "Monogram", blurb: "The artist's initial as a pale watermark behind the title, gold hairline frame.", align: "center", bg: "#fbf9f2", ink: "#1f1c16", muted: "#7a7264", accent: "#b08d3e", ornament: "watermark", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
+  { id: "ledger", name: "Ledger", blurb: "An archival ledger on cream paper: ruled lines, typewriter details, an ORIGINAL stamp.", align: "left", bg: "#f8f5ec", ink: "#2a261d", muted: "#6b6558", accent: "#b08d3e", ornament: "ruled", details: "stack", kickerSpacing: "0.12em", titleSize: 26 },
+  { id: "ribbon", name: "Ribbon Royal", blurb: "A gold band across the top and a seal: the certificate as an award.", align: "center", bg: "#fdfaf3", ink: "#1e1a14", muted: "#7a7264", accent: "#b08d3e", ornament: "band", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
 ];
 
 const TEMPLATE_IDS = TEMPLATES.map((item) => item.id) as TemplateId[];
@@ -284,6 +284,10 @@ function TemplateMini({ item }: { item: TemplateMeta }) {
   );
   return (
     <span className="cert-tpl-mini" style={{ background: item.bg }}>
+      {/* Every miniature carries the hairline gold frame of the real
+          sheet, so each thumbnail reads as a small certificate, not an
+          abstract swatch. */}
+      <span className="mini-frame" style={{ borderColor: item.accent }} />
       {item.ornament === "topbar" && <span className="mini-topbar" style={{ background: item.ink }} />}
       {item.ornament === "band" && <span className="mini-band" style={{ background: item.accent }} />}
       {item.ornament === "diamonds" && (
@@ -295,7 +299,6 @@ function TemplateMini({ item }: { item: TemplateMeta }) {
       )}
       {item.ornament === "corners" && (
         <>
-          <span className="mini-frame" style={{ borderColor: item.accent }} />
           <span className="mini-frame inner" style={{ borderColor: item.accent }} />
           <span className="mini-corner tl" style={{ borderColor: item.accent }} />
           <span className="mini-corner tr" style={{ borderColor: item.accent }} />
@@ -308,11 +311,15 @@ function TemplateMini({ item }: { item: TemplateMeta }) {
           A
         </span>
       )}
-      {item.id === "noir" && <span className="mini-frame" style={{ borderColor: item.accent, opacity: 0.45 }} />}
-      {item.id === "monogram" && <span className="mini-frame" style={{ borderColor: item.ink, opacity: 0.4 }} />}
       <span className={`cert-tpl-mini-body${left ? " left" : ""}`}>
         {item.id === "gallery" && (
-          <span className="mini-img" style={{ background: `${item.ink}14`, borderColor: `${item.ink}33` }} />
+          <span
+            className="mini-img"
+            style={{
+              background: `linear-gradient(135deg, ${item.ink}30, ${item.accent}55, ${item.ink}22)`,
+              borderColor: `${item.ink}33`,
+            }}
+          />
         )}
         {kicker}
         {title}
@@ -331,6 +338,7 @@ function TemplateMini({ item }: { item: TemplateMeta }) {
         ) : (
           stack
         )}
+        <span className="mini-sig" style={{ background: item.ink }} />
         {(item.id === "classic" || item.id === "deco") && (
           <span className="mini-double-rule" style={{ borderColor: item.accent }} />
         )}
@@ -393,6 +401,8 @@ export default function CertificateTool({
   }, []);
   // Sheet fit: the live preview is scaled down (never up) so the whole
   // studio fits the viewport without scrolling — see the effect below.
+  const workspaceRef = useRef<HTMLElement | null>(null);
+  const hintRef = useRef<HTMLParagraphElement | null>(null);
   const scalerRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [sheetScale, setSheetScale] = useState(1);
@@ -458,19 +468,20 @@ export default function CertificateTool({
     }).catch(() => setQrError(true));
   }, [payload]);
 
-  // Fit the sheet inside the workspace on desktop: measure the width
-  // the workspace actually gives the sheet and scale it to fill that
-  // width (never down below its natural size more than needed, and
-  // never up beyond 1.25x, so the preview stays sharp and legible).
-  // Height is NOT a constraint any more: the workspace scrolls
-  // vertically inside itself, so the sheet renders large and the
-  // reader scrolls the panel to see the whole page. Below 900 px the
-  // columns stack and the sheet keeps its natural size (scale 1, no
-  // wrapper height).
+  // Fit the whole sheet inside the workspace on desktop: the sheet is
+  // scaled to fit BOTH the available width AND the available height of
+  // the workspace (the hint line, the workspace padding, the grid gap
+  // and the scaler padding all come off the height first), never above
+  // 1.25x, so the live preview is fully visible at once with no
+  // scrolling in the workspace. The form panel keeps its own internal
+  // scroll. On short screens the sheet shrinks to fit the height
+  // rather than scrolling. Below 900 px the columns stack and the
+  // sheet keeps its natural size (scale 1, no wrapper height).
   useEffect(() => {
     const scaler = scalerRef.current;
     const sheet = sheetRef.current;
-    if (!scaler || !sheet) return;
+    const workspace = workspaceRef.current;
+    if (!scaler || !sheet || !workspace) return;
     const measure = () => {
       if (!window.matchMedia("(min-width: 901px)").matches) {
         setSheetScale(1);
@@ -480,17 +491,19 @@ export default function CertificateTool({
       const naturalW = sheet.offsetWidth;
       const naturalH = sheet.offsetHeight;
       const availW = scaler.clientWidth;
-      if (!naturalW || !naturalH || !availW) return;
+      const hintH = hintRef.current ? hintRef.current.offsetHeight : 0;
+      // Workspace padding (18 top + 18 bottom), the grid gap (14) and
+      // the scaler's bottom padding (24) all come off the height.
+      const availH = workspace.clientHeight - 36 - 14 - hintH - 24;
+      if (!naturalW || !naturalH || !availW || availH <= 0) return;
       setSheetHeight(naturalH);
-      // Width only: the panel scrolls vertically, so the sheet is
-      // scaled to fill the panel width (up to 1.25x for legibility)
-      // instead of being shrunk to fit the panel height.
-      setSheetScale(Math.min(1.25, availW / naturalW));
+      setSheetScale(Math.min(1.25, availW / naturalW, availH / naturalH));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(scaler);
     observer.observe(sheet);
+    observer.observe(workspace);
     return () => observer.disconnect();
   }, []);
 
@@ -953,7 +966,7 @@ export default function CertificateTool({
                 <span>Accents</span>
                 <span className="cert-checks">
                   <label>
-                    <input type="checkbox" checked={cfg.blackAccent} onChange={(event) => set("blackAccent", event.target.checked)} /> Black accent
+                    <input type="checkbox" checked={cfg.blackAccent} onChange={(event) => set("blackAccent", event.target.checked)} /> Gold accent
                   </label>
                   <label>
                     <input type="checkbox" checked={cfg.showImage} disabled={!cfg.imageUrl} onChange={(event) => set("showImage", event.target.checked)} /> Show artwork image
@@ -968,9 +981,9 @@ export default function CertificateTool({
         </aside>
 
         {/* -- Live preview (workspace) ---------------------------------------- */}
-        <section className="cert-workspace">
-          <p className="cert-workspace-hint">
-            Live preview: {template.name} · {cfg.paperSize} {cfg.orientation}. What you see here is what prints and what the PDF contains, on one page. Every change in the form appears here at once. Scroll inside this panel to see the whole sheet.
+        <section className="cert-workspace" ref={workspaceRef}>
+          <p className="cert-workspace-hint" ref={hintRef}>
+            Live preview: {template.name} · {cfg.paperSize} {cfg.orientation}. What you see here is what prints and what the PDF contains, on one page. Every change in the form appears here at once.
           </p>
           <div
             className="cert-sheet-scaler"

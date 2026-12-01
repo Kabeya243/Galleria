@@ -152,16 +152,16 @@
 
 /* Desktop: the studio fills the viewport (same 100dvh - 300px frame the
    Atelier editor uses: the app topbar, the page header and this tool's
-   own topbar sit above it). Both panels scroll inside themselves with
-   hidden scrollbars on the form; the workspace scrolls vertically
-   inside itself too, so the sheet renders large (scaled to the panel
-   width, up to 1.25x) instead of being shrunk to fit the panel
-   height. Below 900 px the two columns stack and everything flows
-   naturally again. */
+   own topbar sit above it). The form panel scrolls inside itself with
+   a hidden scrollbar; the workspace does NOT scroll: the sheet is
+   scaled to fit both the workspace width and its height (see the
+   measuring effect in certificate-tool.tsx), so the whole certificate
+   is visible at once. Below 900 px the two columns stack and
+   everything flows naturally again. */
 @media (min-width: 901px) {
   .certificate-scope .cert-layout {
     height: calc(100dvh - 300px);
-    min-height: 620px;
+    min-height: 560px;
     align-items: stretch;
   }
 
@@ -177,14 +177,13 @@
 
   .certificate-scope .cert-workspace {
     min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
   }
 
   .certificate-scope .cert-sheet-scaler {
-    flex: 1 0 auto;
+    flex: none;
     min-height: 0;
     display: flex;
     justify-content: center;
@@ -338,10 +337,11 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 78px;
+  height: 84px;
   border: 1px solid var(--line);
   border-radius: 4px;
   overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
 }
 
 .certificate-scope .cert-tpl-mini-body {
@@ -459,11 +459,21 @@
   position: absolute;
   inset: 3px;
   border: 1px solid;
+  opacity: 0.55;
   pointer-events: none;
 }
 
 .certificate-scope .mini-frame.inner {
   inset: 5px;
+  opacity: 0.35;
+}
+
+/* Signature line at the foot of the miniature, like the real sheet. */
+.certificate-scope .mini-sig {
+  width: 34%;
+  height: 1px;
+  opacity: 0.65;
+  margin-top: 1px;
 }
 
 .certificate-scope .mini-corner {

@@ -988,17 +988,19 @@ def _export(format_name: str, project: dict, request: Request):
 # (fetch_image); a missing image is skipped, never fatal.
 
 _CERT_TEMPLATES = {
-    # id: (align, kicker_spacing, title_size, ornament)
-    "classic": ("center", 3.0, 30, "double-rule"),
-    "minimal": ("left", 2.0, 26, "thin-rule"),
-    "gallery": ("center", 3.0, 30, "double-rule"),
-    "heritage": ("center", 3.5, 30, "corners"),
-    "modern": ("left", 2.5, 32, "top-bar"),
-    "noir": ("center", 3.5, 30, "gold-rule"),
-    "deco": ("center", 4.0, 30, "diamonds"),
-    "monogram": ("center", 3.0, 30, "watermark"),
-    "ledger": ("left", 1.5, 26, "ruled"),
-    "ribbon": ("center", 3.0, 30, "band"),
+    # id: (align, kicker_spacing, title_size, ornament, paper_bg, ink, muted, accent)
+    # Luxury paper tones (ivory, champagne, cream, charcoal) with a gold
+    # accent throughout, matching the Certificate Studio templates.
+    "classic": ("center", 3.0, 30, "double-rule", "#fbf7ee", "#231f18", "#8a7a55", "#b08d3e"),
+    "minimal": ("left", 2.0, 26, "thin-rule", "#fdfbf6", "#1f1d1a", "#8a8172", "#b08d3e"),
+    "gallery": ("center", 3.0, 30, "double-rule", "#fbf9f4", "#1c1a17", "#7a7264", "#b08d3e"),
+    "heritage": ("center", 3.5, 30, "corners", "#f7efdc", "#2b2416", "#7a6a45", "#b08d3e"),
+    "modern": ("left", 2.5, 32, "top-bar", "#f6f3ec", "#111111", "#5c5648", "#b08d3e"),
+    "noir": ("center", 3.5, 30, "gold-rule", "#141210", "#f5f2eb", "#c9b896", "#c9a227"),
+    "deco": ("center", 4.0, 30, "diamonds", "#fbf6ea", "#221d12", "#8a7a55", "#b08d3e"),
+    "monogram": ("center", 3.0, 30, "watermark", "#fbf9f2", "#1f1c16", "#7a7264", "#b08d3e"),
+    "ledger": ("left", 1.5, 26, "ruled", "#f8f5ec", "#2a261d", "#6b6558", "#b08d3e"),
+    "ribbon": ("center", 3.0, 30, "band", "#fdfaf3", "#1e1a14", "#7a7264", "#b08d3e"),
 }
 
 
@@ -1023,12 +1025,12 @@ def export_certificate_pdf(cfg):
     landscape = str(cfg.get("orientation", "portrait")) == "landscape"
     page_w, page_h = (841.89, 595.27) if paper == "A4" and landscape else (595.27, 841.89) if paper == "A4" else (792.0, 612.0) if landscape else (612.0, 792.0)
     template = str(cfg.get("template", "classic"))
-    align, kicker_spacing, title_size, ornament = _CERT_TEMPLATES.get(template, _CERT_TEMPLATES["classic"])
-    gold = "#b08d3e" if cfg.get("goldAccent", True) else "#1a1a1a"
+    align, kicker_spacing, title_size, ornament, paper_bg, ink, muted, accent = _CERT_TEMPLATES.get(template, _CERT_TEMPLATES["classic"])
+    # The gold accent follows the same toggle as the on-screen preview
+    # (blackAccent in the studio config): off means the template ink
+    # takes the accent's place everywhere gold would appear.
+    gold = accent if cfg.get("blackAccent", True) else ink
     dark = template == "noir"
-    ink = "#f5f2eb" if dark else "#1a1a1a"
-    muted = "#c9b896" if dark else "#666666"
-    paper_bg = "#141210" if dark else "#fdfdfc"
     border = str(cfg.get("border", "double"))
     margin = 54.0
     inner_w = page_w - margin * 2

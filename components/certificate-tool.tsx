@@ -164,6 +164,11 @@ function formatIssueDate(iso: string): string {
   return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
+// Fallback place of issue when the browser location is unavailable:
+// the artist's home base. After mount, the live default is replaced by
+// the detected city when geolocation + reverse-geocoding succeed.
+const FALLBACK_PLACE = "Kampala, Uganda";
+
 function configForArtwork(artwork: CertificateArtwork, artistName: string): CertificateConfig {
   return {
     artworkId: artwork.id,
@@ -177,7 +182,7 @@ function configForArtwork(artwork: CertificateArtwork, artistName: string): Cert
     editionSize: "1",
     priceUsd: "",
     issueDate: todayIso(),
-    place: "Kampala, Uganda",
+    place: FALLBACK_PLACE,
     signatureName: artwork.artist || artistName,
     signatureText: "",
     certificateId: generateCertificateId(),
@@ -208,7 +213,7 @@ function configForBlank(artistName: string): CertificateConfig {
     editionSize: "1",
     priceUsd: "",
     issueDate: todayIso(),
-    place: "Kampala, Uganda",
+    place: FALLBACK_PLACE,
     signatureName: artistName,
     signatureText: "",
     certificateId: generateCertificateId(),
@@ -399,6 +404,68 @@ export default function CertificateTool({
   useEffect(() => {
     setVerifyOrigin(window.location.origin);
   }, []);
+  // Detected place of issue ("City, Country") from the browser location.
+  // Refs, not state: the value is only read when a fresh certificate is
+  // built or when detection completes, and the cfg update re-renders.
+  const detectedPlaceRef = useRef<string | null>(null);
+  // True once the place no longer holds the fresh default: the artist
+  // typed a place by hand, or a saved certificate was loaded. Detection
+  // never overwrites a locked place.
+  const placeLockedRef = useRef(false);
+  // True while the place field shows the auto-detected location (drives
+  // the hint under the field; cleared as soon as the artist edits it).
+  const [placeDetected, setPlaceDetected] = useState(false);
+
+  // Default place of issue from the artist's actual location: after
+  // mount, ask the browser for the position (one permission prompt),
+  // reverse-geocode it to "City, Country" via OpenStreetMap Nominatim,
+  // and fill the place field with it, only while the field still holds
+  // the fresh default. Denial, timeout or any failure keeps the fallback
+  // (the artist's home base, "Kampala, Uganda"). The form stays usable
+  // from the first render; the place updates in place if detection
+  // succeeds.
+  useEffect(() => {
+    if (!("geolocation" in navigator)) return;
+    let cancelled = false;
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude } = position.coords;
+          const controller = new AbortController();
+          const timer = window.setTimeout(() => controller.abort(), 8000);
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&zoom=10`,
+            { signal: controller.signal, headers: { Accept: "application/json" } },
+          );
+          window.clearTimeout(timer);
+          if (!res.ok || cancelled || placeLockedRef.current) return;
+          const json = (await res.json()) as { address?: Record<string, string> };
+          const address = json?.address ?? {};
+          const city =
+            address.city || address.town || address.village || address.municipality || address.county || "";
+          const country = address.country || "";
+          const detected = [city, country].filter(Boolean).join(", ");
+          if (!detected || cancelled) return;
+          detectedPlaceRef.current = detected;
+          setCfg((prev) => {
+            if (!prev) return prev;
+            if (prev.place !== FALLBACK_PLACE && prev.place.trim() !== "") return prev;
+            return { ...prev, place: detected };
+          });
+          setPlaceDetected(true);
+        } catch {
+          // Reverse-geocoding failed: keep the fallback place.
+        }
+      },
+      () => {
+        // Geolocation denied, unavailable or timed out: keep the fallback.
+      },
+      { timeout: 10000, maximumAge: 600000 },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   // Sheet fit: the live preview is scaled down (never up) so the whole
   // studio fits the viewport without scrolling — see the effect below.
   const workspaceRef = useRef<HTMLElement | null>(null);
@@ -521,6 +588,12 @@ export default function CertificateTool({
   }
 
   const set = <K extends keyof CertificateConfig>(key: K, value: CertificateConfig[K]) => {
+    // A place typed by hand belongs to the artist: lock it so the
+    // location detection never overwrites it.
+    if (key === "place") {
+      placeLockedRef.current = true;
+      setPlaceDetected(false);
+    }
     setCfg((prev) => (prev ? { ...prev, [key]: value } : prev));
     setIssueMsg(null);
     setIssueError(null);
@@ -538,12 +611,18 @@ export default function CertificateTool({
     }
     const artwork = artworks.find((item) => item.id === artworkId);
     if (!artwork) return;
+    // A fresh certificate starts from the detected location when it is
+    // already known, otherwise from the fallback; the detection fills
+    // it in when it completes.
+    const detected = detectedPlaceRef.current;
+    placeLockedRef.current = false;
+    setPlaceDetected(detected !== null);
     setCfg((prev) => {
       if (!prev) return prev;
       // A new artwork starts a fresh certificate: prefill from its record
       // and mint a new ID; the design choices stay as the artist set them.
       const fresh = configForArtwork(artwork, artistName);
-      return { ...prev, ...fresh, template: prev.template, paperSize: prev.paperSize, orientation: prev.orientation, border: prev.border, blackAccent: prev.blackAccent, showImage: prev.showImage, verificationNote: prev.verificationNote };
+      return { ...prev, ...fresh, ...(detected ? { place: detected } : {}), template: prev.template, paperSize: prev.paperSize, orientation: prev.orientation, border: prev.border, blackAccent: prev.blackAccent, showImage: prev.showImage, verificationNote: prev.verificationNote };
     });
     setLoadedId(null);
     setIssueMsg(null);
@@ -551,7 +630,13 @@ export default function CertificateTool({
   };
 
   const newCertificate = () => {
-    setCfg(selectedArtwork ? configForArtwork(selectedArtwork, artistName) : configForBlank(artistName));
+    const base = selectedArtwork ? configForArtwork(selectedArtwork, artistName) : configForBlank(artistName);
+    // A fresh certificate starts from the detected location when it is
+    // already known, otherwise from the fallback.
+    const detected = detectedPlaceRef.current;
+    placeLockedRef.current = false;
+    setPlaceDetected(detected !== null);
+    setCfg(detected ? { ...base, place: detected } : base);
     setLoadedId(null);
     setIssueMsg(null);
     setIssueError(null);
@@ -622,6 +707,10 @@ export default function CertificateTool({
     const fallback = found
       ? configForArtwork(found, artistName)
       : (cfg ?? configForBlank(artistName));
+    // A saved certificate keeps the place it was issued with: lock it
+    // so the location detection never overwrites it.
+    placeLockedRef.current = true;
+    setPlaceDetected(false);
     setCfg(configFromSaved(row.data, fallback));
     setLoadedId(row.id);
     setIssueMsg(null);
@@ -886,6 +975,9 @@ export default function CertificateTool({
                 <input value={cfg.place} onChange={(event) => set("place", event.target.value)} />
               </label>
             </div>
+            {placeDetected && (
+              <p className="cert-hint">Detected from your location. Change it if the certificate is issued elsewhere.</p>
+            )}
             <label className={styles.field}>
               <span>Certificate ID</span>
               <span className="cert-id-row">

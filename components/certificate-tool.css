@@ -20,6 +20,7 @@
 
 [data-theme="light"] .certificate-scope {
   --cert-accent: #111111;
+  --cert-accent-ink: #f5f5f5;
   --cert-accent-soft: rgba(17, 17, 17, 0.1);
   --cert-workspace-bg: #e9e9e7;
   --cert-danger: #b3261e;
@@ -329,198 +330,30 @@
   background: var(--cert-accent-soft);
 }
 
-/* Each miniature is a faithful thumbnail of its template: the same
-   composition as the live preview at small scale — ornament, alignment
-   and details layout come from the template itself (see TemplateMini
-   in certificate-tool.tsx), so the ten designs read apart at a glance. */
+/* Each thumbnail is the real certificate, rendered live in that
+   template and scaled to the card (see TemplateThumb in
+   certificate-tool.tsx). The wrapper is a container (inline-size) so
+   the sheet inside can be sized in cqw units; its aspect ratio is set
+   inline from the paper size, so its height is the scaled sheet
+   height. */
 .certificate-scope .cert-tpl-mini {
+  container-type: inline-size;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 84px;
+  display: block;
   border: 1px solid var(--line);
   border-radius: 4px;
   overflow: hidden;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
 }
 
-.certificate-scope .cert-tpl-mini-body {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 5px 8px 6px;
-}
-
-.certificate-scope .cert-tpl-mini-body.left {
-  align-items: flex-start;
-}
-
-.certificate-scope .mini-topbar {
-  flex: none;
-  height: 7px;
-}
-
-.certificate-scope .mini-band {
-  flex: none;
-  height: 9px;
-}
-
-.certificate-scope .mini-diamonds {
-  flex: none;
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  padding-top: 7px;
-}
-
-.certificate-scope .mini-diamonds span {
-  width: 5px;
-  height: 5px;
-  transform: rotate(45deg);
-}
-
-.certificate-scope .mini-kicker {
-  height: 2px;
-}
-
-.certificate-scope .mini-title {
-  height: 4px;
-  opacity: 0.9;
-}
-
-.certificate-scope .mini-line {
-  height: 2px;
-  opacity: 0.6;
-}
-
-.certificate-scope .mini-rule {
-  width: 60%;
-  height: 1px;
-}
-
-.certificate-scope .mini-ruled {
-  width: 100%;
-  height: 1px;
-  opacity: 0.55;
-}
-
-.certificate-scope .mini-double-rule {
-  width: 70%;
-  height: 3px;
-  border-top: 1px solid;
-  border-bottom: 1px solid;
-}
-
-.certificate-scope .mini-cols {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px 8px;
-  width: 100%;
-}
-
-.certificate-scope .mini-col {
-  display: grid;
-  gap: 3px;
-}
-
-.certificate-scope .mini-img {
-  width: 100%;
-  height: 26px;
+/* Plain placeholder square where the QR code sits on the real sheet:
+   thumbnails never draw a QR code, they only keep its slot so the
+   layout stays identical. Border colour comes from the template. */
+.certificate-scope .cert-qr-mini {
+  width: 88px;
+  height: 88px;
+  display: block;
   border: 1px solid;
-}
-
-.certificate-scope .mini-seal {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
-}
-
-.certificate-scope .mini-stamp {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  z-index: 1;
-  font-size: 5px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  border: 1px solid;
-  padding: 1px 3px;
-  transform: rotate(-4deg);
-}
-
-.certificate-scope .mini-frame {
-  position: absolute;
-  inset: 3px;
-  border: 1px solid;
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.certificate-scope .mini-frame.inner {
-  inset: 5px;
-  opacity: 0.35;
-}
-
-/* Signature line at the foot of the miniature, like the real sheet. */
-.certificate-scope .mini-sig {
-  width: 34%;
-  height: 1px;
-  opacity: 0.65;
-  margin-top: 1px;
-}
-
-.certificate-scope .mini-corner {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border: 0 solid;
-}
-
-.certificate-scope .mini-corner.tl {
-  top: 7px;
-  left: 7px;
-  border-top-width: 1px;
-  border-left-width: 1px;
-}
-
-.certificate-scope .mini-corner.tr {
-  top: 7px;
-  right: 7px;
-  border-top-width: 1px;
-  border-right-width: 1px;
-}
-
-.certificate-scope .mini-corner.bl {
-  bottom: 7px;
-  left: 7px;
-  border-bottom-width: 1px;
-  border-left-width: 1px;
-}
-
-.certificate-scope .mini-corner.br {
-  bottom: 7px;
-  right: 7px;
-  border-bottom-width: 1px;
-  border-right-width: 1px;
-}
-
-.certificate-scope .mini-watermark {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 46px;
-  line-height: 1;
-  opacity: 0.07;
-  pointer-events: none;
 }
 
 .certificate-scope .cert-tpl-name {

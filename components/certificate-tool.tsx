@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import BrandLogo from "@/components/brand-logo";
 import { convert, formatCurrency, formatRateDate } from "@/lib/currency";
 import { archiveToolDocument, deleteToolArchive } from "@/lib/tool-archive";
-import { useExchangeRates } from "@/lib/use-exchange-rates";
+import { useExchangeRates, type RatesState } from "@/lib/use-exchange-rates";
 import styles from "./tools.module.css";
 import "./certificate-tool.css";
 
@@ -255,107 +255,280 @@ function editionLabel(cfg: CertificateConfig): string {
   return size === "1" ? `${n} / 1: unique work` : `No. ${n} of ${size}`;
 }
 
-// Faithful miniature of one certificate template: the same composition
-// as the live preview, at thumbnail scale — ornament, alignment,
-// details layout and paper / ink / accent colours all come from the
-// template itself, so the ten designs are told apart at a glance.
-function TemplateMini({ item }: { item: TemplateMeta }) {
-  const titleWidth = Math.round(20 + item.titleSize * 0.45);
-  const left = item.align === "left";
-  const kicker = (
-    <span className="mini-kicker" style={{ background: item.accent, width: item.id === "minimal" ? 14 : 20 }} />
-  );
-  const title = <span className="mini-title" style={{ background: item.ink, width: titleWidth }} />;
-  const line = (width: number, key: string) => (
-    <span key={key} className="mini-line" style={{ background: item.muted, width }} />
-  );
-  const stack = (
-    <>
-      {line(26, "l1")}
-      {line(18, "l2")}
-    </>
-  );
-  const grid = (
-    <span className="mini-cols">
-      <span className="mini-col">
-        {line(16, "g1")}
-        {line(12, "g2")}
-      </span>
-      <span className="mini-col">
-        {line(16, "g3")}
-        {line(12, "g4")}
-      </span>
-    </span>
-  );
+function paperRatioOf(cfg: CertificateConfig): number {
+  const isLandscape = cfg.orientation === "landscape";
+  return cfg.paperSize === "A4" ? (isLandscape ? 297 / 210 : 210 / 297) : isLandscape ? 11 / 8.5 : 8.5 / 11;
+}
+
+// The certificate sheet itself, shared by the live preview and the
+// template thumbnails: one implementation, so a thumbnail shows exactly
+// what the full preview (and the PDF) shows in that template — real
+// paper, colours, frame, ornaments, seal, image and typography, with
+// the current certificate data. In mini mode the sheet is rendered at
+// a fixed base width (250 container-query widths) and scaled down with
+// a transform, the same technique as the live preview's fit scaler;
+// the QR code is replaced by a plain placeholder square and the price
+// shows in USD only, so ten thumbnails stay light and never draw ten
+// QR codes. Mini sheets use the "cert-mini-sheet" class, never
+// "cert-print-sheet", so they never print.
+function CertificateSheet({
+  cfg,
+  template,
+  priceNumber,
+  rates,
+  mini = false,
+  qrRef,
+  qrError = false,
+  sheetRef,
+  sheetScale = 1,
+}: {
+  cfg: CertificateConfig;
+  template: TemplateMeta;
+  priceNumber: number | null;
+  rates: RatesState;
+  mini?: boolean;
+  qrRef?: React.RefObject<HTMLCanvasElement | null>;
+  qrError?: boolean;
+  sheetRef?: React.RefObject<HTMLDivElement | null>;
+  sheetScale?: number;
+}) {
+  const paperRatio = paperRatioOf(cfg);
+  const isLandscape = cfg.orientation === "landscape";
+  const accent = cfg.blackAccent ? template.accent : template.ink;
+  const frameColor = cfg.border === "black" ? (cfg.blackAccent ? BLACK : template.ink) : template.ink;
+  const borderStyle =
+    cfg.border === "none"
+      ? `1px solid ${template.ink}22`
+      : cfg.border === "single"
+        ? `1px solid ${frameColor}`
+        : cfg.border === "double"
+          ? `4px double ${frameColor}`
+          : `1px solid ${frameColor}`;
+  const sheetStyle: React.CSSProperties = {
+    maxWidth: isLandscape ? 960 : 720,
+    width: "100%",
+    margin: "0 auto",
+    padding: "clamp(22px, 5vw, 52px) clamp(20px, 6vw, 56px)",
+    border: borderStyle,
+    background: template.bg,
+    color: template.ink,
+    textAlign: template.align,
+    aspectRatio: `${paperRatio}`,
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+    position: "relative",
+  };
+  const watermarkInitial = (cfg.artist.trim() || "A").charAt(0).toUpperCase();
   return (
-    <span className="cert-tpl-mini" style={{ background: item.bg }}>
-      {/* Every miniature carries the hairline gold frame of the real
-          sheet, so each thumbnail reads as a small certificate, not an
-          abstract swatch. */}
-      <span className="mini-frame" style={{ borderColor: item.accent }} />
-      {item.ornament === "topbar" && <span className="mini-topbar" style={{ background: item.ink }} />}
-      {item.ornament === "band" && <span className="mini-band" style={{ background: item.accent }} />}
-      {item.ornament === "diamonds" && (
-        <span className="mini-diamonds">
-          {[0, 1, 2].map((i) => (
-            <span key={i} style={{ background: item.accent }} />
-          ))}
-        </span>
-      )}
-      {item.ornament === "corners" && (
+    <div
+      className={mini ? "cert-mini-sheet" : "cert-print-sheet"}
+      ref={sheetRef}
+      style={
+        mini
+          ? {
+              ...sheetStyle,
+              width: "250cqw",
+              maxWidth: "none",
+              margin: 0,
+              paddingTop: template.ornament === "band" ? 84 : sheetStyle.paddingTop,
+              transform: "scale(0.4)",
+              transformOrigin: "top left",
+            }
+          : {
+              ...sheetStyle,
+              paddingTop: template.ornament === "band" ? 84 : sheetStyle.paddingTop,
+              transform: sheetScale === 1 ? undefined : `scale(${sheetScale})`,
+              transformOrigin: "top center",
+            }
+      }
+    >
+      {template.ornament === "band" && <div className="cert-orn-band" style={{ background: accent }} />}
+      {template.ornament === "corners" && (
         <>
-          <span className="mini-frame inner" style={{ borderColor: item.accent }} />
-          <span className="mini-corner tl" style={{ borderColor: item.accent }} />
-          <span className="mini-corner tr" style={{ borderColor: item.accent }} />
-          <span className="mini-corner bl" style={{ borderColor: item.accent }} />
-          <span className="mini-corner br" style={{ borderColor: item.accent }} />
+          <span className="cert-orn-corner tl" style={{ borderColor: accent }} />
+          <span className="cert-orn-corner tr" style={{ borderColor: accent }} />
+          <span className="cert-orn-corner bl" style={{ borderColor: accent }} />
+          <span className="cert-orn-corner br" style={{ borderColor: accent }} />
         </>
       )}
-      {item.ornament === "watermark" && (
-        <span className="mini-watermark" style={{ color: item.ink }}>
-          A
+      {template.ornament === "watermark" && (
+        <span className="cert-orn-watermark" style={{ color: template.ink }}>
+          {watermarkInitial}
         </span>
       )}
-      <span className={`cert-tpl-mini-body${left ? " left" : ""}`}>
-        {item.id === "gallery" && (
-          <span
-            className="mini-img"
-            style={{
-              background: `linear-gradient(135deg, ${item.ink}30, ${item.accent}55, ${item.ink}22)`,
-              borderColor: `${item.ink}33`,
-            }}
-          />
-        )}
-        {kicker}
-        {title}
-        {item.id === "minimal" ? (
-          <>
-            <span className="mini-rule" style={{ background: item.accent }} />
-            {line(22, "m1")}
-          </>
-        ) : item.ornament === "ruled" ? (
-          <>
-            <span className="mini-ruled" style={{ background: item.muted }} />
-            <span className="mini-ruled" style={{ background: item.muted }} />
-          </>
-        ) : item.details === "grid" ? (
-          grid
-        ) : (
-          stack
-        )}
-        <span className="mini-sig" style={{ background: item.ink }} />
-        {(item.id === "classic" || item.id === "deco") && (
-          <span className="mini-double-rule" style={{ borderColor: item.accent }} />
-        )}
-        {(item.id === "heritage" || item.id === "ribbon") && (
-          <span className="mini-seal" style={{ background: item.accent }} />
-        )}
-      </span>
-      {item.id === "ledger" && (
-        <span className="mini-stamp" style={{ borderColor: item.ink, color: item.ink }}>
-          ORIGINAL
-        </span>
+      {template.ornament === "topbar" && <div className="cert-orn-topbar" style={{ background: template.ink }} />}
+      {template.ornament === "diamonds" && (
+        <div className="cert-orn-diamonds">
+          {[0, 1, 2].map((i) => (
+            <span key={i} style={{ background: accent }} />
+          ))}
+        </div>
       )}
+
+      <p
+        className="cert-kicker"
+        style={{ color: template.ornament === "band" ? "#fdfdfc" : accent, letterSpacing: template.kickerSpacing }}
+      >
+        CERTIFICATE OF AUTHENTICITY
+      </p>
+
+      {template.id === "gallery" && cfg.showImage && cfg.imageUrl && (
+        <img src={cfg.imageUrl} alt={cfg.title} className="cert-img-large" />
+      )}
+
+      <h2
+        className="cert-title"
+        style={{ fontSize: template.titleSize, fontFamily: template.id === "ledger" ? MONO : SERIF }}
+      >
+        {cfg.title || "Untitled"}
+      </h2>
+      <p className="cert-artist" style={{ color: template.muted }}>
+        {cfg.artist}
+      </p>
+
+      {template.id !== "gallery" && cfg.showImage && cfg.imageUrl && (
+        <img src={cfg.imageUrl} alt={cfg.title} className="cert-img" />
+      )}
+
+      <dl
+        className={`cert-details ${template.details === "grid" ? "cert-details-grid" : ""} ${template.ornament === "ruled" ? "cert-details-ruled" : ""}`}
+        style={template.id === "minimal" ? { borderTop: `1px solid ${accent}` } : undefined}
+      >
+        <div>
+          <dt style={{ color: template.muted }}>Medium</dt>
+          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.medium || "N/A"}</dd>
+        </div>
+        <div>
+          <dt style={{ color: template.muted }}>Dimensions</dt>
+          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.dimensions || "N/A"}</dd>
+        </div>
+        <div>
+          <dt style={{ color: template.muted }}>Year</dt>
+          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.year || "N/A"}</dd>
+        </div>
+        <div>
+          <dt style={{ color: template.muted }}>Edition</dt>
+          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{editionLabel(cfg)}</dd>
+        </div>
+        {priceNumber !== null && (
+          <div>
+            <dt style={{ color: template.muted }}>Price</dt>
+            <dd>
+              {formatCurrency(priceNumber, "USD")}
+              {!mini && rates.status === "ready" && (
+                <>
+                  {" "}
+                  ·{" "}
+                  {(["EUR", "GBP", "CHF", "UGX"] as const)
+                    .map((code) => {
+                      const value = convert(priceNumber, "USD", code, rates.rates);
+                      return value === null ? null : formatCurrency(value, code);
+                    })
+                    .filter((text): text is string => text !== null)
+                    .join(" · ")}
+                  <span style={{ color: template.muted, fontWeight: 400 }}>
+                    {" "}
+                    (ECB reference rates of {formatRateDate(rates.date)}
+                    {rates.stale ? ", last rates available" : ""})
+                  </span>
+                </>
+              )}
+              {!mini && rates.status === "unavailable" && (
+                <span style={{ color: template.muted, fontWeight: 400 }}> (exchange rates unavailable)</span>
+              )}
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt style={{ color: template.muted }}>Certificate ID</dt>
+          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.certificateId}</dd>
+        </div>
+      </dl>
+
+      <p className="cert-statement">
+        This document certifies that the work described above is an original work by {cfg.artist}, issued in {cfg.place} on{" "}
+        {formatIssueDate(cfg.issueDate)}.
+      </p>
+
+      <div className="cert-foot">
+        <div className="cert-sign">
+          <div className="cert-sign-col">
+            {cfg.signatureText ? (
+              <span className="cert-sig-script">{cfg.signatureText}</span>
+            ) : (
+              <span className="cert-sig-blank" />
+            )}
+            <span className="cert-sig-line" style={{ background: template.ink }} />
+            <p style={{ color: template.muted }}>{cfg.signatureName}, Artist</p>
+          </div>
+          <div className="cert-sign-col">
+            <span className="cert-sig-blank" />
+            <span className="cert-sig-line" style={{ background: template.ink }} />
+            <p style={{ color: template.muted }}>
+              {cfg.place}, {formatIssueDate(cfg.issueDate)}
+            </p>
+          </div>
+          {template.ornament === "ruled" && (
+            <div className="cert-stamp" style={{ borderColor: template.ink, color: template.ink }}>
+              ORIGINAL
+            </div>
+          )}
+        </div>
+
+        <div className="cert-verify-row">
+          {template.id === "heritage" && (
+            <div className="cert-seal" style={{ background: accent }}>
+              {watermarkInitial}
+            </div>
+          )}
+          <p style={{ color: template.muted }}>
+            {cfg.verificationNote}
+            <br />
+            <strong style={{ color: template.ink }}>Certificate ID: {cfg.certificateId}</strong>
+          </p>
+          <div className="cert-qr">
+            {mini ? (
+              <>
+                <span className="cert-qr-mini" style={{ borderColor: `${template.ink}55` }} />
+                <p style={{ color: template.muted }}>Scan to verify</p>
+              </>
+            ) : qrError ? (
+              <p className="cert-qr-fallback">QR unavailable, verify with the certificate ID above.</p>
+            ) : (
+              <>
+                <canvas ref={qrRef} width={132} height={132} aria-label={`QR code for certificate ${cfg.certificateId}`} />
+                <p style={{ color: template.muted }}>Scan to verify</p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// A template card's thumbnail: the real certificate, rendered live in
+// that template with the current certificate data, scaled to fit the
+// card. The wrapper is a container (inline-size) so the sheet can be
+// sized in cqw units: rendered 250cqw wide and scaled 0.4, it fills
+// the card exactly; the wrapper's aspect ratio matches the sheet, so
+// its height is the scaled sheet height. Hidden from screen readers:
+// the card button already carries the template name and blurb.
+function TemplateThumb({
+  cfg,
+  item,
+  priceNumber,
+  rates,
+}: {
+  cfg: CertificateConfig;
+  item: TemplateMeta;
+  priceNumber: number | null;
+  rates: RatesState;
+}) {
+  return (
+    <span className="cert-tpl-mini" style={{ aspectRatio: `${paperRatioOf(cfg)}` }} aria-hidden="true">
+      <CertificateSheet cfg={cfg} template={item} priceNumber={priceNumber} rates={rates} mini />
     </span>
   );
 }
@@ -789,36 +962,10 @@ export default function CertificateTool({
   };
 
   // -- Preview styling: per-template paper, ink and ornament ---------------
+  // The sheet itself (paper, frame, ornaments) lives in CertificateSheet
+  // below, shared with the template thumbnails.
   const template = TEMPLATES.find((item) => item.id === cfg.template) ?? TEMPLATES[0];
-  const isLandscape = cfg.orientation === "landscape";
-  const paperRatio = cfg.paperSize === "A4" ? (isLandscape ? 297 / 210 : 210 / 297) : isLandscape ? 11 / 8.5 : 8.5 / 11;
-  const accent = cfg.blackAccent ? template.accent : template.ink;
-  const frameColor = cfg.border === "black" ? (cfg.blackAccent ? BLACK : template.ink) : template.ink;
-  const borderStyle =
-    cfg.border === "none"
-      ? `1px solid ${template.ink}22`
-      : cfg.border === "single"
-        ? `1px solid ${frameColor}`
-        : cfg.border === "double"
-          ? `4px double ${frameColor}`
-          : `1px solid ${frameColor}`;
-  const sheetStyle: React.CSSProperties = {
-    maxWidth: isLandscape ? 960 : 720,
-    width: "100%",
-    margin: "0 auto",
-    padding: "clamp(22px, 5vw, 52px) clamp(20px, 6vw, 56px)",
-    border: borderStyle,
-    background: template.bg,
-    color: template.ink,
-    textAlign: template.align,
-    aspectRatio: `${paperRatio}`,
-    display: "flex",
-    flexDirection: "column",
-    overflow: "hidden",
-    position: "relative",
-  };
 
-  const watermarkInitial = (cfg.artist.trim() || "A").charAt(0).toUpperCase();
 
   const printCss = `
 @media print {
@@ -1022,7 +1169,7 @@ export default function CertificateTool({
                   onClick={() => set("template", item.id)}
                   aria-pressed={cfg.template === item.id}
                 >
-                  <TemplateMini item={item} />
+                  <TemplateThumb cfg={cfg} item={item} priceNumber={priceNumber} rates={rates} />
                   <span className="cert-tpl-name">{item.name}</span>
                   <span className="cert-tpl-blurb">{item.blurb}</span>
                 </button>
@@ -1082,173 +1229,16 @@ export default function CertificateTool({
             ref={scalerRef}
             style={sheetHeight ? { height: Math.max(1, Math.round(sheetHeight * sheetScale)) } : undefined}
           >
-          <div
-            className="cert-print-sheet"
-            ref={sheetRef}
-            style={{
-              ...sheetStyle,
-              paddingTop: template.ornament === "band" ? 84 : sheetStyle.paddingTop,
-              transform: sheetScale === 1 ? undefined : `scale(${sheetScale})`,
-              transformOrigin: "top center",
-            }}
-          >
-            {template.ornament === "band" && <div className="cert-orn-band" style={{ background: accent }} />}
-            {template.ornament === "corners" && (
-              <>
-                <span className="cert-orn-corner tl" style={{ borderColor: accent }} />
-                <span className="cert-orn-corner tr" style={{ borderColor: accent }} />
-                <span className="cert-orn-corner bl" style={{ borderColor: accent }} />
-                <span className="cert-orn-corner br" style={{ borderColor: accent }} />
-              </>
-            )}
-            {template.ornament === "watermark" && (
-              <span className="cert-orn-watermark" style={{ color: template.ink }}>
-                {watermarkInitial}
-              </span>
-            )}
-            {template.ornament === "topbar" && <div className="cert-orn-topbar" style={{ background: template.ink }} />}
-            {template.ornament === "diamonds" && (
-              <div className="cert-orn-diamonds">
-                {[0, 1, 2].map((i) => (
-                  <span key={i} style={{ background: accent }} />
-                ))}
-              </div>
-            )}
-
-            <p
-              className="cert-kicker"
-              style={{ color: template.ornament === "band" ? "#fdfdfc" : accent, letterSpacing: template.kickerSpacing }}
-            >
-              CERTIFICATE OF AUTHENTICITY
-            </p>
-
-            {cfg.template === "gallery" && cfg.showImage && cfg.imageUrl && (
-              <img src={cfg.imageUrl} alt={cfg.title} className="cert-img-large" />
-            )}
-
-            <h2
-              className="cert-title"
-              style={{ fontSize: template.titleSize, fontFamily: template.id === "ledger" ? MONO : SERIF }}
-            >
-              {cfg.title || "Untitled"}
-            </h2>
-            <p className="cert-artist" style={{ color: template.muted }}>
-              {cfg.artist}
-            </p>
-
-            {cfg.template !== "gallery" && cfg.showImage && cfg.imageUrl && (
-              <img src={cfg.imageUrl} alt={cfg.title} className="cert-img" />
-            )}
-
-            <dl
-              className={`cert-details ${template.details === "grid" ? "cert-details-grid" : ""} ${template.ornament === "ruled" ? "cert-details-ruled" : ""}`}
-              style={template.id === "minimal" ? { borderTop: `1px solid ${accent}` } : undefined}
-            >
-              <div>
-                <dt style={{ color: template.muted }}>Medium</dt>
-                <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.medium || "N/A"}</dd>
-              </div>
-              <div>
-                <dt style={{ color: template.muted }}>Dimensions</dt>
-                <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.dimensions || "N/A"}</dd>
-              </div>
-              <div>
-                <dt style={{ color: template.muted }}>Year</dt>
-                <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.year || "N/A"}</dd>
-              </div>
-              <div>
-                <dt style={{ color: template.muted }}>Edition</dt>
-                <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{editionLabel(cfg)}</dd>
-              </div>
-              {priceNumber !== null && (
-                <div>
-                  <dt style={{ color: template.muted }}>Price</dt>
-                  <dd>
-                    {formatCurrency(priceNumber, "USD")}
-                    {rates.status === "ready" && (
-                      <>
-                        {" "}
-                        ·{" "}
-                        {(["EUR", "GBP", "CHF", "UGX"] as const)
-                          .map((code) => {
-                            const value = convert(priceNumber, "USD", code, rates.rates);
-                            return value === null ? null : formatCurrency(value, code);
-                          })
-                          .filter((text): text is string => text !== null)
-                          .join(" · ")}
-                        <span style={{ color: template.muted, fontWeight: 400 }}>
-                          {" "}
-                          (ECB reference rates of {formatRateDate(rates.date)}
-                          {rates.stale ? ", last rates available" : ""})
-                        </span>
-                      </>
-                    )}
-                    {rates.status === "unavailable" && (
-                      <span style={{ color: template.muted, fontWeight: 400 }}> (exchange rates unavailable)</span>
-                    )}
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt style={{ color: template.muted }}>Certificate ID</dt>
-                <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.certificateId}</dd>
-              </div>
-            </dl>
-
-            <p className="cert-statement">
-              This document certifies that the work described above is an original work by {cfg.artist}, issued in {cfg.place} on{" "}
-              {formatIssueDate(cfg.issueDate)}.
-            </p>
-
-            <div className="cert-foot">
-              <div className="cert-sign">
-                <div className="cert-sign-col">
-                  {cfg.signatureText ? (
-                    <span className="cert-sig-script">{cfg.signatureText}</span>
-                  ) : (
-                    <span className="cert-sig-blank" />
-                  )}
-                  <span className="cert-sig-line" style={{ background: template.ink }} />
-                  <p style={{ color: template.muted }}>{cfg.signatureName}, Artist</p>
-                </div>
-                <div className="cert-sign-col">
-                  <span className="cert-sig-blank" />
-                  <span className="cert-sig-line" style={{ background: template.ink }} />
-                  <p style={{ color: template.muted }}>
-                    {cfg.place}, {formatIssueDate(cfg.issueDate)}
-                  </p>
-                </div>
-                {template.ornament === "ruled" && (
-                  <div className="cert-stamp" style={{ borderColor: template.ink, color: template.ink }}>
-                    ORIGINAL
-                  </div>
-                )}
-              </div>
-
-              <div className="cert-verify-row">
-                {template.id === "heritage" && (
-                  <div className="cert-seal" style={{ background: accent }}>
-                    {watermarkInitial}
-                  </div>
-                )}
-                <p style={{ color: template.muted }}>
-                  {cfg.verificationNote}
-                  <br />
-                  <strong style={{ color: template.ink }}>Certificate ID: {cfg.certificateId}</strong>
-                </p>
-                <div className="cert-qr">
-                  {qrError ? (
-                    <p className="cert-qr-fallback">QR unavailable, verify with the certificate ID above.</p>
-                  ) : (
-                    <>
-                      <canvas ref={qrRef} width={132} height={132} aria-label={`QR code for certificate ${cfg.certificateId}`} />
-                      <p style={{ color: template.muted }}>Scan to verify</p>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
+          <CertificateSheet
+            cfg={cfg}
+            template={template}
+            priceNumber={priceNumber}
+            rates={rates}
+            qrRef={qrRef}
+            qrError={qrError}
+            sheetRef={sheetRef}
+            sheetScale={sheetScale}
+          />
           </div>
         </section>
       </div>

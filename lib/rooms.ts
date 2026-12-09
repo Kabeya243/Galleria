@@ -6,7 +6,7 @@ import { sunlightElementSchema } from "@/lib/sunlight-elements";
 
 // Template categories for the galleries catalogue. Every preset belongs
 // to exactly one category, shown as a filter chip on the galleries page.
-// All twenty-one templates are architectural.
+// All twenty-two templates are architectural.
 export const roomCategories = [
   "Architectural",
 ] as const;
@@ -534,15 +534,41 @@ export const roomLayouts = {
     floorCenterZ: 0,
     thumbnail: "atrium-lattes",
   },
+  // Blank Room — the from-scratch room: an empty 20 × 20 m white box,
+  // 4 m high, no partitions, no furniture. The visitor builds it
+  // entirely in the editor (dimensions, walls, floor, light, partitions,
+  // furniture). Its 3D definition lives in lib/gallery-defs.ts.
+  blank: {
+    label: "Blank Room",
+    category: "Architectural",
+    description: "An empty white room, yours to build from scratch: walls, floor, light and furniture, all customisable in the editor.",
+    descriptionFr: "Une salle blanche vide, à construire entièrement : murs, sol, lumière et mobilier, tout se personnalise dans l'éditeur.",
+    width: 20,
+    depth: 20,
+    height: 4,
+    wallColor: "#f5f4f0",
+    sideWallColor: "#f5f4f0",
+    floorColor: "#cfc9bd",
+    wallTexture: "plaster",
+    floorTexture: "concrete",
+    ceilingColor: "#fafaf8",
+    ceilingTexture: "plaster",
+    spotlights: true,
+    lightType: "sunlight",
+    partitions: [],
+    floorCenterZ: 0,
+    thumbnail: "blank",
+  },
 } as const;
 
 export type RoomLayout = keyof typeof roomLayouts;
 
 // The room models offered when an exhibition is created (feature 7).
 // Labels live in the i18n dictionary (`create.model*`); the layout
-// label is the room's own. Sunlight Gallery stays first — it is the
-// default model.
+// label is the room's own. The Blank Room stays first — it is the
+// from-scratch start; Sunlight Gallery follows as the default model.
 export const ROOM_MODELS = [
+  { id: "blank", layout: "blank" },
   { id: "sunlight", layout: "sunlight" },
   { id: "serpentine", layout: "serpentine" },
   { id: "vitrine", layout: "vitrine" },
@@ -573,7 +599,7 @@ export function roomModelLayout(modelId: string): RoomLayout {
   return (model?.layout ?? "sunlight") as RoomLayout;
 }
 
-// No layout is hidden: all twenty-one templates are offered. (Kept as a set
+// No layout is hidden: all twenty-two templates are offered. (Kept as a set
 // so the catalogue filter and the editor's layout picker keep working
 // unchanged.)
 export const HIDDEN_LAYOUT_KEYS: ReadonlySet<RoomLayout> = new Set([]);

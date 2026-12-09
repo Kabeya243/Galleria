@@ -3212,6 +3212,23 @@ export function applyRoomFinishes(
   return { cleanup, hasSpotlights };
 }
 
+// Blank Room — the from-scratch room: a plain empty 20 × 20 m hall,
+// no furniture, no partitions, no decoration. The visitor builds it
+// entirely in the editor; applyRoomFinishes re-finishes its floor,
+// walls and ceiling from the room's settings, like any other hall.
+function buildBlank(group: Group): void {
+  hall11(group, {
+    W: 20,
+    L: 20,
+    H: 4,
+    wm: new MeshStandardMaterial({ color: 0xf5f4f0, roughness: 0.9 }),
+    fm: new MeshStandardMaterial({ map: deuxConcrete(512, "#cfc9bd", "90,86,78", [8, 5]), roughness: 0.4, metalness: 0.05 }),
+    flatCeil: new MeshStandardMaterial({ color: 0xfafaf8, roughness: 0.9 }),
+    pn: 0,
+    bn: 0,
+  });
+}
+
 export function buildGalleryShell(layout: RoomLayout): {
   group: Group;
   tick?: (dt: number) => void;
@@ -3220,7 +3237,7 @@ export function buildGalleryShell(layout: RoomLayout): {
   const group = new Group();
   group.name = `gallery-shell-${layout}`;
   // Sunlight keeps its own JSX shell in gallery-scene.tsx; this
-  // dispatcher only builds the twenty generic rooms.
+  // dispatcher only builds the twenty-one generic rooms.
   if (layout === "sunlight") return { group, hasShadowSun: true };
   // The Serpentine keeps its photo wall: those 48 photos are the
   // wall itself, not artworks hung on it.
@@ -3245,6 +3262,7 @@ export function buildGalleryShell(layout: RoomLayout): {
     voutes: () => buildVoutes(group),
     courbes: () => buildCourbes(group),
     "atrium-lattes": () => buildAtriumLattes(group),
+    blank: () => buildBlank(group),
   };
   const result = builders[layout]();
   return {

@@ -1,6 +1,6 @@
 // Gallery names — one canonical name per room template, admin-overridable.
 //
-// The twenty-one room templates live in code (lib/rooms.ts) and their
+// The twenty-two room templates live in code (lib/rooms.ts) and their
 // `label` is the name. This module carries the canonical name: gallery
 // names are proper names and are NEVER translated — the same name shows
 // in every language (see lib/i18n.ts). The owner can rename any gallery
@@ -40,6 +40,7 @@ export const GALLERY_NAME_DEFAULTS: GalleryNamesMap = {
   voutes: { en: "The Vaulted Ceiling", fr: "The Vaulted Ceiling" },
   courbes: { en: "White Curves", fr: "White Curves" },
   "atrium-lattes": { en: "The Slatted Atrium", fr: "The Slatted Atrium" },
+  blank: { en: "Blank Room", fr: "Blank Room" },
 };
 
 /**

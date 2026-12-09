@@ -60,7 +60,8 @@ export type ThumbnailKey =
   | "couloir-dore"
   | "voutes"
   | "courbes"
-  | "atrium-lattes";
+  | "atrium-lattes"
+  | "blank";
 
 export type GalleryDef = {
   layout: RoomLayout;
@@ -1134,6 +1135,34 @@ const GALLERY_DEFS: Record<string, GalleryDef> = {
     thumbnail: "atrium-lattes",
     // High on the back wall, above the window.
     curatorialText: { y: 11.35, z: -8.86 },
+  },
+  // Blank Room — the from-scratch room: an empty 20 × 20 m white box,
+  // no furniture, no partitions, four plain hangable walls. The
+  // visitor builds it entirely in the editor. Camera starts at the
+  // entrance facing the back wall.
+  blank: {
+    layout: "blank",
+    floorCenterZ: 0,
+    background: "#eef0f2",
+    environment: false,
+    cameraStart: { x: 0, y: 1.6, z: 8, yaw: 0, pitch: -0.03 },
+    bounds: { minX: -9.6, maxX: 9.6, minZ: -9.6, maxZ: 9.6 },
+    walkSpeed: 3,
+    blocks: [],
+    hangWalls: [
+      face("back", 0, 1, 0, -10, 1, 0, 10, 0, 4),
+      face("front", 0, -1, 0, 10, 1, 0, 10, 0, 4),
+      face("left", 1, 0, -10, 0, 0, 1, 10, 0, 4),
+      face("right", -1, 0, 10, 0, 0, 1, 10, 0, 4),
+    ],
+    planLines: [
+      { x1: -10, z1: -10, x2: 10, z2: -10 },
+      { x1: -10, z1: -10, x2: -10, z2: 10 },
+      { x1: 10, z1: -10, x2: 10, z2: 10 },
+      { x1: -10, z1: 10, x2: 10, z2: 10 },
+    ],
+    thumbnail: "blank",
+    curatorialText: { y: 2.2, z: -9.86 },
   },
 };
 

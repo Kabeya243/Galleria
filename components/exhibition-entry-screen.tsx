@@ -1,15 +1,18 @@
 "use client";
 
-import { Footprints, Hand, Headset, Keyboard, List, MousePointer2, Music, Route, Volume2, VolumeX } from "lucide-react";
+import { Footprints, Headset, List, Route, Volume2, VolumeX } from "lucide-react";
 import Avatar from "@/components/avatar";
 import type { XrSupport } from "@/lib/webxr";
 import { useT } from "@/lib/i18n";
 
 // Entry screen (public exhibition): shown before the visitor enters the
-// 3D room. Title, artist, estimated visit time, the control scheme
-// (keyboard / mouse / touch) and a sound toggle. The exhibition always
-// renders at High quality now — there is no quality choice here anymore.
-// Pure black & white, editorial, mobile-first.
+// 3D room. Minimal on purpose: artist, title, artwork and room counts,
+// a sound toggle, and the entry buttons — with "Enter the room" first
+// and visible without scrolling. No control scheme, no estimated visit
+// time, no music line: the room itself teaches the controls and plays
+// the music. The exhibition always renders at High quality now — there
+// is no quality choice here anymore. Pure black & white, editorial,
+// mobile-first.
 export default function ExhibitionEntryScreen({
   title,
   ownerName,
@@ -18,7 +21,6 @@ export default function ExhibitionEntryScreen({
   roomCount,
   soundOn,
   onSoundChange,
-  musicTitle = null,
   onEnter,
   onOpenListView,
   tourAvailable = false,
@@ -38,7 +40,6 @@ export default function ExhibitionEntryScreen({
   roomCount: number;
   soundOn: boolean;
   onSoundChange: (on: boolean) => void;
-  musicTitle?: string | null;
   onEnter: () => void;
   onOpenListView: () => void;
   // Guided tour: when the exhibition has an enabled tour, a third
@@ -51,48 +52,17 @@ export default function ExhibitionEntryScreen({
 }) {
   const t = useT();
 
-  // ~45 seconds per artwork + 1 minute to arrive and look around,
-  // at least 2 minutes for the smallest shows.
-  const estimatedMinutes = Math.max(2, Math.ceil(artworkCount * 0.75) + 1);
   return (
     <div className="exhibition-entry" role="dialog" aria-modal="true" aria-label={title}>
       <div className="entry-creator">
         <Avatar name={ownerName} avatarUrl={ownerAvatarUrl} className="entry-creator-avatar" />
         <span className="panel-kicker">{ownerName.toUpperCase()} PRESENTS</span>
       </div>
-      <p className="panel-kicker">LAKISA VR</p>
       <h1>{title}</h1>
       <p className="entry-meta">
         {artworkCount} {t("listView", "artworks")} · {roomCount} {t("minimap", "room").toLowerCase()}
-        {roomCount > 1 ? "s" : ""} · {t("entry", "estimatedVisit")} : {estimatedMinutes}{" "}
-        {estimatedMinutes > 1 ? t("common", "minutes") : t("common", "minute")}
+        {roomCount > 1 ? "s" : ""}
       </p>
-      {musicTitle?.trim() && (
-        <p className="entry-music">
-          <Music size={14} aria-hidden="true" />
-          <span>{t("entry", "music")}: {musicTitle}</span>
-        </p>
-      )}
-
-      <div className="entry-controls" aria-label={t("entry", "controls")}>
-        <div>
-          <Keyboard size={16} aria-hidden="true" />
-          <strong>{t("entry", "keyboard")}</strong>
-          <span>{t("entry", "moveKeys")}</span>
-        </div>
-        <div>
-          <MousePointer2 size={16} aria-hidden="true" />
-          <strong>{t("entry", "mouse")}</strong>
-          <span>{t("entry", "dragLook")}</span>
-          <span>{t("entry", "clickArtwork")}</span>
-        </div>
-        <div>
-          <Hand size={16} aria-hidden="true" />
-          <strong>{t("entry", "touch")}</strong>
-          <span>{t("entry", "touchPad")}</span>
-          <span>{t("entry", "clickFloor")}</span>
-        </div>
-      </div>
 
       <div className="entry-options">
         <button

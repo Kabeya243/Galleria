@@ -605,16 +605,13 @@ button { color: inherit; }
 .list-view-open { justify-self: start; margin-top: 10px; padding: 8px 14px; border: 1px solid #000; border-radius: 999px; background: #000; color: #fff; font: 600 12px var(--font-body), "DM Sans", sans-serif; cursor: pointer; }
 .list-view-open:focus-visible, .list-view-close:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
 
-/* Entry screen (public exhibition): title, duration, controls, sound,
-   quality — pure black & white, editorial, mobile-first. */
+/* Entry screen (public exhibition): minimal — artist, title, counts,
+   sound toggle and entry buttons, so "Enter the room" is visible
+   without scrolling. Pure black & white, editorial, mobile-first. */
 .exhibition-entry { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 90px); overflow-y: auto; padding: 28px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 20px 60px rgba(0, 0, 0, .25); color: var(--ink); }
 .exhibition-entry h1 { margin: 10px 0 8px; font: 450 clamp(28px, 4vw, 40px)/1.1 var(--font-display), Georgia, serif; letter-spacing: -.01em; }
-.entry-meta { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.6; }
-.entry-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
-.entry-controls > div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
-.entry-controls strong { font-size: 12px; }
-.entry-controls span { color: var(--muted); font-size: 11px; line-height: 1.5; }
-.entry-options { display: grid; gap: 10px; margin-bottom: 20px; }
+.entry-meta { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.entry-options { display: grid; gap: 10px; margin-bottom: 14px; }
 .entry-option { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
 .entry-option span { display: grid; gap: 1px; }
 .entry-option small { color: var(--muted); font-size: 11px; }
@@ -629,7 +626,7 @@ button { color: inherit; }
 .entry-vr-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .entry-enter { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: 1px solid #000; border-radius: 999px; background: #000; color: #fff; font: 600 13px var(--font-body), "DM Sans", sans-serif; cursor: pointer; }
 .entry-list { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: 600 13px var(--font-body), "DM Sans", sans-serif; cursor: pointer; }
-@media (max-width: 560px) { .entry-controls { grid-template-columns: 1fr; } .exhibition-entry { padding: 20px; } }
+@media (max-width: 560px) { .exhibition-entry { padding: 20px; } }
 
 /* Share panel (public exhibition): direct link, QR code, native share.
    Pure black & white. */
@@ -1001,16 +998,6 @@ button { color: inherit; }
 .tour-nav button { flex: 1; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-3); color: var(--ink); font: 600 11px var(--font-body), "DM Sans", sans-serif; cursor: pointer; }
 .tour-nav button:last-child { background: #141414; border-color: #141414; color: #fdfdfc; }
 .tour-nav button:disabled { opacity: .4; cursor: default; }
-/* "Music: <title>" line on the entry screen, under the visit meta. */
-.entry-music {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.entry-music span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 620px) {
   .auth-page { display: block; min-height: 100vh;   }
 

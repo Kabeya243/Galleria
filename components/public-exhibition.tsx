@@ -552,7 +552,6 @@ export default function PublicExhibition({
           roomCount={exhibition.rooms.length}
           soundOn={soundOn}
           onSoundChange={handleSoundChange}
-          musicTitle={music?.title ?? null}
           onEnter={() => { setWalking(true); setEnterSignal((n) => n + 1); }}
           onOpenListView={() => setShowListView(true)}
           tourAvailable={tourAvailable}

@@ -850,8 +850,12 @@ def prefetch_fonts(project):
             family = str(obj.get("fontFamily", "Manrope") or "Manrope")
             variants = {(family, bool(obj.get("bold") or obj.get("fontWeight") == "bold"), bool(obj.get("fontStyle") == "italic"))}
             # Styles par caractère (une phrase en gras, par exemple) :
-            # leurs variantes doivent être téléchargées aussi.
-            for line_styles in (obj.get("styles") or {}).values():
+            # leurs variantes doivent être téléchargées aussi. Les
+            # styles peuvent être un dict ou une liste (voir
+            # _style_at) : on parcourt les deux formes.
+            styles = obj.get("styles") or {}
+            line_styles_list = styles.values() if isinstance(styles, dict) else styles if isinstance(styles, (list, tuple)) else []
+            for line_styles in line_styles_list:
                 if not isinstance(line_styles, dict):
                     continue
                 for style in line_styles.values():
@@ -945,12 +949,33 @@ def _shadow(obj):
 # offset by (offsetX, -offsetY), never as a screenshot).
 
 
+def _style_at(mapping, key):
+    """Read one Fabric styles entry, tolerating both shapes found in
+    real designs: a dict keyed by line/char index (string keys once
+    serialised to JSON) or a list (positional). Anything else reads
+    as no style, never an error."""
+    if isinstance(mapping, dict):
+        value = mapping.get(key)
+        if value is None:
+            value = mapping.get(str(key))
+        return value if isinstance(value, dict) else {}
+    if isinstance(mapping, (list, tuple)):
+        if isinstance(key, int) and 0 <= key < len(mapping):
+            value = mapping[key]
+            return value if isinstance(value, dict) else {}
+        return {}
+    return {}
+
+
 def _char_styles(obj):
     """Per-character styles from Fabric's `styles` dict, merged over the
     object defaults. Returns a list (one per text line) of lists (one
     per character) of (char, style) pairs, with fontWeight, fontStyle,
     underline, fill, fontFamily and fontSize. Fabric stores styles as
-    {line: {char: style}} with string keys once serialised to JSON."""
+    {line: {char: style}} with string keys once serialised to JSON,
+    but real designs also carry styles as a list (an empty array, or
+    one entry per line) : both shapes are read, anything else is
+    treated as no per-character style."""
     base = {
         "fontWeight": obj.get("fontWeight", "normal"),
         "fontStyle": obj.get("fontStyle", "normal"),
@@ -963,15 +988,14 @@ def _char_styles(obj):
     lines = str(obj.get("text", "")).splitlines() or [""]
     out = []
     for li, line in enumerate(lines):
-        line_styles = styles.get(li) or styles.get(str(li)) or {}
+        line_styles = _style_at(styles, li)
         chars = []
         for ci, ch in enumerate(line):
             style = dict(base)
-            override = line_styles.get(ci) or line_styles.get(str(ci)) or {}
-            if isinstance(override, dict):
-                for key in ("fontWeight", "fontStyle", "underline", "fill", "fontFamily", "fontSize"):
-                    if override.get(key) is not None:
-                        style[key] = override[key]
+            override = _style_at(line_styles, ci)
+            for key in ("fontWeight", "fontStyle", "underline", "fill", "fontFamily", "fontSize"):
+                if override.get(key) is not None:
+                    style[key] = override[key]
             # Fabric accepte 700/400 comme graisses : on normalise.
             weight = style.get("fontWeight")
             if weight in (700, "700"):

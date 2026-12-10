@@ -35,6 +35,7 @@
   let presetCategory = "print";
   let presetOrientation = "portrait";
   const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null, lastActivity:Date.now(), filterTimer:null, exporting:false, fonts:null, fontsLoading:false, fontPicker:{open:false,query:"",type:"all"}, icons:null, iconsLoading:false, iconPicker:{query:"",category:"all"}, guides:[], rulersVisible:false, cropping:null, cropStart:null, styleClipboard:null, guideDrag:null, shiftDown:false };
+  window.__atelierState = state;
   // Images en cours de placement (anti double-clic sur une miniature).
   const placingImages = new Set();
   // Icônes en cours de placement (anti double-clic) et textes SVG

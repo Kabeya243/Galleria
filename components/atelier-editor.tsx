@@ -145,17 +145,27 @@ export default function AtelierEditor({ artworks, standalone }: { artworks: Artw
                 <div className="grid-overlay" id="grid-overlay" />
               </div>
             </div>
+            <div className="add-page-row">
+              <button id="add-page-bar" className="page-action primary" title="Ajouter une page"><span aria-hidden="true">＋</span><span className="page-action-label">Ajouter une page</span></button>
+            </div>
             <div className="pages-bar">
               <button id="prev-page" className="icon-button" title="Page précédente">‹</button>
               <div id="page-list" className="page-list" />
               <button id="next-page" className="icon-button" title="Page suivante">›</button>
               <span className="bar-divider" aria-hidden="true" />
-              <button id="add-page-bar" className="page-action primary" title="Ajouter une page"><span aria-hidden="true">＋</span><span className="page-action-label">Ajouter une page</span></button>
               <button id="duplicate-page" className="page-action" title="Dupliquer la page"><span aria-hidden="true">⧉</span><span className="page-action-label">Dupliquer la page</span></button>
               <button id="rename-page" className="icon-button" title="Renommer la page">✎</button>
               <button id="move-page-left" className="icon-button" title="Déplacer la page à gauche">←</button>
               <button id="move-page-right" className="icon-button" title="Déplacer la page à droite">→</button>
               <button id="delete-page" className="icon-button" title="Supprimer la page">×</button>
+            </div>
+            <div className="editor-bottombar">
+              <button id="zoom-out-bottom" className="icon-button" title="Réduire" aria-label="Réduire">−</button>
+              <input type="range" id="zoom-slider" className="zoom-slider" min="12" max="250" defaultValue="100" aria-label="Zoom" />
+              <button id="zoom-in-bottom" className="icon-button" title="Agrandir" aria-label="Agrandir">+</button>
+              <span className="zoom-value" id="zoom-label-bottom">100%</span>
+              <button id="zoom-fit-bottom" className="zoom-fit">Ajuster</button>
+              <span className="page-count" id="page-count">Pages 1/1</span>
             </div>
           </section>
           <aside className="properties-panel">

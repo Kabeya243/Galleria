@@ -207,6 +207,10 @@
     container.style.width = `${w}px`; container.style.height = `${h}px`;
     $("#canvas-wrap").style.width = `${w}px`; $("#canvas-wrap").style.height = `${h}px`;
     $("#zoom-label").textContent = `${Math.round(state.zoom * 100)}%`;
+    const zoomSlider = $("#zoom-slider");
+    if (zoomSlider) zoomSlider.value = String(Math.round(state.zoom * 100));
+    const zoomLabelBottom = $("#zoom-label-bottom");
+    if (zoomLabelBottom) zoomLabelBottom.textContent = `${Math.round(state.zoom * 100)}%`;
     state.canvas.calcOffset(); state.canvas.renderAll();
   }
   function updateDimensions() {
@@ -469,6 +473,7 @@
   }
   function renderPageList() {
     $("#page-list").innerHTML=state.project.pages.map((page,index)=>`<button class="page-chip${index===state.pageIndex?" active":""}" data-page-index="${index}" title="${escapeHTML(page.name||`Page ${index+1}`)}">${escapeHTML(page.name||`Page ${index+1}`)} · ${page.width}×${page.height}</button>`).join("");
+    const count=$("#page-count");if(count)count.textContent=`Pages ${state.pageIndex+1}/${state.project.pages.length}`;
     $$("[data-page-index]").forEach(button=>button.onclick=()=>{storeCurrentPage();setPage(state.project.pages[Number(button.dataset.pageIndex)],Number(button.dataset.pageIndex));});
   }
   function storeCurrentPage(){if(!state.canvas)return;const page=currentPage();page.objects=state.canvas.getObjects().filter(obj=>!obj.isGuide).map(obj=>obj.toObject(["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation","locked","underline","lineHeight","letterSpacing","textAlign"]));page.background=state.canvas.backgroundColor||page.background;}
@@ -747,6 +752,10 @@
     }
     $("#save-project").onclick=saveProject;$("#project-name").oninput=markDirty;$("#undo").onclick=()=>historyMove(-1);$("#redo").onclick=()=>historyMove(1);
     $("#zoom-in").onclick=()=>setZoom(state.zoom*1.12);$("#zoom-out").onclick=()=>setZoom(state.zoom/1.12);$("#zoom-fit").onclick=fitCanvas;
+    const zoomSlider=$("#zoom-slider");if(zoomSlider)zoomSlider.oninput=(event)=>setZoom(Number(event.target.value)/100);
+    const zoomOutBottom=$("#zoom-out-bottom");if(zoomOutBottom)zoomOutBottom.onclick=()=>setZoom(state.zoom/1.12);
+    const zoomInBottom=$("#zoom-in-bottom");if(zoomInBottom)zoomInBottom.onclick=()=>setZoom(state.zoom*1.12);
+    const zoomFitBottom=$("#zoom-fit-bottom");if(zoomFitBottom)zoomFitBottom.onclick=fitCanvas;
     $("#export-button").onclick=()=>$("#export-menu").classList.toggle("open");$$("[data-format]").forEach(button=>button.onclick=()=>exportProject(button.dataset.format));
     $("#add-page").onclick=()=>addPage(false);$("#add-page-bar").onclick=()=>addPage(false);$("#prev-page").onclick=()=>changePage(-1);$("#next-page").onclick=()=>state.pageIndex<state.project.pages.length-1?changePage(1):addPage(false);
     $("#duplicate-page").onclick=()=>addPage(true);$("#rename-page").onclick=renamePage;$("#delete-page").onclick=deletePage;$("#move-page-left").onclick=()=>movePage(-1);$("#move-page-right").onclick=()=>movePage(1);

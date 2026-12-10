@@ -1,26 +1,26 @@
 /* Atelier editor inside SANAA — adapted from the Atelier Kiggundu
-   app.css editor section, restyled to the SANAA theme: dark/charcoal
-   panels, off-white text, restrained gold accent. All rules are scoped
-   under .atelier-scope so none of them leak into the rest of SANAA.
-   The canvas page itself stays white (it is the artwork being edited).
-   Uses SANAA's own tokens (--paper, --ink, --muted, --line, --surface-2,
-   --surface-3, --border) so the editor follows the light/dark toggle. */
+   app.css editor section, restyled Canva-like: always dark, whatever
+   the site's light/dark toggle, off-white text, terracotta accent
+   (#c86643). All rules are scoped under .atelier-scope so none of
+   them leak into the rest of SANAA. The canvas page itself stays
+   white (it is the artwork being edited). */
 
 .atelier-scope {
-  --atelier-gold: #c9a86a;
-  --atelier-gold-ink: #141210;
-  --atelier-gold-soft: rgba(201, 168, 106, 0.16);
+  /* Jetons propres a l'editeur (fixes, sombres) : l'editeur ne suit
+     pas la bascule clair/sombre du site. */
+  --paper: #121212;
+  --ink: #f2f0eb;
+  --muted: #a8a49b;
+  --line: #33302c;
+  --surface-2: #1d1c1a;
+  --surface-3: #262422;
+  --atelier-gold: #c86643;
+  --atelier-gold-ink: #ffffff;
+  --atelier-gold-soft: rgba(200, 102, 67, 0.18);
   --atelier-panel: var(--surface-3);
   --atelier-panel-2: var(--surface-2);
-  --atelier-canvas-bg: #131313;
+  --atelier-canvas-bg: #111110;
   --atelier-danger: #e07856;
-}
-
-[data-theme="light"] .atelier-scope {
-  --atelier-gold: #8a6d2b;
-  --atelier-gold-soft: rgba(138, 109, 43, 0.12);
-  --atelier-canvas-bg: #e9e9e7;
-  --atelier-danger: #b3261e;
 }
 
 .atelier-scope .toast {
@@ -414,7 +414,7 @@
 .atelier-scope .workspace-toolbar { height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .atelier-scope .workspace-hint { margin-left: auto; color: var(--muted); font-size: 10px; }
 .atelier-scope .canvas-viewport { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 38px; }
-.atelier-scope .canvas-wrap { position: relative; flex: none; box-shadow: 0 6px 25px rgba(0, 0, 0, 0.45); background: #fff; }
+.atelier-scope .canvas-wrap { position: relative; flex: none; box-shadow: 0 12px 44px rgba(0, 0, 0, 0.65); background: #fff; }
 .atelier-scope .canvas-wrap .canvas-container { position: absolute !important; left: 0; top: 0; }
 .atelier-scope .safe-margin,
 .atelier-scope .grid-overlay { display: none; position: absolute; inset: 5%; pointer-events: none; z-index: 2; }
@@ -462,6 +462,43 @@
   outline: none;
   width: 130px;
 }
+
+/* Barre « Ajouter une page » sous le canvas, facon Canva. */
+.atelier-scope .add-page-row {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  padding: 12px 16px 0;
+  background: var(--atelier-canvas-bg);
+}
+.atelier-scope .add-page-row .page-action {
+  width: min(720px, 100%);
+  justify-content: center;
+  padding: 10px 12px;
+  border-style: dashed;
+}
+
+/* Barre du bas : zoom, pages, ajuster. */
+.atelier-scope .editor-bottombar {
+  height: 46px;
+  border-top: 1px solid var(--line);
+  background: var(--atelier-panel);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  flex-shrink: 0;
+}
+.atelier-scope .editor-bottombar .zoom-slider {
+  width: 150px;
+  accent-color: var(--atelier-gold);
+  cursor: pointer;
+}
+.atelier-scope .editor-bottombar .zoom-value { width: 44px; text-align: center; font-size: 11px; color: var(--muted); }
+.atelier-scope .editor-bottombar .page-count { margin-left: auto; font-size: 11px; color: var(--muted); }
+/* Le bouton Ajuster de la barre du bas reste visible sous 1100 px,
+   contrairement a celui de la barre du haut. */
+.atelier-scope .editor-bottombar .zoom-fit { display: inline-block; }
 
 /* Properties */
 .atelier-scope .properties-panel {
@@ -542,7 +579,6 @@
 .atelier-scope .design-action.design-danger { color: var(--atelier-danger); }
 .atelier-scope .design-action.armed { width: auto; padding: 0 8px; background: var(--atelier-danger); border-color: var(--atelier-danger); color: #fff; font-size: 10px; }
 .atelier-scope .atelier-error { font-size: 13px; color: #ff9a8a; margin: 0 0 12px; }
-[data-theme="light"] .atelier-scope .atelier-error { color: #b3261e; }
 
 /* Echec d'ouverture d'un design : etat d'erreur persistant dans
    l'espace de travail, avec un bouton Reessayer. Le design en cours
@@ -659,6 +695,11 @@
   .atelier-scope .page-action { padding: 6px 9px; }
   .atelier-scope .page-action-label { display: none; }
   .atelier-scope .page-action-hint { display: none; }
+
+  /* Barre du bas masquee (le zoom se fait au pincement) ; la barre
+     Ajouter une page reste, compacte. */
+  .atelier-scope .editor-bottombar { display: none; }
+  .atelier-scope .add-page-row { padding: 8px 12px 0; }
 
   /* Barre d'onglets en bas (Canva) : icone + libelle court,
      defilante horizontalement, sans ascenseur visible. */

@@ -1298,8 +1298,28 @@ def export_pdf(project):
     for page in pages:
         page_width = float(page.get("width", 1080))
         page_height = float(page.get("height", 1080))
-        width = float(page.get("physicalWidthMm", page_width * 25.4 / 96)) * 72 / 25.4
-        height = float(page.get("physicalHeightMm", page_height * 25.4 / 96)) * 72 / 25.4
+        # Les dimensions physiques doivent correspondre aux pixels a 96 ppp
+        # (l'editeur maintient ce rapport). Si la largeur et la hauteur
+        # impliquent des resolutions incoherentes, la taille physique
+        # stockee est fausse : elle ecraserait le texte horizontalement
+        # et pousserait les images hors page. On retombe alors sur 96 ppp.
+        phys_w = page.get("physicalWidthMm")
+        phys_h = page.get("physicalHeightMm")
+        use_phys = False
+        if phys_w is not None and phys_h is not None:
+            try:
+                dpi_x = page_width / (float(phys_w) / 25.4)
+                dpi_y = page_height / (float(phys_h) / 25.4)
+                if 50 <= dpi_x <= 600 and 50 <= dpi_y <= 600 and abs(dpi_x - dpi_y) / max(dpi_x, dpi_y) < 0.02:
+                    use_phys = True
+            except (TypeError, ValueError, ZeroDivisionError):
+                use_phys = False
+        if use_phys:
+            width = float(phys_w) * 72 / 25.4
+            height = float(phys_h) * 72 / 25.4
+        else:
+            width = page_width * 72 / 96
+            height = page_height * 72 / 96
         unit_x, unit_y = width / page_width, height / page_height
         pdf.setPageSize((width, height))
         if page.get("background", "#ffffff") != "transparent":

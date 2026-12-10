@@ -8,13 +8,9 @@
 // + templates) and the editor opens after a choice — ?project=<id> for a
 // saved design, ?template=<id> for a template, ?new=1 for a blank page.
 // The page is NOT wrapped in the platform shell: like Canva, the editor
-// owns the screen. The platform menu stays present as a collapsed
-// icon-only rail on the left (Sidebar `collapsible`, icons only by
-// default) — hovering the rail unfolds the full menu as an overlay
-// floating above the editor (the editor never shifts), moving the mouse
-// away folds it back after a short delay; the toggle button stays as
-// the click fallback (touch devices have no hover). The editor's own
-// top bar (logo SANAA) links back to the dashboard.
+// owns the screen. The platform menu (Sidebar) stays on the Atelier
+// home page only; once the editor is open, only the editor's own menu
+// remains (its top bar links back to /tools/portfolio-pdf).
 
 import { redirect } from "next/navigation";
 import Sidebar from "@/components/sidebar";
@@ -55,8 +51,8 @@ export default async function PortfolioPdfRoute({
 
   return (
     <div className="atelier-standalone-page">
-      <Sidebar user={user} active="tools" exhibitionCount={exhibitionCount} collapsible />
-      <div className="atelier-standalone-main">
+      {!openEditor && <Sidebar user={user} active="tools" exhibitionCount={exhibitionCount} collapsible />}
+      <div className={openEditor ? "atelier-standalone-main atelier-standalone-main--full" : "atelier-standalone-main"}>
         {openEditor ? (
           <AtelierEditor
             key={projectId}

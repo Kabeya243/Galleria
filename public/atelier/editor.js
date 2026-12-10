@@ -97,6 +97,13 @@
     if (error instanceof TypeError || /failed to fetch|networkerror|network request failed/i.test(message)) return "L’export a été interrompu (trop long ou connexion coupée). Réessayez.";
     return message || "L’export a échoué.";
   }
+  // Historique Ctrl+Z : il couvre tout le projet (toutes les pages
+  // + la page active), pas seulement la page affichée. Une page
+  // effacée, ajoutée, dupliquée ou déplacée peut donc revenir en
+  // arrière, et l'annulation survit au changement de page.
+  function projectSnapshot() {
+    return JSON.stringify({projectId: state.project.id || null, pages: state.project.pages, pageIndex: state.pageIndex});
+  }
   function snapshot(skipPanels = false) {
     if (state.restoring || !state.canvas) return;
     const page = currentPage();
@@ -105,7 +112,7 @@
     page.objects = state.canvas.getObjects().filter((object) => !object.isGuide).map((object) => serializeObject(object));
     page.guides = state.guides.map((guide) => ({axis:guide.axis,value:guide.value}));
     while (state.history.length > state.historyIndex + 1) state.history.pop();
-    state.history.push(JSON.stringify(page));
+    state.history.push(projectSnapshot());
     if (state.history.length > 50) state.history.shift();
     state.historyIndex = state.history.length - 1;
     markDirty();
@@ -122,7 +129,7 @@
   }
   function movePage(delta) {
     const target=state.pageIndex+delta;if(target<0||target>=state.project.pages.length)return;
-    storeCurrentPage();const [page]=state.project.pages.splice(state.pageIndex,1);state.project.pages.splice(target,0,page);setPage(page,target);markDirty();
+    snapshot();storeCurrentPage();const [page]=state.project.pages.splice(state.pageIndex,1);state.project.pages.splice(target,0,page);setPage(page,target);markDirty();
   }
   function renamePage() {
     const page=currentPage(),chip=document.querySelector(`[data-page-index="${state.pageIndex}"]`);
@@ -140,6 +147,9 @@
     const button=$("#delete-page");
     if(!confirmed&&!button.dataset.armed){button.dataset.armed="1";button.classList.add("armed");toast("Cliquez à nouveau pour supprimer cette page.");window.setTimeout(()=>{delete button.dataset.armed;button.classList.remove("armed");},3000);return;}
     delete button.dataset.armed;button.classList.remove("armed");
+    // On garde l'état d'avant la suppression dans l'historique :
+    // Ctrl+Z ramène la page effacée.
+    snapshot();
     state.project.pages.splice(state.pageIndex,1);const index=Math.max(0,state.pageIndex-1);setPage(state.project.pages[index],index);markDirty();
   }
   // Repères persistants (cyan, trait plein) + guides d'alignement
@@ -217,7 +227,11 @@
       for (const object of state.canvas.getObjects()) if(object.type==="image")normalizeCrop(object);
       state.guides = (page.guides || []).map((guide) => ({axis:guide.axis,value:guide.value}));
       state.canvas.renderAll(); state.restoring = false;
-      state.history = [JSON.stringify(page)]; state.historyIndex = 0;
+      // L'historique ne repart de zéro qu'au premier chargement ou
+      // quand on ouvre un autre projet : le changement de page ne
+      // l'efface plus, sinon Ctrl+Z ne pourrait rien annuler après.
+      const firstEntry = state.history[0] ? JSON.parse(state.history[0]) : null;
+      if (!state.history.length || !firstEntry || (firstEntry.projectId || null) !== (state.project.id || null)) { state.history = [projectSnapshot()]; state.historyIndex = 0; }
       fitCanvas(); renderPageList(); updateDimensions(); renderLayers(); updateProperties(); drawGuides();
     });
   }
@@ -736,6 +750,8 @@
     },120);
   }
   function addPage(copy=false) {
+    // On garde l'état d'avant l'ajout : Ctrl+Z retire la page ajoutée.
+    snapshot();
     const source=currentPage();const page=copy?JSON.parse(JSON.stringify(source)):{width:source.width,height:source.height,physicalWidthMm:source.physicalWidthMm,physicalHeightMm:source.physicalHeightMm,background:source.background,objects:[]};
     state.project.pages.splice(state.pageIndex+1,0,page);setPage(page,state.pageIndex+1);markDirty();
   }
@@ -1775,8 +1791,18 @@
   }
   function historyMove(direction) {
     const index=state.historyIndex+direction;if(index<0||index>=state.history.length)return;
-    state.historyIndex=index;state.restoring=true;const page=JSON.parse(state.history[index]);Object.assign(currentPage(),page);
-    state.canvas.loadFromJSON({objects:page.objects,background:page.background},()=>{state.restoring=false;state.canvas.renderAll();updateProperties();renderLayers();markDirty();});
+    state.historyIndex=index;state.restoring=true;const entry=JSON.parse(state.history[index]);
+    // Anciennes entrées = une page seule ; nouvelles = tout le projet.
+    const pages=entry.pages||[entry];
+    const pageIndex=Math.min(entry.pageIndex||0,pages.length-1);
+    state.project.pages=pages;state.pageIndex=pageIndex;
+    const page=state.project.pages[pageIndex];
+    state.canvas.setDimensions({width:page.width,height:page.height});
+    state.canvas.backgroundColor=page.background||"#ffffff";
+    state.canvas.loadFromJSON({objects:page.objects,background:page.background},()=>{
+      for (const object of state.canvas.getObjects()) { applyLock(object); if (object.type==="image") { applyImagePreview(object); normalizeCrop(object); } }
+      state.restoring=false;state.canvas.renderAll();fitCanvas();renderPageList();updateDimensions();updateProperties();renderLayers();markDirty();
+    });
   }
   function keyboard(event) {
     const key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey,editing=["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName);

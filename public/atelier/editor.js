@@ -34,11 +34,14 @@
   ];
   let presetCategory = "print";
   let presetOrientation = "portrait";
-  const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null };
+  const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null, lastActivity:Date.now(), filterTimer:null };
+  // Activite utilisateur (clic, touche, saisie) : l'autosave ne se
+  // declenche jamais pendant qu'on travaille.
+  ["pointerdown","keydown","input"].forEach((eventName) => document.addEventListener(eventName, () => { state.lastActivity = Date.now(); }, { passive: true }));
   const currentPage = () => state.project.pages[state.pageIndex];
   const activeObjects = () => state.canvas?.getActiveObjects() || [];
   const markDirty = () => { state.saved = false; $("#save-status").textContent = "Modifications non enregistrées"; };
-  function snapshot() {
+  function snapshot(skipPanels = false) {
     if (state.restoring || !state.canvas) return;
     const page = currentPage();
     page.width = page.width || state.canvas.getWidth() / state.zoom;
@@ -48,7 +51,13 @@
     state.history.push(JSON.stringify(page));
     if (state.history.length > 50) state.history.shift();
     state.historyIndex = state.history.length - 1;
-    markDirty(); renderLayers(); updateProperties();
+    markDirty();
+    // Pendant la saisie, ne pas reconstruire le panneau proprietes ni
+    // les calques : cela detruisait le champ en cours d'edition a
+    // chaque touche (perte de focus, saccades). Ils se rafraichissent
+    // a la prochaine action structurelle (ajout, suppression, fin de
+    // deplacement) ou au changement de selection.
+    if (!skipPanels) { renderLayers(); updateProperties(); }
   }
   function changePage(delta) {
     const target=state.pageIndex+delta;
@@ -110,7 +119,7 @@
     state.canvas.on("selection:cleared", updateProperties);
     state.canvas.on("object:moving", snapObject);
     state.canvas.on("mouse:up", () => drawGuides());
-    state.canvas.on("text:changed", snapshot);
+    state.canvas.on("text:changed", () => snapshot(true));
     state.canvas.on("object:scaling", () => drawGuides());
     state.canvas.loadFromJSON({objects:page.objects || [],background:page.background || "#ffffff"}, () => {
       for (const object of state.canvas.getObjects()) applyLock(object);
@@ -416,13 +425,43 @@
   async function uploadFiles(files) {
     for(const file of files){try{const url=await uploadFile(file);toast("Image importée.");await loadUploads();addImage(url);}catch(error){toast(error.message,true);}}
   }
+  // Charge une image pour le canvas : les images raster sont reduites
+  // a 3000 px max cote avant placement (memoire et rendus plus
+  // legers), les SVG et les data URL passent tels quels. L'appelant
+  // garde l'URL d'origine comme src de l'objet : sauvegardes et
+  // export PDF restent en pleine qualite.
+  const MAX_IMAGE_SIDE = 3000;
+  function loadCanvasImage(url, done) {
+    const isSvg = /\.svg(\?|#|$)/i.test(url) || url.indexOf("data:image/svg") === 0;
+    if (isSvg || url.indexOf("data:") === 0) {
+      fabric.Image.fromURL(url, done, { crossOrigin: "anonymous" });
+      return;
+    }
+    const loader = new Image();
+    loader.crossOrigin = "anonymous";
+    loader.onload = () => {
+      let source = url;
+      const maxSide = Math.max(loader.naturalWidth, loader.naturalHeight);
+      if (maxSide > MAX_IMAGE_SIDE) {
+        const ratio = MAX_IMAGE_SIDE / maxSide;
+        const off = document.createElement("canvas");
+        off.width = Math.max(1, Math.round(loader.naturalWidth * ratio));
+        off.height = Math.max(1, Math.round(loader.naturalHeight * ratio));
+        off.getContext("2d").drawImage(loader, 0, 0, off.width, off.height);
+        source = off.toDataURL(/\.png(\?|#|$)/i.test(url) ? "image/png" : "image/jpeg", 0.92);
+      }
+      fabric.Image.fromURL(source, done, { crossOrigin: "anonymous" });
+    };
+    loader.onerror = () => { fabric.Image.fromURL(url, done, { crossOrigin: "anonymous" }); };
+    loader.src = url;
+  }
   function addImage(url) {
-    fabric.Image.fromURL(url,(image)=>{
+    loadCanvasImage(url, (image) => {
       if(!image.width){toast("Cette image ne peut pas être ouverte.",true);return;}
       const max=Math.min(currentPage().width*.52/image.width,currentPage().height*.52/image.height,1);
       image.set({scaleX:max,scaleY:max,src:url,cornerRadius:0,brightness:1,contrast:1,saturation:1});
       addObject(image);
-    },{crossOrigin:"anonymous"});
+    });
   }
   function addPage(copy=false) {
     const source=currentPage();const page=copy?JSON.parse(JSON.stringify(source)):{width:source.width,height:source.height,background:source.background,objects:[]};
@@ -472,12 +511,12 @@
       else if(prop==="height"){object.scaleY=value/(object.height||1);}
       else if(prop==="opacityPercent"){object.opacity=Math.max(0,Math.min(100,value))/100;}
       else if(prop==="cornerRadius"){object.cornerRadius=value;object.clipPath=value?new fabric.Rect({width:object.width,height:object.height,rx:value,ry:value,originX:"center",originY:"center"}):null;}
-      else if(["brightness","contrast","saturation"].includes(prop)){object[prop]=value;applyImagePreview(object);}
+      else if(["brightness","contrast","saturation"].includes(prop)){object[prop]=value;window.clearTimeout(state.filterTimer);state.filterTimer=window.setTimeout(()=>{applyImagePreview(object);state.canvas.requestRenderAll();},120);}
       else if(prop==="text"&&object.type==="i-text"){object.set("text",value);object.initDimensions();}
       else object.set(prop,value);
       object.setCoords();
     }
-    state.canvas.requestRenderAll();snapshot();
+    state.canvas.requestRenderAll();snapshot(true);
   }
   function objectAction(action,objects) {
     const object=objects[0];
@@ -712,7 +751,7 @@
     $("#add-page").onclick=()=>addPage(false);$("#add-page-bar").onclick=()=>addPage(false);$("#prev-page").onclick=()=>changePage(-1);$("#next-page").onclick=()=>state.pageIndex<state.project.pages.length-1?changePage(1):addPage(false);
     $("#duplicate-page").onclick=()=>addPage(true);$("#rename-page").onclick=renamePage;$("#delete-page").onclick=deletePage;$("#move-page-left").onclick=()=>movePage(-1);$("#move-page-right").onclick=()=>movePage(1);
     $("#grid-toggle").onclick=()=>{state.grid=!state.grid;$("#grid-overlay").classList.toggle("visible",state.grid);};$("#safe-toggle").onclick=()=>{state.safe=!state.safe;$("#safe-margin").classList.toggle("visible",state.safe);};
-    $("#file-input").onchange=(event)=>{if(state.replaceTarget&&event.target.files[0]){const file=event.target.files[0];uploadFile(file).then((url)=>{fabric.Image.fromURL(url,image=>{const old=state.replaceTarget;image.set({left:old.left,top:old.top,scaleX:old.getScaledWidth()/image.width,scaleY:old.getScaledHeight()/image.height,angle:old.angle,opacity:old.opacity,cornerRadius:old.cornerRadius,brightness:old.brightness,contrast:old.contrast,saturation:old.saturation,grayscale:old.grayscale,sepia:old.sepia,src:url,_positionExplicit:true});applyImagePreview(image);state.canvas.remove(old);addObject(image);state.replaceTarget=null;});}).catch(error=>toast(error.message,true));}else uploadFiles(event.target.files);event.target.value="";};
+    $("#file-input").onchange=(event)=>{if(state.replaceTarget&&event.target.files[0]){const file=event.target.files[0];uploadFile(file).then((url)=>{loadCanvasImage(url,image=>{const old=state.replaceTarget;image.set({left:old.left,top:old.top,scaleX:old.getScaledWidth()/image.width,scaleY:old.getScaledHeight()/image.height,angle:old.angle,opacity:old.opacity,cornerRadius:old.cornerRadius,brightness:old.brightness,contrast:old.contrast,saturation:old.saturation,grayscale:old.grayscale,sepia:old.sepia,src:url,_positionExplicit:true});applyImagePreview(image);state.canvas.remove(old);addObject(image);state.replaceTarget=null;});}).catch(error=>toast(error.message,true));}else uploadFiles(event.target.files);event.target.value="";};
     document.addEventListener("keydown",keyboard);document.addEventListener("keyup",(event)=>{if(event.code==="Space"){state.spaceDown=false;$("#canvas-viewport").style.cursor="";}});
     let panStart=null;$("#canvas-viewport").addEventListener("pointerdown",event=>{if(state.spaceDown){panStart={x:event.clientX,y:event.clientY,left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.style.cursor="grabbing";}});
     $("#canvas-viewport").addEventListener("pointermove",event=>{if(panStart){event.currentTarget.scrollLeft=panStart.left-(event.clientX-panStart.x);event.currentTarget.scrollTop=panStart.top-(event.clientY-panStart.y);}});
@@ -722,7 +761,7 @@
     $("#canvas-viewport").addEventListener("drop",event=>{event.preventDefault();if(event.dataTransfer.files.length)uploadFiles(event.dataTransfer.files);});
     window.addEventListener("resize",()=>{if(state.zoom<1)fitCanvas();});
     window.addEventListener("beforeunload",event=>{if(!state.saved){event.preventDefault();event.returnValue="";}});
-    state.autoSave=window.setInterval(()=>{if(!state.saved)saveProject();},30000);
+    state.autoSave=window.setInterval(()=>{if(state.saved)return;if(Date.now()-state.lastActivity<2000)return;const active=state.canvas&&state.canvas.getActiveObject();if(active&&active.isEditing)return;saveProject();},30000);
     const config=window.EDITOR_CONFIG||{};
     if(config.projectId)loadProject(config.projectId);else if(config.templateId)openTemplate(config.templateId);else{state.project.pages=[{width:1080,height:1080,background:"#ffffff",objects:[]}];setPage(state.project.pages[0]);}
     setPanel("templates");

@@ -887,19 +887,15 @@
       const panel=$("#left-panel");
       const wasActive=button.dataset.tab===state.activeTab;
       const wasOpen=panel && !panel.classList.contains("closed");
+      // Bascule : l'onglet actif referme le panneau ; tout autre clic
+      // (ou un panneau ferme) le rouvre sur l'onglet choisi. Sur bureau,
+      // openPanel n'etait appele que sur mobile et tablette : apres le X,
+      // setPanel seul ne retirait jamais les classes closed / panel-closed
+      // et le panneau restait masque.
+      if (wasActive && wasOpen) { closePanel(); return; }
       setPanel(button.dataset.tab);
-      if (isMobile()) {
-        // Toucher l'onglet actif referme la feuille (Canva) ; toucher
-        // un autre onglet l'ouvre.
-        if (wasActive && wasOpen) closePanel();
-        else openPanel();
-        button.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
-      } else if (panelIsOverlay()) {
-        // Tablette : toucher un onglet rouvre le panneau s'il etait
-        // ferme, et le canvas se re-ajuste a la zone visible restante.
-        if (!wasOpen) openPanel();
-        else fitCanvas();
-      }
+      openPanel();
+      if (isMobile()) button.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
     });
     $("#panel-close").onclick=()=>{const panel=$("#left-panel");const closed=panel.classList.toggle("closed");panel.closest(".editor-layout").classList.toggle("panel-closed",closed);if(panelIsOverlay())fitCanvas();};
     $("#properties-close").onclick=closePropertiesSheet;

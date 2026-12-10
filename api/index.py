@@ -711,7 +711,7 @@ def _draw_pdf_text(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
         if letter_spacing and len(line) > 1:
             line_width += letter_spacing * (len(line) - 1)
         text_align = obj.get("textAlign", "left")
-        text_x = -w / 2 if text_align == "left" else (w - line_width) / 2 if text_align == "center" else w / 2 - line_width
+        text_x = -w / 2 if text_align == "left" else -line_width / 2 if text_align == "center" else w / 2 - line_width
         baseline = h / 2 - size * line_height * idx - size
         text_obj.setTextOrigin(text_x, baseline)
         text_obj.textOut(line)

@@ -209,14 +209,20 @@ function CreateDesignDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  // L'orientation echange largeur et hauteur : pour un prereglage elle
-  // inverse les dimensions affichees, pour la taille personnalisee elle
-  // echange les deux champs.
+  // L'orientation echange largeur et hauteur seulement quand le ratio
+  // actuel ne correspond pas a l'orientation choisie : pour un
+  // prereglage elle inverse les dimensions affichees, pour la taille
+  // personnalisee elle echange les deux champs si besoin (jamais a
+  // chaque clic).
   const swapOrientation = (next: "portrait" | "paysage") => {
     setOrientation(next);
     if (categoryId === "custom") {
-      setCustomWidth(customHeight);
-      setCustomHeight(customWidth);
+      const w = Number(customWidth);
+      const h = Number(customHeight);
+      if ((next === "portrait" && w > h) || (next === "paysage" && h > w)) {
+        setCustomWidth(customHeight);
+        setCustomHeight(customWidth);
+      }
     }
   };
 

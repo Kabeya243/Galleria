@@ -49,11 +49,18 @@ export async function GET() {
       const id = entry.key.split("/").pop()?.replace(/\.json$/, "") ?? "";
       const thumbKey = atelierProjectThumbKey(user.id, id);
       const hasThumb = entries.some((e) => e.key === thumbKey);
+      // L'URL de l'aperçu est stable par projet alors que le fichier
+      // est réécrit à chaque enregistrement : on la versionne avec la
+      // date de modification, sinon le navigateur ressert l'ancienne
+      // image en cache (max-age=3600 côté route de fichiers) et
+      // l'aperçu ne se régénère jamais à l'écran.
+      const updatedMs = doc.updatedAt ? new Date(doc.updatedAt).getTime() : Number.NaN;
+      const thumbVersion = Number.isFinite(updatedMs) ? updatedMs : (entry.lastModified?.getTime() ?? 0);
       projects.push({
         id,
         name: doc.name || "Design sans titre",
         updatedAt: doc.updatedAt ?? null,
-        thumbnail: hasThumb ? atelierFileUrl(thumbKey) : null,
+        thumbnail: hasThumb ? `${atelierFileUrl(thumbKey)}?v=${thumbVersion}` : null,
         width: doc.pages?.[0]?.width ?? null,
         height: doc.pages?.[0]?.height ?? null,
       });
@@ -81,18 +88,27 @@ export async function POST(request: Request) {
   if (error) return NextResponse.json({ detail: error }, { status: 422 });
   const doc = document as AtelierDocument & { updatedAt?: string; thumbnail?: string; thumbnailDataUrl?: string };
   const projectId = doc.id && isValidAtelierId(doc.id) ? doc.id : randomUUID();
+  const savedAt = new Date().toISOString();
+  const thumbKey = atelierProjectThumbKey(user.id, projectId);
   const saved = {
     ...doc,
     id: projectId,
-    updatedAt: new Date().toISOString(),
+    updatedAt: savedAt,
     name: doc.name?.trim() ? doc.name : "Design sans titre",
-    thumbnail: atelierFileUrl(atelierProjectThumbKey(user.id, projectId)),
+    thumbnail: atelierFileUrl(thumbKey),
   };
   delete (saved as Record<string, unknown>).thumbnailDataUrl;
   await r2Put(atelierProjectKey(user.id, projectId), JSON.stringify(saved, null, 2), "application/json");
   const thumb = decodeThumbnail(doc.thumbnailDataUrl);
   if (thumb) {
-    await r2Put(atelierProjectThumbKey(user.id, projectId), thumb, "image/jpeg");
+    await r2Put(thumbKey, thumb, "image/jpeg");
+  } else if (doc.thumbnailDataUrl) {
+    // L'enregistrement réussit mais l'aperçu est perdu : on le signale
+    // dans les journaux au lieu de garder l'ancienne image en silence.
+    console.warn(`[atelier] Aperçu rejeté pour le projet ${projectId} (données invalides ou plus de 400 Ko).`);
+  } else {
+    console.warn(`[atelier] Aucun aperçu reçu pour le projet ${projectId} (capture impossible côté éditeur).`);
   }
-  return NextResponse.json(saved);
+  // Même versionnage que dans GET : l'URL change à chaque sauvegarde.
+  return NextResponse.json({ ...saved, thumbnail: `${atelierFileUrl(thumbKey)}?v=${new Date(savedAt).getTime()}` });
 }

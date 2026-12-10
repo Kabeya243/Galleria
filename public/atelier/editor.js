@@ -371,7 +371,7 @@
       root.innerHTML=`<div class="action-card"><h3>Vos designs enregistrés</h3><p>Ouvrez un design pour le modifier, dupliquez-le ou supprimez-le.</p></div><div id="designs-list" class="design-list"></div>`;
       loadDesigns();
     } else if (state.activeTab==="templates") {
-      root.innerHTML=`<input class="panel-search" id="template-search" placeholder="Rechercher un modèle…"><div class="action-card"><h3>Créer votre format</h3><div class="field"><label>Unité</label><select id="custom-unit"><option value="px">Pixels</option><option value="mm">Millimètres</option><option value="cm">Centimètres</option></select></div><div class="field-row"><div class="field"><label>Largeur</label><input id="custom-width" type="number" value="1080" min="1" max="6000"></div><div class="field"><label>Hauteur</label><input id="custom-height" type="number" value="1080" min="1" max="6000"></div></div><button id="create-custom">Créer une page vierge</button><button id="open-size-presets" class="panel-action">Tailles prédéfinies · A4, A3, B5…</button></div><div class="panel-template-list" id="panel-template-list" style="display:contents"></div>`;
+      root.innerHTML=`<input class="panel-search" id="template-search" placeholder="Rechercher un modèle…"><div class="action-card"><h3>Créer votre format</h3><div class="field"><label>Unité</label><select id="custom-unit"><option value="px">Pixels</option><option value="mm">Millimètres</option><option value="cm">Centimètres</option></select></div><div class="field-row"><div class="field"><label>Largeur</label><input id="custom-width" type="number" value="${currentPage()?.width||1080}" min="1" max="6000"></div><div class="field"><label>Hauteur</label><input id="custom-height" type="number" value="${currentPage()?.height||1080}" min="1" max="6000"></div></div><button id="create-custom">Créer une page vierge</button><button id="open-size-presets" class="panel-action">Tailles prédéfinies · A4, A3, B5…</button></div><div class="panel-template-list" id="panel-template-list" style="display:contents"></div>`;
       root.querySelector("#create-custom").onclick=()=>{const unit=$("#custom-unit").value,factor={px:1,mm:96/25.4,cm:96/2.54}[unit],rawWidth=Number($("#custom-width").value),rawHeight=Number($("#custom-height").value),width=Math.round(rawWidth*factor),height=Math.round(rawHeight*factor);if(!width||!height||width>6000||height>6000){toast("Dimensions valides requises (1 à 6000 px après conversion).",true);return;}const physicalWidthMm=unit==="px"?rawWidth*25.4/96:unit==="cm"?rawWidth*10:rawWidth,physicalHeightMm=unit==="px"?rawHeight*25.4/96:unit==="cm"?rawHeight*10:rawHeight;state.project={id:null,name:$("#project-name").value,pages:[{width,height,physicalWidthMm,physicalHeightMm,background:"#ffffff",objects:[]}]};setPage(state.project.pages[0]);};
       root.querySelector("#open-size-presets").onclick=openSizePresets;
       loadTemplatesIntoPanel(); root.querySelector("#template-search").addEventListener("input",filterTemplates);
@@ -1598,14 +1598,27 @@
     while(state.restoring&&Date.now()-started<2500)await new Promise((resolve)=>window.setTimeout(resolve,100));
   }
   async function captureThumbnail() {
+    // Dernier echec de capture, pour l'afficher au lieu de se taire.
+    state.thumbnailError=null;
     try {
       const page=state.project.pages&&state.project.pages[0];
-      if(!page||!state.canvas)return null;
+      if(!page||!state.canvas){state.thumbnailError="Aucune page à capturer.";return null;}
       if(state.pageIndex===0){
         await waitForCanvasReady();
+        // Les poignees de selection sont dessinees par Fabric sur le
+        // canvas inferieur (renderCanvas appelle drawControls sur le
+        // meme contexte que les objets) : on coupe l'interactivite le
+        // temps de la capture pour ne pas les inclure, sans perdre la
+        // selection de l'utilisateur.
+        state.canvas.interactive=false;
         state.canvas.renderAll();
-        try { return downscaleThumbnail(state.canvas.lowerCanvasEl); }
+        let direct=null;
+        try { direct=downscaleThumbnail(state.canvas.lowerCanvasEl); }
         catch { /* Canvas corrompu (image chargee sans CORS) : on passe par le rendu hors ecran. */ }
+        state.canvas.interactive=true;
+        state.canvas.renderAll();
+        if(direct)return direct;
+        state.thumbnailError="La capture directe a échoué, passage par le rendu hors écran.";
       }
       // Autre page active (ou canvas direct inutilisable) : on rend la
       // premiere page dans un canvas hors ecran, sans toucher au canvas
@@ -1624,20 +1637,32 @@
       thumbCanvas.renderAll();
       const result=downscaleThumbnail(thumbCanvas.lowerCanvasEl);
       thumbCanvas.dispose();
+      if(!result)state.thumbnailError="Le rendu hors écran est vide.";
       return result;
-    } catch { return null; }
+    } catch(error){ state.thumbnailError=error&&error.message?error.message:String(error); return null; }
   }
   async function saveProject() {
     $("#save-status").textContent="Enregistrement…";
     try {
       storeCurrentPage();state.project.name=$("#project-name").value.trim()||"Design sans titre";
-      const payload={...state.project,thumbnailDataUrl:await captureThumbnail()};
+      const thumb=await captureThumbnail();
+      const payload={...state.project,thumbnailDataUrl:thumb};
       const body=JSON.stringify(payload);
       if(body.length>4400000)throw new Error("Le design est trop lourd pour être enregistré. Retirez ou réduisez des images, puis réessayez.");
       const response=await fetch("/api/atelier/projects",{method:"POST",headers:{"Content-Type":"application/json"},body});
       if(!response.ok)throw new Error(await readErrorDetail(response,"Enregistrement impossible.","Le design est trop lourd pour être enregistré. Retirez ou réduisez des images, puis réessayez."));
       const result=await response.json();
-      state.project=result;state.saved=true;$("#save-status").textContent="Enregistré";if(!new URL(location.href).searchParams.has("project"))history.replaceState(null,"",`/tools/portfolio-pdf?project=${encodeURIComponent(result.id)}`);toast("Projet enregistré.");if(state.activeTab==="designs")loadDesigns();
+      state.project=result;state.saved=true;$("#save-status").textContent="Enregistré";if(!new URL(location.href).searchParams.has("project"))history.replaceState(null,"",`/tools/portfolio-pdf?project=${encodeURIComponent(result.id)}`);
+      if(!thumb){
+        // L'enregistrement a réussi mais l'aperçu n'a pas pu être
+        // régénéré : on le dit (une fois par série d'échecs, pour ne pas
+        // spammer à chaque enregistrement automatique), au lieu de
+        // laisser une vieille image en place sans rien dire.
+        console.warn("Aperçu non généré :",state.thumbnailError||"raison inconnue");
+        if(!state.thumbnailWarned){state.thumbnailWarned=true;toast("Projet enregistré. L’aperçu n’a pas pu être mis à jour.");}
+        else toast("Projet enregistré.");
+      } else {state.thumbnailWarned=false;toast("Projet enregistré.");}
+      if(state.activeTab==="designs")loadDesigns();
     }
     catch(error){$("#save-status").textContent="Erreur d’enregistrement";toast(error instanceof TypeError?"L’enregistrement a été interrompu (connexion coupée). Réessayez.":(error.message||"Enregistrement impossible."),true);}
   }

@@ -138,6 +138,7 @@
 }
 .atelier-scope .zoom-fit:hover,
 .atelier-scope .subtle-button:hover { background: var(--atelier-panel-2); color: var(--ink); }
+.atelier-scope .subtle-button.active { background: var(--atelier-accent-soft); color: var(--atelier-accent); font-weight: 700; }
 .atelier-scope .dimensions { font-size: 10px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 13px; margin: 0 6px; }
 
 .atelier-scope .button {
@@ -424,6 +425,12 @@
 .atelier-scope .workspace-toolbar { height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .atelier-scope .workspace-hint { margin-left: auto; color: var(--muted); font-size: 10px; }
 .atelier-scope .canvas-viewport { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 38px; }
+/* Règles et repères (façon Canva) : la surcouche recouvre le viewport,
+   les bandes de 22 px restent dans les coins, le canvas ne bouge pas. */
+.atelier-scope .rulers-overlay { position: absolute; z-index: 5; pointer-events: none; }
+.atelier-scope .ruler-strip { position: absolute; background: rgba(5, 8, 11, 0.85); pointer-events: auto; cursor: crosshair; }
+.atelier-scope .ruler-top { top: 0; left: 22px; right: 0; height: 22px; }
+.atelier-scope .ruler-left { top: 22px; left: 0; bottom: 0; width: 22px; }
 .atelier-scope .canvas-wrap { position: relative; flex: none; box-shadow: 0 12px 44px rgba(0, 0, 0, 0.65); background: #fff; }
 .atelier-scope .canvas-wrap .canvas-container { position: absolute !important; left: 0; top: 0; }
 .atelier-scope .safe-margin,
@@ -596,7 +603,7 @@
 .atelier-scope .font-picker-item.selected .font-picker-item-type { color: var(--atelier-accent); }
 .atelier-scope .font-picker-count { font-size: 9px; color: var(--muted); }
 .atelier-scope .font-picker-empty { font-size: 11px; color: var(--muted); padding: 12px 8px; text-align: center; }
-.atelier-scope .quick-actions { display: flex; gap: 5px; }
+.atelier-scope .quick-actions { display: flex; gap: 5px; flex-wrap: wrap; }
 .atelier-scope .quick-actions button {
   flex: 1;
   background: var(--atelier-panel-2);
@@ -608,6 +615,19 @@
   cursor: pointer;
 }
 .atelier-scope .quick-actions button:hover { background: var(--atelier-accent-soft); }
+.atelier-scope .quick-actions button:disabled { opacity: 0.4; cursor: default; }
+.atelier-scope .quick-actions button:disabled:hover { background: var(--atelier-panel-2); }
+/* Sous-titres des groupes (Aligner : sur la page / entre eux) et
+   groupe de rognage actif. */
+.atelier-scope .property-sub { font-size: 9px; color: var(--muted); margin: 8px 0 5px; }
+.atelier-scope .property-sub:first-of-type { margin-top: 0; }
+.atelier-scope .properties-hint { font-size: 10px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
+.atelier-scope .property-group.crop-active { border: 1px solid var(--atelier-accent); border-radius: 6px; padding: 10px; background: var(--atelier-accent-soft); }
+/* Pastilles de couleur (icône) : un clic change la couleur sans
+   ouvrir le sélecteur natif. */
+.atelier-scope .color-swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.atelier-scope .color-swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); padding: 0; cursor: pointer; }
+.atelier-scope .color-swatch:hover { transform: scale(1.15); }
 .atelier-scope .properties-empty { font-size: 11px; color: var(--muted); line-height: 1.7; background: var(--atelier-panel-2); padding: 12px; border-radius: 5px; }
 .atelier-scope .layers-section { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
 .atelier-scope .layer-row { display: flex; align-items: center; gap: 7px; margin: 4px 0; border-radius: 4px; background: var(--atelier-panel-2); padding: 7px 6px; font-size: 10px; color: var(--ink); }

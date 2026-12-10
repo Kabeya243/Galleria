@@ -34,7 +34,7 @@
   ];
   let presetCategory = "print";
   let presetOrientation = "portrait";
-  const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null, lastActivity:Date.now(), filterTimer:null, exporting:false, fonts:null, fontsLoading:false, fontPicker:{open:false,query:"",type:"all"}, icons:null, iconsLoading:false, iconPicker:{query:"",category:"all"} };
+  const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null, lastActivity:Date.now(), filterTimer:null, exporting:false, fonts:null, fontsLoading:false, fontPicker:{open:false,query:"",type:"all"}, icons:null, iconsLoading:false, iconPicker:{query:"",category:"all"}, guides:[], rulersVisible:false, cropping:null, cropStart:null, styleClipboard:null, guideDrag:null, shiftDown:false };
   // Images en cours de placement (anti double-clic sur une miniature).
   const placingImages = new Set();
   // Icônes en cours de placement (anti double-clic) et textes SVG
@@ -53,7 +53,7 @@
   // réduite sérialiserait sa data URL multi-Mo et l'enregistrement
   // dépasserait la limite de 4,5 Mo du serveur.
   function serializeObject(object) {
-    const data = object.toObject(["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation","locked","underline","lineHeight","letterSpacing","textAlign","iconName","iconCategory","iconColor"]);
+    const data = object.toObject(["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation","locked","underline","lineHeight","letterSpacing","textAlign","iconName","iconCategory","iconColor","flipX","flipY","cropL","cropT","cropR","cropB"]);
     if (object.type === "image" && typeof object.src === "string" && object.src && object.src.indexOf("data:") !== 0) data.src = object.src;
     return data;
   }
@@ -81,6 +81,7 @@
     page.width = page.width || state.canvas.getWidth() / state.zoom;
     page.height = page.height || state.canvas.getHeight() / state.zoom;
     page.objects = state.canvas.getObjects().filter((object) => !object.isGuide).map((object) => serializeObject(object));
+    page.guides = state.guides.map((guide) => ({axis:guide.axis,value:guide.value}));
     while (state.history.length > state.historyIndex + 1) state.history.pop();
     state.history.push(JSON.stringify(page));
     if (state.history.length > 50) state.history.shift();
@@ -119,17 +120,26 @@
     delete button.dataset.armed;button.classList.remove("armed");
     state.project.pages.splice(state.pageIndex,1);const index=Math.max(0,state.pageIndex-1);setPage(state.project.pages[index],index);markDirty();
   }
+  // Repères persistants (cyan, trait plein) + guides d'alignement
+  // temporaires (orange, pointillés). Les repères ne s'affichent que
+  // quand les règles sont visibles ; les guides d'alignement
+  // s'effacent à la fin du déplacement (lines vide).
   function drawGuides(lines = []) {
     if (!state.canvas) return;
     const ctx = state.canvas.contextTop;
     state.canvas.clearContext(ctx);
-    if (!lines.length) return;
     const zoom = state.zoom;
     // Le canvas haut est mis à l'échelle retina comme le canvas bas :
     // sans ce facteur, les guides seraient décalés sur écran retina
     // (et avec le sur-échantillonnage).
     const retina = (state.canvas.getRetinaScaling && state.canvas.getRetinaScaling()) || 1;
-    ctx.save(); ctx.setTransform(zoom*retina,0,0,zoom*retina,0,0); ctx.strokeStyle = "#db7350"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([5 / zoom,4 / zoom]);
+    ctx.save(); ctx.setTransform(zoom*retina,0,0,zoom*retina,0,0);
+    if (state.rulersVisible && state.guides.length) {
+      ctx.strokeStyle = "#00B4F0"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([]);
+      for (const guide of state.guides) { ctx.beginPath(); if (guide.axis === "x") { ctx.moveTo(guide.value,0); ctx.lineTo(guide.value,currentPage().height); } else { ctx.moveTo(0,guide.value); ctx.lineTo(currentPage().width,guide.value); } ctx.stroke(); }
+    }
+    if (!lines.length) { ctx.restore(); return; }
+    ctx.strokeStyle = "#db7350"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([5 / zoom,4 / zoom]);
     for (const line of lines) { ctx.beginPath(); if (line.axis === "x") { ctx.moveTo(line.value,0); ctx.lineTo(line.value,currentPage().height); } else { ctx.moveTo(0,line.value); ctx.lineTo(currentPage().width,line.value); } ctx.stroke(); }
     ctx.restore();
   }
@@ -145,6 +155,8 @@
   }
   function createCanvas(page) {
     state.restoring = true;
+    // Changement de page : le rognage en cours appartient à l'ancienne page.
+    state.cropping = null; state.cropStart = null;
     const canvasEl = $("#design-canvas");
     if (state.canvas) state.canvas.dispose();
     state.canvas = new fabric.Canvas(canvasEl, { selection:true, preserveObjectStacking:true, selectionKey:"shiftKey", backgroundColor:page.background || "#ffffff" });
@@ -155,17 +167,31 @@
     state.canvas.on("selection:created", updateProperties);
     state.canvas.on("selection:updated", updateProperties);
     state.canvas.on("selection:cleared", updateProperties);
+    state.canvas.on("selection:cleared", () => { if (state.cropping) exitCropMode(true); });
+    state.canvas.on("selection:updated", () => { if (state.cropping && state.canvas.getActiveObject() !== state.cropping) exitCropMode(true); });
     state.canvas.on("object:moving", snapObject);
-    state.canvas.on("mouse:up", () => drawGuides());
+    state.canvas.on("object:moving", refreshPanelValues);
+    state.canvas.on("object:scaling", refreshPanelValues);
+    state.canvas.on("mouse:up", () => { state.snapLines = []; drawGuides(); });
+    // Les repères persistants sont dessinés sur le calque haut de
+    // Fabric, que renderAll efface quand le contexte est sale
+    // (changement de sélection, redessin des poignées) : on les
+    // redessine après chaque rendu, avec les guides d'alignement
+    // en cours s'il y en a.
+    state.canvas.on("after:render", () => drawGuides(state.snapLines || []));
     state.canvas.on("text:changed", () => snapshot(true));
     state.canvas.on("object:scaling", () => drawGuides());
     state.canvas.on("object:scaling", scaleTextbox);
+    state.canvas.on("object:scaling", cropScaling);
+    state.canvas.on("rotating", snapRotation);
     state.canvas.loadFromJSON({objects:page.objects || [],background:page.background || "#ffffff"}, () => {
       for (const object of state.canvas.getObjects()) applyLock(object);
     for (const object of state.canvas.getObjects()) if(object.type==="image")applyImagePreview(object);
+      for (const object of state.canvas.getObjects()) if(object.type==="image")normalizeCrop(object);
+      state.guides = (page.guides || []).map((guide) => ({axis:guide.axis,value:guide.value}));
       state.canvas.renderAll(); state.restoring = false;
       state.history = [JSON.stringify(page)]; state.historyIndex = 0;
-      fitCanvas(); renderPageList(); updateDimensions(); renderLayers(); updateProperties();
+      fitCanvas(); renderPageList(); updateDimensions(); renderLayers(); updateProperties(); drawGuides();
     });
   }
   // Distance du haut d'un element au haut de la coquille de l'editeur,
@@ -258,6 +284,7 @@
     const zoomLabelBottom = $("#zoom-label-bottom");
     if (zoomLabelBottom) zoomLabelBottom.textContent = `${Math.round(state.zoom * 100)}%`;
     state.canvas.calcOffset(); state.canvas.renderAll();
+    drawRulers();
   }
   // Facteur de sur-échantillonnage du rendu : 1 quand le zoom est à
   // 100 % ou plus (le backing store est déjà en pleine résolution),
@@ -438,7 +465,13 @@
     const overlay=$("#size-preset-overlay");if(overlay)overlay.remove();
   }
   async function openTemplate(id) {
-    try {const response=await fetch(`/api/atelier/templates/${encodeURIComponent(id)}`);if(!response.ok)throw new Error((await response.json()).detail||"Modèle introuvable.");const template=await response.json();const page=template.pages?.[0]||template;state.project={id:null,name:template.name,pages:JSON.parse(JSON.stringify(template.pages||[page]))};$("#project-name").value=state.project.name;setPage(state.project.pages[0],0);toast("Modèle ouvert. Personnalisez-le à votre façon.");}
+    try {const response=await fetch(`/api/atelier/templates/${encodeURIComponent(id)}`);if(!response.ok)throw new Error((await response.json()).detail||"Modèle introuvable.");const template=await response.json();const page=template.pages?.[0]||template;state.project={id:null,name:template.name,pages:JSON.parse(JSON.stringify(template.pages||[page]))};$("#project-name").value=state.project.name;setPage(state.project.pages[0],0);
+    // L'adresse reflète le modèle chargé (constaté en vérification
+    // live : elle gardait le ?template= du premier modèle).
+    const url = new URL(window.location.href);
+    url.searchParams.set("template", id);
+    window.history.replaceState(null, "", url.toString());
+    toast("Modèle ouvert. Personnalisez-le à votre façon.");}
     catch(error){toast(error.message,true);}
   }
   function addAbstractPhoto(color="#d9e3d8") {
@@ -718,7 +751,7 @@
     // le refermer aussitôt.
     window.setTimeout(()=>{document.addEventListener("click",closePageMenu);document.addEventListener("keydown",closePageMenuOnEscape);},0);
   }
-  function storeCurrentPage(){if(!state.canvas)return;const page=currentPage();page.objects=state.canvas.getObjects().filter(obj=>!obj.isGuide).map(obj=>serializeObject(obj));page.background=state.canvas.backgroundColor||page.background;}
+  function storeCurrentPage(){if(!state.canvas)return;const page=currentPage();page.objects=state.canvas.getObjects().filter(obj=>!obj.isGuide).map(obj=>serializeObject(obj));page.background=state.canvas.backgroundColor||page.background;page.guides=state.guides.map(guide=>({axis:guide.axis,value:guide.value}));}
   function setBackground(color){currentPage().background=color;state.canvas.backgroundColor=color;state.canvas.requestRenderAll();markDirty();snapshot();}
   function resizePage(width,height){const page=currentPage();page.width=width;page.height=height;page.physicalWidthMm=width*25.4/96;page.physicalHeightMm=height*25.4/96;state.canvas.setDimensions({width,height});fitCanvas();updateDimensions();renderPageList();snapshot();}
   // Boîtes de texte (façon Canva) : les poignées convertissent
@@ -733,6 +766,24 @@
     const corner = object.__corner || "";
     const sx = object.scaleX || 1, sy = object.scaleY || 1;
     if (sx === 1 && sy === 1) return;
+    // Ancre : le coin qui ne doit pas bouger pendant le glissement.
+    // Fabric déplace left/top pendant la mise à l'échelle, puis la
+    // conversion en taille de police / largeur change les dimensions
+    // du cadre : sans ancrage, la boîte dérive (constaté en
+    // vérification live : la boîte bougeait pendant un
+    // redimensionnement par le coin). Pour les poignées latérales,
+    // l'ancre est le coin haut du côté opposé (le haut ne bouge pas
+    // quand le texte reflue) ; pour haut/bas, le coin bas/haut opposé.
+    object.setCoords();
+    const coords = object.aCoords;
+    let anchor = "center", anchorPoint = null;
+    if (coords) {
+      const center = { x: (coords.tl.x + coords.br.x) / 2, y: (coords.tl.y + coords.br.y) / 2 };
+      const map = { tl:["br",coords.br], tr:["bl",coords.bl], bl:["tr",coords.tr], br:["tl",coords.tl], ml:["tr",coords.tr], mr:["tl",coords.tl], mt:["bl",coords.bl], mb:["tl",coords.tl] };
+      const found = map[corner];
+      if (found) { anchor = found[0]; anchorPoint = found[1]; }
+      else anchorPoint = center;
+    }
     if (corner === "ml" || corner === "mr" || (sx !== 1 && sy === 1)) {
       object.set({ width: Math.max(20, object.width * sx), scaleX: 1, scaleY: 1 });
     } else if (corner === "mt" || corner === "mb" || (sy !== 1 && sx === 1)) {
@@ -743,6 +794,15 @@
     }
     object.initDimensions();
     object.setCoords();
+    // Recale la boîte pour que le point d'ancrage n'ait pas bougé.
+    if (anchorPoint && object.aCoords) {
+      const now = object.aCoords;
+      const nowMap = { br:now.br, bl:now.bl, tr:now.tr, tl:now.tl, center:{ x:(now.tl.x + now.br.x) / 2, y:(now.tl.y + now.br.y) / 2 } };
+      const nowPoint = nowMap[anchor] || nowMap.center;
+      object.left += anchorPoint.x - nowPoint.x;
+      object.top += anchorPoint.y - nowPoint.y;
+      object.setCoords();
+    }
   }
   function snapObject(event) {
     const target=event.target,page=currentPage(),threshold=8/state.zoom,lines=[];
@@ -750,12 +810,465 @@
     const xPoints=[left,left+w/2,left+w],yPoints=[top,top+h/2,top+h];
     const xTargets=[0,page.width/2,page.width],yTargets=[0,page.height/2,page.height];
     for(const other of state.canvas.getObjects()){if(other===target||other.isGuide)continue;const ow=other.getScaledWidth(),oh=other.getScaledHeight();xTargets.push(other.left,other.left+ow/2,other.left+ow);yTargets.push(other.top,other.top+oh/2,other.top+oh);}
+    // Magnétisme des repères persistants (quand les règles sont visibles).
+    if (state.rulersVisible) for (const guide of state.guides) { if (guide.axis === "x") xTargets.push(guide.value); else yTargets.push(guide.value); }
     let dx=0,dy=0,bestX=threshold,bestY=threshold,xGuide=null,yGuide=null;
     for(const x of xPoints)for(const to of xTargets){const delta=to-x;if(Math.abs(delta)<bestX){bestX=Math.abs(delta);dx=delta;xGuide=to;}}
     for(const y of yPoints)for(const to of yTargets){const delta=to-y;if(Math.abs(delta)<bestY){bestY=Math.abs(delta);dy=delta;yGuide=to;}}
     if(bestX<threshold)target.left+=dx;if(bestY<threshold)target.top+=dy;
     if(xGuide!==null)lines.push({axis:"x",value:xGuide});if(yGuide!==null)lines.push({axis:"y",value:yGuide});
     state.snapLines=lines;drawGuides(lines);
+  }
+  // Rafraîchit les valeurs numériques du panneau propriétés pendant
+  // un déplacement / redimensionnement, sans reconstruire le panneau
+  // (une reconstruction volerait le focus du champ en cours
+  // d'édition). Appelé sur object:moving, object:scaling et
+  // rotating : avant, les valeurs ne se mettaient à jour qu'après
+  // une nouvelle sélection de l'élément.
+  let panelRefreshQueued = false;
+  function refreshPanelValues() {
+    if (panelRefreshQueued) return;
+    panelRefreshQueued = true;
+    window.requestAnimationFrame(() => {
+      panelRefreshQueued = false;
+      const root = $("#properties-content"); if (!root) return;
+      const objects = activeObjects(); if (!objects.length) return;
+      const object = objects[0];
+      const setVal = (prop, value) => { const input = root.querySelector(`[data-prop="${prop}"]`); if (input && document.activeElement !== input) input.value = value; };
+      setVal("left", Math.round(object.left)); setVal("top", Math.round(object.top));
+      setVal("width", Math.round(object.getScaledWidth())); setVal("height", Math.round(object.getScaledHeight()));
+      setVal("angle", Math.round(object.angle || 0)); setVal("opacityPercent", Math.round((object.opacity ?? 1) * 100));
+      if (object.type === "textbox") setVal("fontSize", Math.round(object.fontSize || 32));
+    });
+  }
+  // Rotation par pas de 15° quand Maj est enfoncée pendant le
+  // glissement (façon Canva). Le vendeur Fabric ne déclenche pas
+  // "object:rotating" : l'évènement est "rotating".
+  function snapRotation(event) {
+    const object = event && event.target;
+    if (!object) return;
+    const shift = (event.e && event.e.shiftKey) || state.shiftDown;
+    if (!shift) return;
+    const snapped = Math.round((object.angle || 0) / 15) * 15;
+    if (snapped !== object.angle) { object.angle = snapped; object.setCoords(); }
+  }
+  // --- Rognage d'image (fractions de la source) ------------------
+  // Le rognage est stocké en fractions (cropL/T/R/B, 0 à 1) de
+  // l'image source : l'élément affiché peut être une version réduite
+  // (3000 px max) alors que l'export recharge l'originale en pleine
+  // résolution — des pixels absolus ne survivraient pas au
+  // rechargement. cropX/cropY/width/height (pixels de l'élément)
+  // sont recalculés à chaque fois à partir des fractions.
+  function cropFractions(object) {
+    return {
+      l: typeof object.cropL === "number" ? object.cropL : 0,
+      t: typeof object.cropT === "number" ? object.cropT : 0,
+      r: typeof object.cropR === "number" ? object.cropR : 1,
+      b: typeof object.cropB === "number" ? object.cropB : 1,
+    };
+  }
+  function cropNaturalSize(object) {
+    const el = object.getElement && object.getElement();
+    const f = cropFractions(object);
+    const nw = (el && el.naturalWidth) || object.width || 1;
+    const nh = (el && el.naturalHeight) || object.height || 1;
+    // Si l'objet a déjà été rogné, width/height sont les dimensions
+    // rognées : la taille naturelle se retrouve par les fractions.
+    const spanX = Math.max(0.01, f.r - f.l), spanY = Math.max(0.01, f.b - f.t);
+    return { w: (f.r < 1 || f.l > 0) ? object.width / spanX : nw, h: (f.b < 1 || f.t > 0) ? object.height / spanY : nh };
+  }
+  // Après un rechargement (loadFromJSON), l'élément est l'originale
+  // en pleine résolution : on recalcule cropX/cropY/width/height
+  // depuis les fractions, en gardant le cadre affiché identique.
+  function normalizeCrop(object) {
+    const f = cropFractions(object);
+    if (f.l === 0 && f.t === 0 && f.r === 1 && f.b === 1) return;
+    const el = object.getElement && object.getElement();
+    // Élément pas encore chargé (largeur naturelle à 0) : les valeurs
+    // sérialisées sont déjà dans l'espace de l'élément, on les garde.
+    if (!el || !el.naturalWidth || !el.naturalHeight) return;
+    const nw = el.naturalWidth, nh = el.naturalHeight;
+    const frameW = object.width * (object.scaleX || 1), frameH = object.height * (object.scaleY || 1);
+    object.set({
+      cropX: f.l * nw, cropY: f.t * nh,
+      width: (f.r - f.l) * nw, height: (f.b - f.t) * nh,
+      scaleX: frameW / Math.max(1, (f.r - f.l) * nw), scaleY: frameH / Math.max(1, (f.b - f.t) * nh),
+    });
+    object.setCoords();
+  }
+  function enterCropMode(object) {
+    if (!object || object.type !== "image" || object.iconName) return;
+    exitCropMode(true);
+    const f = cropFractions(object);
+    const nat = cropNaturalSize(object);
+    state.cropStart = {
+      left: object.left, top: object.top, angle: object.angle || 0,
+      frameW: object.width * (object.scaleX || 1), frameH: object.height * (object.scaleY || 1),
+      width: object.width, height: object.height,
+      scaleX: object.scaleX || 1, scaleY: object.scaleY || 1,
+      cropL: f.l, cropT: f.t, cropR: f.r, cropB: f.b, natW: nat.w, natH: nat.h,
+      lockMovementX: !!object.lockMovementX, lockMovementY: !!object.lockMovementY, lockRotation: !!object.lockRotation,
+      cx: object.getCenterPoint().x, cy: object.getCenterPoint().y,
+    };
+    state.cropping = object;
+    object.set({ lockMovementX: true, lockMovementY: true, lockRotation: true });
+    object.setControlsVisibility({ mtr: false });
+    object.setCoords(); state.canvas.requestRenderAll(); updateProperties();
+    toast("Mode rognage : glissez les poignées, puis Appliquer.");
+  }
+  function exitCropMode(apply) {
+    const object = state.cropping, start = state.cropStart;
+    state.cropping = null; state.cropStart = null;
+    if (!object || !start) return;
+    if (!apply) {
+      object.set({
+        cropL: start.cropL, cropT: start.cropT, cropR: start.cropR, cropB: start.cropB,
+        cropX: start.cropL * start.natW, cropY: start.cropT * start.natH,
+        width: (start.cropR - start.cropL) * start.natW, height: (start.cropB - start.cropT) * start.natH,
+        scaleX: start.scaleX, scaleY: start.scaleY, left: start.left, top: start.top, angle: start.angle,
+      });
+      object.setCoords(); snapshot();
+    }
+    object.set({ lockMovementX: start.lockMovementX, lockMovementY: start.lockMovementY, lockRotation: start.lockRotation });
+    object.setControlsVisibility({ mtr: true });
+    object.setCoords(); state.canvas.requestRenderAll(); updateProperties();
+  }
+  // Pendant le rognage, les poignées d'échelle ne redimensionnent
+  // plus le cadre : elles déplacent la fenêtre visible dans l'image.
+  // Le cadre garde son échelle d'origine ; la poignée tirée indique
+  // quel bord se referme (l'autre bord reste fixe).
+  function cropScaling(event) {
+    const object = event.target;
+    if (!state.cropping || object !== state.cropping) return;
+    const start = state.cropStart;
+    const corner = object.__corner || "";
+    const sx = object.scaleX || 1, sy = object.scaleY || 1;
+    // La largeur du cadre "tirée" : Fabric calcule scaleX par rapport
+    // à l'état du mousedown (width au début du rognage), pas par
+    // rapport à la largeur que le gestionnaire vient de réécrire.
+    const frameW = start.width * sx, frameH = start.height * sy;
+    const shrinkX = start.frameW - frameW, shrinkY = start.frameH - frameH;
+    const leftSide = corner === "ml" || corner === "tl" || corner === "bl";
+    const rightSide = corner === "mr" || corner === "tr" || corner === "br";
+    const topSide = corner === "mt" || corner === "tl" || corner === "tr";
+    const bottomSide = corner === "mb" || corner === "bl" || corner === "br";
+    let cropL = start.cropL, cropR = start.cropR, cropT = start.cropT, cropB = start.cropB;
+    const pxToFracX = 1 / (start.scaleX * start.natW), pxToFracY = 1 / (start.scaleY * start.natH);
+    if (leftSide) cropL = start.cropL + shrinkX * pxToFracX;
+    else if (rightSide) cropR = start.cropR - shrinkX * pxToFracX;
+    if (topSide) cropT = start.cropT + shrinkY * pxToFracY;
+    else if (bottomSide) cropB = start.cropB - shrinkY * pxToFracY;
+    const MIN_FRAC = 0.08;
+    cropL = Math.max(0, Math.min(cropL, cropR - MIN_FRAC));
+    cropR = Math.min(1, Math.max(cropR, cropL + MIN_FRAC));
+    cropT = Math.max(0, Math.min(cropT, cropB - MIN_FRAC));
+    cropB = Math.min(1, Math.max(cropB, cropT + MIN_FRAC));
+    const newFrameW = (cropR - cropL) * start.natW * start.scaleX;
+    const newFrameH = (cropB - cropT) * start.natH * start.scaleY;
+    // Le centre suit le bord tiré (moitié du rétrécissement réel,
+    // le long des axes locaux de l'objet, pour supporter la rotation).
+    const rad = ((object.angle || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    const actualShrinkX = start.frameW - newFrameW, actualShrinkY = start.frameH - newFrameH;
+    const moveX = leftSide ? actualShrinkX / 2 : rightSide ? -actualShrinkX / 2 : 0;
+    const moveY = topSide ? actualShrinkY / 2 : bottomSide ? -actualShrinkY / 2 : 0;
+    const cx = start.cx + moveX * cos - moveY * sin;
+    const cy = start.cy + moveX * sin + moveY * cos;
+    object.set({
+      cropL, cropT, cropR, cropB,
+      cropX: cropL * start.natW, cropY: cropT * start.natH,
+      width: (cropR - cropL) * start.natW, height: (cropB - cropT) * start.natH,
+      scaleX: start.scaleX, scaleY: start.scaleY,
+      left: cx - (newFrameW / 2) * cos + (newFrameH / 2) * sin,
+      top: cy - (newFrameW / 2) * sin - (newFrameH / 2) * cos,
+    });
+    object.setCoords();
+  }
+  // --- Alignement et distribution --------------------------------
+  function alignObjects(mode, scope) {
+    const objects = activeObjects(); if (!objects.length) return;
+    const page = currentPage();
+    let ref;
+    if (scope === "page") ref = { left: 0, top: 0, width: page.width, height: page.height };
+    else {
+      const boxes = objects.map((o) => ({ l: o.left, t: o.top, r: o.left + o.getScaledWidth(), b: o.top + o.getScaledHeight() }));
+      const left = Math.min(...boxes.map((b) => b.l)), top = Math.min(...boxes.map((b) => b.t));
+      ref = { left, top, width: Math.max(...boxes.map((b) => b.r)) - left, height: Math.max(...boxes.map((b) => b.b)) - top };
+    }
+    for (const object of objects) {
+      const w = object.getScaledWidth(), h = object.getScaledHeight();
+      if (mode === "left") object.left = ref.left;
+      else if (mode === "center") object.left = ref.left + (ref.width - w) / 2;
+      else if (mode === "right") object.left = ref.left + ref.width - w;
+      else if (mode === "top") object.top = ref.top;
+      else if (mode === "middle") object.top = ref.top + (ref.height - h) / 2;
+      else if (mode === "bottom") object.top = ref.top + ref.height - h;
+      object.setCoords();
+    }
+    state.canvas.requestRenderAll(); snapshot(); updateProperties();
+  }
+  function distributeObjects(axis) {
+    const objects = activeObjects();
+    if (objects.length < 3) { toast("Sélectionnez au moins 3 éléments pour distribuer.", true); return; }
+    const size = (o) => axis === "x" ? o.getScaledWidth() : o.getScaledHeight();
+    const pos = (o) => axis === "x" ? o.left : o.top;
+    const center = (o) => pos(o) + size(o) / 2;
+    const sorted = [...objects].sort((a, b) => center(a) - center(b));
+    const spanStart = pos(sorted[0]), spanEnd = pos(sorted[sorted.length - 1]) + size(sorted[sorted.length - 1]);
+    const totalSize = sorted.reduce((sum, o) => sum + size(o), 0);
+    const gap = (spanEnd - spanStart - totalSize) / (sorted.length - 1);
+    if (gap < 0) { toast("Les éléments se chevauchent trop pour espacer également.", true); return; }
+    let at = spanStart;
+    sorted.forEach((o) => { if (axis === "x") o.left = at; else o.top = at; at += size(o) + gap; o.setCoords(); });
+    state.canvas.requestRenderAll(); snapshot(); updateProperties();
+  }
+  // --- Redimensionner le design ----------------------------------
+  // Change les dimensions de la page en replaçant les éléments
+  // proportionnellement (façon Canva) : positions et échelles sont
+  // multipliées par le rapport, les textes suivent (largeur × sx,
+  // corps × sy, le texte reflue). Les repères suivent aussi.
+  function resizeDesign(width, height) {
+    const page = currentPage();
+    width = Math.max(1, Math.min(6000, Math.round(width))); height = Math.max(1, Math.min(6000, Math.round(height)));
+    const sx = width / page.width, sy = height / page.height;
+    if (!isFinite(sx) || !isFinite(sy) || sx <= 0 || sy <= 0) return;
+    for (const object of state.canvas.getObjects()) {
+      if (object.isGuide) continue;
+      object.left *= sx; object.top *= sy;
+      if (["i-text", "textbox", "text"].includes(object.type)) {
+        object.width = Math.max(20, object.width * sx);
+        object.fontSize = Math.max(4, (object.fontSize || 32) * sy);
+        object.initDimensions();
+      } else {
+        object.scaleX *= sx; object.scaleY *= sy;
+      }
+      object.setCoords();
+    }
+    for (const guide of state.guides) guide.value *= (guide.axis === "x" ? sx : sy);
+    resizePage(width, height);
+    toast(`Design redimensionné : ${width} × ${height} px.`);
+  }
+  // --- Copier / coller le style ----------------------------------
+  function copyStyle() {
+    const objects = activeObjects();
+    if (!objects.length) { toast("Sélectionnez un élément pour copier son style.", true); return; }
+    const o = objects[0];
+    state.styleClipboard = {
+      fill: o.fill, stroke: o.stroke, strokeWidth: o.strokeWidth,
+      fontFamily: o.fontFamily, fontSize: o.fontSize, fontWeight: o.fontWeight, fontStyle: o.fontStyle,
+      underline: o.underline, textAlign: o.textAlign, lineHeight: o.lineHeight, letterSpacing: o.letterSpacing,
+      brightness: o.brightness, contrast: o.contrast, saturation: o.saturation, grayscale: o.grayscale, sepia: o.sepia,
+      iconColor: o.iconColor,
+    };
+    updateProperties();
+    toast("Style copié.");
+  }
+  function pasteStyle() {
+    const objects = activeObjects();
+    if (!state.styleClipboard) { toast("Copiez d’abord un style.", true); return; }
+    if (!objects.length) { toast("Sélectionnez un élément pour coller le style.", true); return; }
+    const s = state.styleClipboard;
+    for (const o of objects) {
+      if (o.type === "image" && o.iconName) {
+        if (s.fill) { o.set({ fill: s.fill, iconColor: s.fill }); recolorIcon(o, s.fill); }
+        o.setCoords(); continue;
+      }
+      if (["i-text", "textbox", "text"].includes(o.type)) {
+        if (s.fontFamily) o.set("fontFamily", s.fontFamily);
+        if (s.fontSize) o.set("fontSize", s.fontSize);
+        if (s.fontWeight) o.set("fontWeight", s.fontWeight);
+        if (s.fontStyle) o.set("fontStyle", s.fontStyle);
+        if (s.underline !== undefined) o.set("underline", s.underline);
+        if (s.textAlign) o.set("textAlign", s.textAlign);
+        if (s.lineHeight) o.set("lineHeight", s.lineHeight);
+        if (s.letterSpacing !== undefined) o.set("letterSpacing", s.letterSpacing);
+        if (s.fill) o.set("fill", s.fill);
+        o.initDimensions();
+      } else if (o.type === "image") {
+        if (s.brightness !== undefined) o.brightness = s.brightness;
+        if (s.contrast !== undefined) o.contrast = s.contrast;
+        if (s.saturation !== undefined) o.saturation = s.saturation;
+        if (s.grayscale !== undefined) o.grayscale = s.grayscale;
+        if (s.sepia !== undefined) o.sepia = s.sepia;
+        applyImagePreview(o);
+      } else {
+        if (s.fill) o.set("fill", s.fill);
+        if (s.stroke !== undefined) o.set("stroke", s.stroke);
+        if (s.strokeWidth !== undefined) o.set("strokeWidth", s.strokeWidth);
+      }
+      o.setCoords();
+    }
+    state.canvas.requestRenderAll(); snapshot(); updateProperties();
+    toast("Style collé.");
+  }
+  // --- Zoom sur la sélection --------------------------------------
+  function zoomToSelection() {
+    const objects = activeObjects();
+    if (!objects.length) { toast("Sélectionnez un élément pour zoomer dessus.", true); return; }
+    const target = state.canvas.getActiveObject();
+    const rect = target.getBoundingRect(true, true);
+    const viewport = $("#canvas-viewport");
+    const pad = 80;
+    const zoom = Math.max(0.12, Math.min(2.5, Math.min((viewport.clientWidth - pad) / Math.max(1, rect.width), (viewport.clientHeight - pad) / Math.max(1, rect.height))));
+    setZoom(zoom);
+    const wrap = $("#canvas-wrap");
+    // Centre la sélection : la position de la planche dans le contenu
+    // défilant se lit sur les rectangles (le défilement fausse les
+    // offsets, l'offsetParent de la planche n'est pas le viewport).
+    const viewportRect = viewport.getBoundingClientRect(), wrapRect = wrap.getBoundingClientRect();
+    const wrapLeft = wrapRect.left - viewportRect.left + viewport.scrollLeft;
+    const wrapTop = wrapRect.top - viewportRect.top + viewport.scrollTop;
+    const centerX = (rect.left + rect.width / 2) * zoom, centerY = (rect.top + rect.height / 2) * zoom;
+    viewport.scrollLeft = Math.max(0, wrapLeft + centerX - viewport.clientWidth / 2);
+    viewport.scrollTop = Math.max(0, wrapTop + centerY - viewport.clientHeight / 2);
+  }
+  // --- Règles et repères ------------------------------------------
+  function rulersOverlay() {
+    let overlay = $("#rulers-overlay");
+    if (overlay) return overlay;
+    const workspace = document.querySelector(".workspace");
+    if (!workspace) return null;
+    overlay = document.createElement("div");
+    overlay.id = "rulers-overlay"; overlay.className = "rulers-overlay"; overlay.hidden = true;
+    overlay.innerHTML = `<canvas id="ruler-top" class="ruler-strip ruler-top" title="Glissez vers le bas pour créer un repère horizontal"></canvas><canvas id="ruler-left" class="ruler-strip ruler-left" title="Glissez vers la droite pour créer un repère vertical"></canvas>`;
+    workspace.appendChild(overlay);
+    const top = $("#ruler-top", overlay), left = $("#ruler-left", overlay);
+    top.addEventListener("pointerdown", (event) => startGuideFromRuler(event, "y"));
+    left.addEventListener("pointerdown", (event) => startGuideFromRuler(event, "x"));
+    return overlay;
+  }
+  function drawRulers() {
+    const overlay = $("#rulers-overlay");
+    if (!overlay || !state.rulersVisible || !state.canvas) { if (overlay) overlay.hidden = !state.rulersVisible; return; }
+    const viewport = $("#canvas-viewport"), wrap = $("#canvas-wrap");
+    if (!viewport || !wrap) return;
+    overlay.hidden = false;
+    overlay.style.top = `${viewport.offsetTop}px`; overlay.style.left = `${viewport.offsetLeft}px`;
+    overlay.style.width = `${viewport.offsetWidth}px`; overlay.style.height = `${viewport.offsetHeight}px`;
+    const viewportRect = viewport.getBoundingClientRect(), wrapRect = wrap.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const drawStrip = (canvas, horizontal) => {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.round(rect.width * dpr)); canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, rect.width, rect.height);
+      ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.font = "9px Manrope, sans-serif";
+      const origin = horizontal ? wrapRect.left - viewportRect.left : wrapRect.top - viewportRect.top;
+      const size = horizontal ? currentPage().width : currentPage().height;
+      const length = horizontal ? rect.width : rect.height;
+      for (let value = 0; value <= size; value += 10) {
+        const pos = origin + value * state.zoom;
+        if (pos < 0 || pos > length) continue;
+        const major = value % 100 === 0, mid = value % 50 === 0;
+        const tick = major ? (horizontal ? 12 : 12) : mid ? 8 : 4;
+        ctx.beginPath();
+        if (horizontal) { ctx.moveTo(pos, 22 - tick); ctx.lineTo(pos, 22); } else { ctx.moveTo(22 - tick, pos); ctx.lineTo(22, pos); }
+        ctx.stroke();
+        if (major) {
+          ctx.save();
+          if (horizontal) ctx.fillText(String(value), pos + 3, 10);
+          else { ctx.translate(10, pos + 3); ctx.rotate(-Math.PI / 2); ctx.fillText(String(value), 0, 0); }
+          ctx.restore();
+        }
+      }
+    };
+    drawStrip($("#ruler-top", overlay), true);
+    drawStrip($("#ruler-left", overlay), false);
+    updateClearGuidesButton();
+  }
+  function setRulersVisible(visible) {
+    state.rulersVisible = visible;
+    const button = $("#rules-toggle");
+    if (button) button.classList.toggle("active", visible);
+    rulersOverlay();
+    drawRulers(); drawGuides();
+    if (!visible) state.guideDrag = null;
+    updateClearGuidesButton();
+  }
+  function updateClearGuidesButton() {
+    const button = $("#clear-guides");
+    if (button) button.hidden = !(state.rulersVisible && state.guides.length > 0);
+  }
+  function clearGuides() {
+    state.guides = []; currentPage().guides = [];
+    drawGuides(); drawRulers(); snapshot(); updateClearGuidesButton();
+    toast("Repères effacés.");
+  }
+  // Crée un repère en glissant depuis une règle (façon Canva).
+  function startGuideFromRuler(event, axis) {
+    event.preventDefault();
+    const page = currentPage();
+    const wrapRect = $("#canvas-wrap").getBoundingClientRect();
+    const value = axis === "y" ? (event.clientY - wrapRect.top) / state.zoom : (event.clientX - wrapRect.left) / state.zoom;
+    const guide = { axis, value };
+    state.guides.push(guide);
+    state.guideDrag = { axis, index: state.guides.length - 1, created: true };
+    drawGuides();
+    const move = (ev) => {
+      const rect = $("#canvas-wrap").getBoundingClientRect();
+      guide.value = axis === "y" ? (ev.clientY - rect.top) / state.zoom : (ev.clientX - rect.left) / state.zoom;
+      drawGuides();
+    };
+    const up = () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      state.guideDrag = null;
+      const max = axis === "y" ? page.height : page.width;
+      if (guide.value < 0 || guide.value > max) state.guides.splice(state.guides.indexOf(guide), 1);
+      else { currentPage().guides = state.guides.map((g) => ({ axis: g.axis, value: g.value })); snapshot(); }
+      drawGuides(); drawRulers();
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  }
+  // Déplace un repère existant (ou double-clic pour le supprimer).
+  // Écouté en capture sur le viewport : l'évènement est arrêté avant
+  // Fabric, sinon le clic démarrerait une sélection.
+  function guidePointerDown(event) {
+    if (!state.rulersVisible || !state.canvas || state.guideDrag) return;
+    const pointer = state.canvas.getPointer(event);
+    const tolerance = 6 / state.zoom;
+    const index = state.guides.findIndex((g) => g.axis === "x" ? Math.abs(pointer.x - g.value) < tolerance : Math.abs(pointer.y - g.value) < tolerance);
+    if (index < 0) return;
+    event.preventDefault(); event.stopPropagation();
+    const guide = state.guides[index];
+    state.guideDrag = { axis: guide.axis, index, created: false };
+    const move = (ev) => {
+      const rect = $("#canvas-wrap").getBoundingClientRect();
+      guide.value = guide.axis === "y" ? (ev.clientY - rect.top) / state.zoom : (ev.clientX - rect.left) / state.zoom;
+      drawGuides();
+    };
+    const up = () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      state.guideDrag = null;
+      const page = currentPage(), max = guide.axis === "y" ? page.height : page.width;
+      if (guide.value < 0 || guide.value > max) state.guides.splice(index, 1);
+      currentPage().guides = state.guides.map((g) => ({ axis: g.axis, value: g.value }));
+      snapshot(); drawGuides(); drawRulers();
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  }
+  function guidePointerMove(event) {
+    if (!state.rulersVisible || !state.canvas || state.guideDrag) return;
+    const pointer = state.canvas.getPointer(event);
+    const tolerance = 6 / state.zoom;
+    const guide = state.guides.find((g) => g.axis === "x" ? Math.abs(pointer.x - g.value) < tolerance : Math.abs(pointer.y - g.value) < tolerance);
+    // Au survol d'un repère seulement : sinon on laisse Fabric gérer
+    // son propre curseur (survol d'objet, poignées…).
+    if (guide) state.canvas.upperCanvasEl.style.cursor = guide.axis === "x" ? "ew-resize" : "ns-resize";
+  }
+  function guideDoubleClick(event) {
+    if (!state.rulersVisible || !state.canvas) return;
+    const pointer = state.canvas.getPointer(event);
+    const tolerance = 6 / state.zoom;
+    const index = state.guides.findIndex((g) => g.axis === "x" ? Math.abs(pointer.x - g.value) < tolerance : Math.abs(pointer.y - g.value) < tolerance);
+    if (index < 0) return;
+    event.preventDefault(); event.stopPropagation();
+    state.guides.splice(index, 1);
+    currentPage().guides = state.guides.map((g) => ({ axis: g.axis, value: g.value }));
+    snapshot(); drawGuides(); drawRulers();
+    toast("Repère supprimé.");
   }
   // Polices : catalogue de 108 polices (8 d'origine + 100 Google Fonts)
   // et chargement a la demande. Une police Google n'est telechargee
@@ -904,18 +1417,25 @@
   function updateProperties() {
     closeFontPicker();
     const objects=activeObjects(),root=$("#properties-content");
-    if(!objects.length){$("#properties-title").textContent="Page";$(".selection-dot").style.background="#8a8d7a";root.innerHTML=`<div class="properties-empty">Sélectionnez un élément pour le modifier, ou ajustez les paramètres de la page ci-dessous.</div><div class="page-settings"><div class="field"><label>Largeur (px)</label><input id="page-width" type="number" min="1" max="6000" value="${currentPage()?.width||1080}"></div><div class="field"><label>Hauteur (px)</label><input id="page-height" type="number" min="1" max="6000" value="${currentPage()?.height||1080}"></div><div class="field"><label>Fond</label><input id="page-prop-color" type="color" value="${currentPage()?.background?.startsWith("#")?currentPage().background:"#ffffff"}"></div><div class="quick-actions"><button id="save-template">Enregistrer comme modèle</button></div></div>`;
-      $("#page-width").onchange=()=>resizePage(Math.max(1,Math.min(6000,Number($("#page-width").value))),currentPage().height);$("#page-height").onchange=()=>resizePage(currentPage().width,Math.max(1,Math.min(6000,Number($("#page-height").value))));$("#page-prop-color").oninput=(event)=>setBackground(event.target.value);$("#save-template").onclick=saveAsTemplate;syncPropertiesSheet(false);return;
+    if(!objects.length){$("#properties-title").textContent="Page";$(".selection-dot").style.background="#8a8d7a";root.innerHTML=`<div class="properties-empty">Sélectionnez un élément pour le modifier, ou ajustez les paramètres de la page ci-dessous.</div><div class="page-settings"><div class="field"><label>Largeur (px)</label><input id="page-width" type="number" min="1" max="6000" value="${currentPage()?.width||1080}"></div><div class="field"><label>Hauteur (px)</label><input id="page-height" type="number" min="1" max="6000" value="${currentPage()?.height||1080}"></div><div class="field"><label>Fond</label><input id="page-prop-color" type="color" value="${currentPage()?.background?.startsWith("#")?currentPage().background:"#ffffff"}"></div><div class="field"><label>Format du design</label><select id="page-format"><option value="">Format actuel</option><option value="1080x1080">Carré 1080 × 1080</option><option value="1080x1350">Portrait 4:5 (1080 × 1350)</option><option value="1080x1920">Story 9:16 (1080 × 1920)</option><option value="1920x1080">Paysage 16:9 (1920 × 1080)</option><option value="1200x628">Bannière 1200 × 628</option><option value="794x1123">A4 portrait</option><option value="1123x794">A4 paysage</option></select></div><div class="quick-actions"><button id="resize-design">Redimensionner le design</button><button id="save-template">Enregistrer comme modèle</button></div></div>`;
+      $("#page-width").onchange=()=>resizePage(Math.max(1,Math.min(6000,Number($("#page-width").value))),currentPage().height);$("#page-height").onchange=()=>resizePage(currentPage().width,Math.max(1,Math.min(6000,Number($("#page-height").value))));$("#page-prop-color").oninput=(event)=>setBackground(event.target.value);$("#resize-design").onclick=()=>{const value=$("#page-format").value;if(!value){toast("Choisissez un format.",true);return;}const [w,h]=value.split("x").map(Number);resizeDesign(w,h);};$("#save-template").onclick=saveAsTemplate;syncPropertiesSheet(false);return;
     }
     const object=objects[0],isText=["i-text","textbox","text"].includes(object.type),isImage=object.type==="image";
     $("#properties-title").textContent=objects.length>1?`${objects.length} éléments`:isText?"Texte":isImage?"Image":"Élément";$(".selection-dot").style.background="#c9a86a";
-    let html=`<div class="property-group"><div class="property-title">POSITION & TAILLE</div><div class="field-row"><div class="field"><label>X</label><input data-prop="left" type="number" value="${Math.round(object.left)}"></div><div class="field"><label>Y</label><input data-prop="top" type="number" value="${Math.round(object.top)}"></div></div><div class="field-row"><div class="field"><label>Largeur</label><input data-prop="width" type="number" value="${Math.round(object.getScaledWidth())}"></div><div class="field"><label>Hauteur</label><input data-prop="height" type="number" value="${Math.round(object.getScaledHeight())}"></div></div><div class="field-row"><div class="field"><label>Rotation °</label><input data-prop="angle" type="number" value="${Math.round(object.angle||0)}"></div><div class="field"><label>Opacité %</label><input data-prop="opacityPercent" type="number" min="0" max="100" value="${Math.round((object.opacity??1)*100)}"></div></div><div class="quick-actions"><button data-action="duplicate">Dupliquer</button><button data-action="lock">${object.locked?"Déverrouiller":"Verrouiller"}</button><button data-action="delete">Supprimer</button></div></div>`;
+    let html=`<div class="property-group"><div class="property-title">POSITION & TAILLE</div><div class="field-row"><div class="field"><label>X</label><input data-prop="left" type="number" value="${Math.round(object.left)}"></div><div class="field"><label>Y</label><input data-prop="top" type="number" value="${Math.round(object.top)}"></div></div><div class="field-row"><div class="field"><label>Largeur</label><input data-prop="width" type="number" value="${Math.round(object.getScaledWidth())}"></div><div class="field"><label>Hauteur</label><input data-prop="height" type="number" value="${Math.round(object.getScaledHeight())}"></div></div><div class="field-row"><div class="field"><label>Rotation °</label><input data-prop="angle" type="number" value="${Math.round(object.angle||0)}"></div><div class="field"><label>Opacité %</label><input data-prop="opacityPercent" type="number" min="0" max="100" value="${Math.round((object.opacity??1)*100)}"></div></div><div class="quick-actions"><button data-action="duplicate">Dupliquer</button><button data-action="lock">${object.locked?"Déverrouiller":"Verrouiller"}</button><button data-action="delete">Supprimer</button></div><div class="quick-actions"><button data-action="flip-x" title="Retourner horizontalement (H)">Retourner ↔</button><button data-action="flip-y" title="Retourner verticalement (V)">Retourner ↕</button><button data-action="reset-angle" title="Remettre l'angle à 0°">Rotation 0°</button><button data-action="zoom-selection" title="Zoomer sur la sélection">Zoom sélection</button></div></div>`;
     if(isText) html+=`<div class="property-group"><div class="property-title">TYPOGRAPHIE</div><div class="field"><label>Texte</label><textarea data-prop="text" rows="3" style="height:auto;resize:vertical">${escapeHTML(object.text||"")}</textarea></div><div class="field-row" style="margin-top:8px"><div class="field"><label>Police</label><button type="button" id="font-picker-button" class="font-picker-button" style="font-family:'${escapeHTML(object.fontFamily||"Manrope")}',sans-serif"><span>${escapeHTML(object.fontFamily||"Manrope")}</span><span class="font-picker-caret" aria-hidden="true">▾</span></button></div><div class="field"><label>Corps px</label><input data-prop="fontSize" type="number" value="${Math.round(object.fontSize||32)}"></div></div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.fill)}"></div><div class="field"><label>Alignement</label><select data-prop="textAlign"><option ${object.textAlign==="left"?"selected":""}>left</option><option ${object.textAlign==="center"?"selected":""}>center</option><option ${object.textAlign==="right"?"selected":""}>right</option></select></div></div><div class="quick-actions"><button data-action="bold">Gras</button><button data-action="italic">Italique</button><button data-action="underline">Souligné</button></div></div>`;
-    else if(isImage&&object.iconName) html+=`<div class="property-group"><div class="property-title">ICÔNE · ${escapeHTML(object.iconName.toUpperCase())}</div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.iconColor||object.fill)}"></div></div></div>`;
-    else if(isImage) html+=`<div class="property-group"><div class="property-title">IMAGE</div><div class="field-row"><div class="field"><label>Luminosité</label><input data-prop="brightness" type="range" min="0" max="2" step=".1" value="${object.brightness??1}"></div><div class="field"><label>Contraste</label><input data-prop="contrast" type="range" min="0" max="2" step=".1" value="${object.contrast??1}"></div></div><div class="field-row"><div class="field"><label>Saturation</label><input data-prop="saturation" type="range" min="0" max="2" step=".1" value="${object.saturation??1}"></div><div class="field"><label>Coins arrondis</label><input data-prop="cornerRadius" type="number" min="0" max="100" value="${object.cornerRadius||0}"></div></div><div class="quick-actions"><button data-action="grayscale">Noir & blanc</button><button data-action="sepia">Sépia</button><button data-action="replace">Remplacer</button></div></div>`;
+    else if(isImage&&object.iconName) html+=`<div class="property-group"><div class="property-title">ICÔNE · ${escapeHTML(object.iconName.toUpperCase())}</div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.iconColor||object.fill)}"></div></div><div class="color-swatches" role="group" aria-label="Couleurs prédéfinies">${["#05080B","#FFFFFF","#00B4F0","#c86643","#c9a86a","#365447","#d64545","#7c5cbf"].map((c)=>`<button type="button" class="color-swatch" data-swatch="${c}" style="background:${c}" title="${c}" aria-label="Couleur ${c}"></button>`).join("")}</div><div class="properties-hint">Pastilles : un clic change la couleur sans ouvrir le sélecteur.</div></div>`;
+    else if(isImage) html+=`<div class="property-group"><div class="property-title">IMAGE</div><div class="field-row"><div class="field"><label>Luminosité</label><input data-prop="brightness" type="range" min="0" max="2" step=".1" value="${object.brightness??1}"></div><div class="field"><label>Contraste</label><input data-prop="contrast" type="range" min="0" max="2" step=".1" value="${object.contrast??1}"></div></div><div class="field-row"><div class="field"><label>Saturation</label><input data-prop="saturation" type="range" min="0" max="2" step=".1" value="${object.saturation??1}"></div><div class="field"><label>Coins arrondis</label><input data-prop="cornerRadius" type="number" min="0" max="100" value="${object.cornerRadius||0}"></div></div><div class="quick-actions"><button data-action="grayscale">Noir & blanc</button><button data-action="sepia">Sépia</button><button data-action="replace">Remplacer</button><button data-action="crop">Rogner</button></div></div>`;
+    if (isImage && state.cropping === object) html += `<div class="property-group crop-active"><div class="property-title">ROGNAGE EN COURS</div><div class="quick-actions"><button data-action="crop-apply">Appliquer</button><button data-action="crop-cancel">Annuler</button></div><div class="properties-hint">Glissez les poignées du cadre pour resserrer la zone visible. Échap annule aussi.</div></div>`;
     else html+=`<div class="property-group"><div class="property-title">APPARENCE</div><div class="field-row"><div class="field"><label>Remplissage</label><input data-prop="fill" type="color" value="${colorValue(object.fill)}"></div><div class="field"><label>Bordure</label><input data-prop="stroke" type="color" value="${colorValue(object.stroke)}"></div></div><div class="field"><label>Épaisseur de bordure</label><input data-prop="strokeWidth" type="number" min="0" max="50" value="${object.strokeWidth||0}"></div></div>`;
-    html+=`<div class="property-group"><div class="property-title">ORDRE DES CALQUES</div><div class="quick-actions"><button data-action="front">Tout devant</button><button data-action="forward">Monter</button><button data-action="backward">Descendre</button><button data-action="back">Tout derrière</button></div>${objects.length>1?'<div class="quick-actions"><button data-action="group">Grouper</button><button data-action="align-left">Aligner à gauche</button><button data-action="align-center">Centrer</button><button data-action="align-top">Aligner en haut</button></div>':object.type==="group"?'<div class="quick-actions"><button data-action="ungroup">Dégrouper</button></div>':""}</div>`;
+    html+=`<div class="property-group"><div class="property-title">ORDRE DES CALQUES</div><div class="quick-actions"><button data-action="front">Tout devant</button><button data-action="forward">Monter</button><button data-action="backward">Descendre</button><button data-action="back">Tout derrière</button></div>${objects.length>1?'<div class="quick-actions"><button data-action="group">Grouper</button></div>':object.type==="group"?'<div class="quick-actions"><button data-action="ungroup">Dégrouper</button></div>':""}</div>`;
+    if (objects.length > 1) html += `<div class="property-group"><div class="property-title">ALIGNER & DISTRIBUER</div><div class="property-sub">Sur la page</div><div class="quick-actions"><button data-action="align-page-left">Gauche</button><button data-action="align-page-center">Centre</button><button data-action="align-page-right">Droite</button><button data-action="align-page-top">Haut</button><button data-action="align-page-middle">Milieu</button><button data-action="align-page-bottom">Bas</button></div><div class="property-sub">Entre eux</div><div class="quick-actions"><button data-action="align-left">À gauche</button><button data-action="align-center">Centré</button><button data-action="align-right">À droite</button><button data-action="align-top">En haut</button><button data-action="align-middle">Au milieu</button><button data-action="align-bottom">En bas</button></div><div class="property-sub">Distribuer (espacement égal)</div><div class="quick-actions"><button data-action="distribute-x">Horizontal</button><button data-action="distribute-y">Vertical</button></div></div>`;
+    html += `<div class="property-group"><div class="property-title">STYLE</div><div class="quick-actions"><button data-action="copy-style" title="Copier les couleurs et la police (Alt+C)">Copier le style</button><button data-action="paste-style" title="Coller le style copié (Alt+V)" ${state.styleClipboard ? "" : "disabled"}>Coller le style</button></div></div>`;
     root.innerHTML=html;$$("[data-prop]",root).forEach(input=>input.addEventListener("input",()=>updateObject(input,objects)));
+    // Pastilles de couleur (icône) : un clic change la couleur sans
+    // ouvrir le sélecteur natif, dont le popup se referme dès qu'un
+    // évènement pointeur atteint la page.
+    $$("[data-swatch]",root).forEach(button=>button.onclick=()=>{const color=button.dataset.swatch;for(const object of objects){if(object.iconName){object.set({fill:color,iconColor:color});recolorIcon(object,color);object.setCoords();}}state.canvas.requestRenderAll();snapshot(true);updateProperties();});
     $$("[data-action]",root).forEach(button=>button.onclick=()=>objectAction(button.dataset.action,objects));
     if(isText)initFontPicker();
     syncPropertiesSheet(true);
@@ -939,10 +1459,22 @@
   function objectAction(action,objects) {
     const object=objects[0];
     if(action==="delete"){objects.forEach(item=>state.canvas.remove(item));state.canvas.discardActiveObject();snapshot();}
-    else if(action==="duplicate"){objects.forEach(item=>item.clone(copy=>{copy.set({left:item.left+20,top:item.top+20,locked:false});if(item.type==="image"&&typeof item.src==="string"&&item.src)copy.set({src:item.src});state.canvas.add(copy);state.canvas.setActiveObject(copy);snapshot();},["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation","iconName","iconCategory","iconColor"]));}
+    else if(action==="duplicate"){objects.forEach(item=>item.clone(copy=>{copy.set({left:item.left+20,top:item.top+20,locked:false});if(item.type==="image"&&typeof item.src==="string"&&item.src)copy.set({src:item.src});state.canvas.add(copy);state.canvas.setActiveObject(copy);snapshot();},["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation","iconName","iconCategory","iconColor","flipX","flipY","cropL","cropT","cropR","cropB"]));}
     else if(action==="group"&&objects.length>1){state.canvas.getActiveObject().toGroup();snapshot();}
     else if(action==="ungroup"&&object.type==="group"){object.toActiveSelection();snapshot();}
-    else if(action==="align-left"||action==="align-center"||action==="align-top"){const left=Math.min(...objects.map(item=>item.left)),top=Math.min(...objects.map(item=>item.top)),center=objects.reduce((sum,item)=>sum+item.left+item.getScaledWidth()/2,0)/objects.length;objects.forEach(item=>{if(action==="align-left")item.left=left;else if(action==="align-top")item.top=top;else item.left=center-item.getScaledWidth()/2;item.setCoords();});}
+    else if(action==="flip-x"){objects.forEach(item=>{item.flipX=!item.flipX;item.setCoords();});}
+    else if(action==="flip-y"){objects.forEach(item=>{item.flipY=!item.flipY;item.setCoords();});}
+    else if(action==="reset-angle"){objects.forEach(item=>{item.angle=0;item.setCoords();});}
+    else if(action==="zoom-selection"){zoomToSelection();return;}
+    else if(action==="crop"){enterCropMode(object);return;}
+    else if(action==="crop-apply"){exitCropMode(true);return;}
+    else if(action==="crop-cancel"){exitCropMode(false);return;}
+    else if(action==="copy-style"){copyStyle();return;}
+    else if(action==="paste-style"){pasteStyle();return;}
+    else if(action.startsWith("align-page-")){alignObjects(action.replace("align-page-",""),"page");return;}
+    else if(action==="align-left"||action==="align-center"||action==="align-right"||action==="align-top"||action==="align-middle"||action==="align-bottom"){alignObjects(action.replace("align-",""),"selection");return;}
+    else if(action==="distribute-x"){distributeObjects("x");return;}
+    else if(action==="distribute-y"){distributeObjects("y");return;}
     else if(action==="lock"){objects.forEach(item=>{item.locked=!item.locked;applyLock(item);});snapshot();}
     else if(action==="front")objects.forEach(item=>state.canvas.bringToFront(item));
     else if(action==="back")objects.forEach(item=>state.canvas.sendToBack(item));
@@ -1018,15 +1550,21 @@
   }
   function keyboard(event) {
     const key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey,editing=["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName);
+    if(event.key==="Shift")state.shiftDown=true;
+    if(event.key==="Escape"&&state.cropping){event.preventDefault();exitCropMode(false);return;}
     if(mod&&key==="s"){event.preventDefault();saveProject();return;}
     if(mod&&key==="z"){event.preventDefault();historyMove(event.shiftKey?1:-1);return;}
     if(mod&&(key==="y"||event.shiftKey&&key==="z")){event.preventDefault();historyMove(1);return;}
     if(mod&&key==="d"&&!editing){event.preventDefault();objectAction("duplicate",activeObjects());return;}
+    if(event.altKey&&key==="c"&&!editing&&activeObjects().length){event.preventDefault();copyStyle();return;}
+    if(event.altKey&&key==="v"&&!editing){event.preventDefault();pasteStyle();return;}
     if(mod&&key==="c"&&!editing&&activeObjects().length){event.preventDefault();state.clipboard=activeObjects().map(item=>serializeObject(item));return;}
     if(mod&&key==="v"&&!editing&&state.clipboard){event.preventDefault();fabric.util.enlivenObjects(state.clipboard,items=>{items.forEach(item=>addObject(item));});return;}
     if(editing||!state.canvas)return;
     if((event.key==="Delete"||event.key==="Backspace")&&activeObjects().length){event.preventDefault();objectAction("delete",activeObjects());}
     else if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)&&activeObjects().length){event.preventDefault();const step=event.shiftKey?10:1;for(const object of activeObjects()){if(event.key==="ArrowLeft")object.left-=step;if(event.key==="ArrowRight")object.left+=step;if(event.key==="ArrowUp")object.top-=step;if(event.key==="ArrowDown")object.top+=step;object.setCoords();}state.canvas.requestRenderAll();snapshot();}
+    else if(key==="h"&&activeObjects().length){objectAction("flip-x",activeObjects());}
+    else if(key==="v"&&activeObjects().length){objectAction("flip-y",activeObjects());}
     else if(event.code==="Space"){state.spaceDown=true;$("#canvas-viewport").style.cursor="grab";}
   }
   // Mobile (Canva) : les panneaux sont des feuilles du bas. Sur bureau,
@@ -1193,8 +1731,18 @@
     $("#add-page").onclick=()=>addPage(false);$("#add-page-bar").onclick=()=>addPage(false);$("#prev-page").onclick=()=>changePage(-1);$("#next-page").onclick=()=>state.pageIndex<state.project.pages.length-1?changePage(1):addPage(false);
     $("#duplicate-page").onclick=()=>addPage(true);$("#rename-page").onclick=renamePage;$("#delete-page").onclick=deletePage;$("#move-page-left").onclick=()=>movePage(-1);$("#move-page-right").onclick=()=>movePage(1);
     $("#grid-toggle").onclick=()=>{state.grid=!state.grid;$("#grid-overlay").classList.toggle("visible",state.grid);};$("#safe-toggle").onclick=()=>{state.safe=!state.safe;$("#safe-margin").classList.toggle("visible",state.safe);};
+    $("#rules-toggle").onclick=()=>setRulersVisible(!state.rulersVisible);
+    $("#clear-guides").onclick=clearGuides;
+    // Repères : déplacement d'un repère existant (capture, avant Fabric),
+    // curseur au survol, double-clic pour supprimer, redessin au défilement.
+    const viewportEl = $("#canvas-viewport");
+    viewportEl.addEventListener("pointerdown", guidePointerDown, true);
+    viewportEl.addEventListener("pointermove", guidePointerMove);
+    viewportEl.addEventListener("dblclick", guideDoubleClick, true);
+    let rulerScrollQueued = false;
+    viewportEl.addEventListener("scroll", () => { if (!rulerScrollQueued && state.rulersVisible) { rulerScrollQueued = true; window.requestAnimationFrame(() => { rulerScrollQueued = false; drawRulers(); }); } }, { passive: true });
     $("#file-input").onchange=(event)=>{if(state.replaceTarget&&event.target.files[0]){const file=event.target.files[0];uploadFile(file).then((url)=>{addToLibrary(file,url);loadCanvasImage(url,image=>{const old=state.replaceTarget;image.set({left:old.left,top:old.top,scaleX:old.getScaledWidth()/image.width,scaleY:old.getScaledHeight()/image.height,angle:old.angle,opacity:old.opacity,cornerRadius:old.cornerRadius,brightness:old.brightness,contrast:old.contrast,saturation:old.saturation,grayscale:old.grayscale,sepia:old.sepia,src:url,_positionExplicit:true});applyImagePreview(image);state.canvas.remove(old);addObject(image);state.replaceTarget=null;});}).catch(error=>toast(error.message,true));}else uploadFiles(event.target.files);event.target.value="";};
-    document.addEventListener("keydown",keyboard);document.addEventListener("keyup",(event)=>{if(event.code==="Space"){state.spaceDown=false;$("#canvas-viewport").style.cursor="";}});
+    document.addEventListener("keydown",keyboard);document.addEventListener("keyup",(event)=>{if(event.code==="Space"){state.spaceDown=false;$("#canvas-viewport").style.cursor="";}if(event.key==="Shift")state.shiftDown=false;});
     let panStart=null;$("#canvas-viewport").addEventListener("pointerdown",event=>{if(state.spaceDown){panStart={x:event.clientX,y:event.clientY,left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.style.cursor="grabbing";}});
     $("#canvas-viewport").addEventListener("pointermove",event=>{if(panStart){event.currentTarget.scrollLeft=panStart.left-(event.clientX-panStart.x);event.currentTarget.scrollTop=panStart.top-(event.clientY-panStart.y);}});
     $("#canvas-viewport").addEventListener("pointerup",()=>{panStart=null;$("#canvas-viewport").style.cursor="";});

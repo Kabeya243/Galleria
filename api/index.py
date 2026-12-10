@@ -187,6 +187,34 @@ def apply_image_settings(image, settings):
     return image
 
 
+def _crop_image(image, obj):
+    """Découpe la fenêtre rognée d'une image.
+
+    L'éditeur stocke le rognage en fractions de la source (cropL/T/R/B,
+    0 à 1) ; à défaut, on utilise cropX/cropY/width/height en pixels
+    de la source. Une fenêtre complète ne découpe rien.
+    """
+    width, height = image.size
+    crop_l = obj.get("cropL")
+    if isinstance(crop_l, (int, float)) and isinstance(obj.get("cropT"), (int, float)):
+        left = float(crop_l) * width
+        top = float(obj.get("cropT", 0)) * height
+        right = float(obj.get("cropR", 1)) * width
+        bottom = float(obj.get("cropB", 1)) * height
+    else:
+        left = float(obj.get("cropX", 0) or 0)
+        top = float(obj.get("cropY", 0) or 0)
+        right = left + float(obj.get("width", width))
+        bottom = top + float(obj.get("height", height))
+    if left <= 0 and top <= 0 and right >= width and bottom >= height:
+        return image
+    left = max(0, min(width - 1, int(left)))
+    top = max(0, min(height - 1, int(top)))
+    right = max(left + 1, min(width, int(right)))
+    bottom = max(top + 1, min(height, int(bottom)))
+    return image.crop((left, top, right, bottom))
+
+
 def decode_data_url(value):
     if not value:
         return None
@@ -1022,6 +1050,7 @@ def _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
     try:
         src = obj.get("src", "")
         image = fetch_image(src)
+        image = _crop_image(image, obj)
         image = apply_image_settings(image, obj)
         image = image.convert("RGBA")
         # ReportLab ne peut pas embarquer le JPEG tel quel : l'image est
@@ -1095,6 +1124,13 @@ def export_pdf(project):
             pdf.saveState()
             pdf.translate(left + w / 2, top - h / 2)
             pdf.rotate(-float(obj.get("angle", 0)))
+            # Retournement (flipX/flipY) : miroir autour du centre,
+            # comme Fabric. Il s'applique aussi à l'ombre (dessinée
+            # dans le même bloc) : son décalage se retourne avec.
+            if obj.get("flipX"):
+                pdf.scale(-1, 1)
+            if obj.get("flipY"):
+                pdf.scale(1, -1)
             if hasattr(pdf, "setFillAlpha"):
                 pdf.setFillAlpha(min(1, max(0, float(obj.get("opacity", 1)))))
             shadow = _shadow(obj)
@@ -1254,6 +1290,7 @@ def _render_object(obj, scale, ghost_color=None):
         else:
             try:
                 image = fetch_image(obj.get("src", ""))
+                image = _crop_image(image, obj)
                 image = apply_image_settings(image, obj)
                 # ImageOps.fit réduit déjà à la boîte cible, mais
                 # l'image décodée en entier reste en mémoire : on la
@@ -1308,6 +1345,17 @@ def _render_object(obj, scale, ghost_color=None):
         else:
             draw.rectangle(box, fill=fill, outline=stroke if stroke_width else None, width=stroke_width)
 
+    # Retournement (flipX/flipY) : miroir de la tuile entière, ombre
+    # comprise, comme Fabric (le retournement fait partie de la
+    # transformation locale de l'objet, avant la rotation). Pas dans
+    # l'appel fantôme (ombre) : la tuile est retournée une seule fois,
+    # à la fin, sinon l'ombre serait retournée deux fois et reviendrait
+    # à l'endroit.
+    if not ghost_color:
+        if obj.get("flipX"):
+            element = ImageOps.mirror(element)
+        if obj.get("flipY"):
+            element = ImageOps.flip(element)
     opacity = min(1.0, max(0.0, float(obj.get("opacity", 1))))
     if opacity < 1:
         element.putalpha(element.getchannel("A").point(lambda value: int(value * opacity)))

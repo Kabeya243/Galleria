@@ -136,6 +136,8 @@ export default function AtelierEditor({ artworks, standalone }: { artworks: Artw
             <div className="workspace-toolbar">
               <button id="grid-toggle" className="subtle-button">▦ Grille</button>
               <button id="safe-toggle" className="subtle-button">□ Marges</button>
+              <button id="rules-toggle" className="subtle-button" title="Règles et repères">▤ Règles</button>
+              <button id="clear-guides" className="subtle-button" hidden>Effacer les repères</button>
               <span className="workspace-hint">Glissez pour déplacer · Maj-clic pour sélectionner plusieurs</span>
             </div>
             <div className="canvas-viewport" id="canvas-viewport">

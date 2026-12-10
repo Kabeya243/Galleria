@@ -1712,6 +1712,45 @@
     }
     catch(error){$("#save-status").textContent="Erreur d’enregistrement";toast(error instanceof TypeError?"L’enregistrement a été interrompu (connexion coupée). Réessayez.":(error.message||"Enregistrement impossible."),true);}
   }
+  // Export JPG/PNG instantané, dans le navigateur : la page affichée
+  // est rendue hors écran en haute résolution au lieu d'attendre le
+  // rendu serveur (réveil de la fonction, téléchargement des photos
+  // et des polices). Le rendu direct du canvas de l'utilisateur ne
+  // conviendrait pas : toDataURL conserve le zoom et le déplacement
+  // courants, donc une page zoomée sortirait rognée. Le PDF reste
+  // côté serveur (vectoriel, multi-pages). Le serveur JPG ne rendait
+  // que la première page ; ici c'est la page affichée qui sort.
+  async function exportRasterLocal(format) {
+    storeCurrentPage();
+    const page = currentPage();
+    if (!page) throw new Error("Aucune page à exporter.");
+    const pageWidth = page.width || 1080, pageHeight = page.height || 1080;
+    let multiplier = 3;
+    while (multiplier > 1 && pageWidth * pageHeight * multiplier * multiplier > 80000000) multiplier--;
+    const background = format === "jpg" && (!page.background || page.background === "transparent") ? "#ffffff" : (page.background || "#ffffff");
+    const off = document.createElement("canvas");
+    const renderCanvas = new fabric.StaticCanvas(off, {backgroundColor: background, renderOnAddRemove: false});
+    renderCanvas.setDimensions({width: pageWidth, height: pageHeight});
+    try {
+      const data = (page.objects || []).map((obj) => obj && obj.type === "image" && !obj.crossOrigin ? {...obj, crossOrigin: "anonymous"} : obj);
+      const objects = await new Promise((resolve) => { fabric.util.enlivenObjects(data, (enlivened) => resolve(enlivened), null); });
+      for (const object of objects) {
+        if (object.type === "image") { applyImagePreview(object); normalizeCrop(object); }
+        renderCanvas.add(object);
+      }
+      renderCanvas.renderAll();
+      const dataUrl = renderCanvas.toDataURL({format: format === "jpg" ? "jpeg" : "png", quality: 0.95, multiplier});
+      const totalPages = (state.project.pages || []).length;
+      const baseName = (state.project.name || "design").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]+/g, "-");
+      const suffix = totalPages > 1 ? `-page-${state.pageIndex + 1}` : "";
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `${baseName}${suffix}.${format}`;
+      link.click();
+    } finally {
+      renderCanvas.dispose();
+    }
+  }
   async function exportProject(format) {
     if(state.exporting)return;
     state.exporting=true;
@@ -1719,6 +1758,11 @@
     $("#export-menu").classList.remove("open");
     toast("Export en cours, merci de patienter…");
     try {
+      if(format==="jpg"||format==="jpeg"||format==="png"){
+        await exportRasterLocal(format);
+        toast(`${format.toUpperCase()} prêt à télécharger.`);
+        return;
+      }
       storeCurrentPage();
       const body=JSON.stringify(state.project);
       if(body.length>4400000)throw new Error("Le design est trop lourd pour être exporté. Retirez ou réduisez des images, puis réessayez.");

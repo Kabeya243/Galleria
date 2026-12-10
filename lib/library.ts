@@ -295,6 +295,53 @@ export async function upsertLibraryWorks(ownerId: string, artworks: LibraryArtwo
   }
 }
 
+// Update the details of one library work (title, artist, year,
+// medium, dimensions, description, frame, tags). The media URL never
+// changes here: it is the work's identity. Only the fields the caller
+// sends are updated. Copies already hanging in exhibitions keep their
+// own details (they are independent rows); the new details apply to
+// future reuses.
+export async function updateLibraryWork(
+  ownerId: string,
+  libraryWorkId: string,
+  fields: {
+    title?: string;
+    artist?: string;
+    year?: string;
+    medium?: string;
+    dimensions?: string;
+    description?: string;
+    frame?: string;
+    tags?: string[] | string | null;
+  },
+): Promise<{ work: LibraryWorkItem } | { error: string; status: number }> {
+  const existing = await db.libraryWork.findFirst({ where: { id: libraryWorkId, ownerId } });
+  if (!existing) return { error: "Work not found in your library.", status: 404 };
+  const data: {
+    title?: string;
+    artist?: string;
+    year?: string;
+    medium?: string;
+    dimensions?: string;
+    description?: string;
+    frame?: string;
+    tags?: string | null;
+  } = {};
+  if (fields.title !== undefined) data.title = fields.title;
+  if (fields.artist !== undefined) data.artist = fields.artist;
+  if (fields.year !== undefined) data.year = fields.year;
+  if (fields.medium !== undefined) data.medium = fields.medium;
+  if (fields.dimensions !== undefined) data.dimensions = fields.dimensions;
+  if (fields.description !== undefined) data.description = fields.description;
+  if (fields.frame !== undefined) data.frame = fields.frame;
+  if (fields.tags !== undefined) data.tags = stringifyTags(fields.tags);
+  await db.libraryWork.update({ where: { id: existing.id }, data });
+  const works = await listLibraryWorks(ownerId);
+  const work = works.find((item) => item.id === existing.id);
+  if (!work) return { error: "Could not save this artwork.", status: 500 };
+  return { work };
+}
+
 // The whole library for one owner: backfill first, then every row
 // with the exhibitions where a copy hangs.
 export async function listLibraryWorks(ownerId: string): Promise<LibraryWorkItem[]> {

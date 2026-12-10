@@ -14406,6 +14406,56 @@ export const DICTIONARY = {
       sw: "Kazi imeongezwa kwenye maktaba yako.",
       ln: "Mosala ebakisami na bibliothèque na yo.",
     },
+    // Edit a library work: only French and English are translated
+    // here; other languages fall back to English (see translate).
+    edit: {
+      fr: "Modifier",
+      en: "Edit",
+    },
+    editArtwork: {
+      fr: "Modifier l'œuvre",
+      en: "Edit artwork",
+    },
+    editArtworkCopy: {
+      fr: "Complétez les détails de cette œuvre : ils s'appliqueront aux prochaines réutilisations dans une exposition.",
+      en: "Complete this work's details: they will apply the next time it is reused in an exhibition.",
+    },
+    artworkFrame: {
+      fr: "Cadre",
+      en: "Frame",
+    },
+    artworkTags: {
+      fr: "Tags (séparés par des virgules)",
+      en: "Tags (comma-separated)",
+    },
+    artworkUpdated: {
+      fr: "Œuvre mise à jour.",
+      en: "Artwork updated.",
+    },
+    frameNone: {
+      fr: "Sans cadre",
+      en: "No frame",
+    },
+    frameWood: {
+      fr: "Bois",
+      en: "Wood",
+    },
+    frameMetal: {
+      fr: "Métal",
+      en: "Metal",
+    },
+    frameGold: {
+      fr: "Or",
+      en: "Gold",
+    },
+    frameBlack: {
+      fr: "Noir",
+      en: "Black",
+    },
+    frameWhite: {
+      fr: "Blanc",
+      en: "White",
+    },
     // AI tools 1 and 4 (library form): on-demand text and tag
     // generation. Only French and English are translated here; other
     // languages fall back to English (see translate).

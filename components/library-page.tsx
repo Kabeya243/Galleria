@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { Check, Copy, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { Check, Copy, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { useLocale, useT } from "@/lib/i18n";
 import { buildArtworkTextsPrompt, buildTagsPrompt, parseAiJson } from "@/lib/ai-tools-prompts";
 import { coverImageRef, handleCoverImageError } from "@/lib/image-fallback";
@@ -77,6 +77,21 @@ export default function LibraryPage({
   // (same pattern as the exhibitions page): first click arms, second
   // confirms, and the armed state clears after a few seconds.
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
+  // Edit a library work (Nov 2026): works imported from the Atelier
+  // editor arrive with just the file name as title, so their details
+  // are completed here. The image itself never changes in this form.
+  const [editingWork, setEditingWork] = useState<LibraryWorkItem | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editArtist, setEditArtist] = useState("");
+  const [editYear, setEditYear] = useState("");
+  const [editMedium, setEditMedium] = useState("");
+  const [editDimensions, setEditDimensions] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editFrame, setEditFrame] = useState("wood");
+  const [editTags, setEditTags] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSuccess, setEditSuccess] = useState(false);
   // Add artwork straight into the library (Nov 2026): the work is
   // uploaded once here and is then available everywhere that reads
   // the library — editor, certificates, PDF editor.
@@ -357,6 +372,15 @@ export default function LibraryPage({
     );
   }, [works, query]);
 
+  const FRAME_LABELS: Record<string, string> = {
+    none: t("library", "frameNone"),
+    wood: t("library", "frameWood"),
+    metal: t("library", "frameMetal"),
+    gold: t("library", "frameGold"),
+    black: t("library", "frameBlack"),
+    white: t("library", "frameWhite"),
+  };
+
   async function reuseWork(work: LibraryWorkItem) {
     const exhibitionId = reuseTarget[work.id];
     const exhibition = exhibitions.find((item) => item.id === exhibitionId);
@@ -450,6 +474,66 @@ export default function LibraryPage({
       setPageError(error instanceof Error ? error.message : t("library", "couldNotDelete"));
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  function openEdit(work: LibraryWorkItem) {
+    setEditingWork(work);
+    setEditTitle(work.title);
+    setEditArtist(work.artist);
+    setEditYear(work.year);
+    setEditMedium(work.medium);
+    setEditDimensions(work.dimensions);
+    setEditDescription(work.description);
+    setEditFrame(work.frame || "wood");
+    setEditTags((work.tags ?? []).join(", "));
+    setEditError(null);
+    setEditSuccess(false);
+    setShowAddForm(false);
+  }
+
+  async function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingWork || editBusy) return;
+    const title = editTitle.trim();
+    if (!title) {
+      setEditError(t("library", "artworkTitlePlaceholder"));
+      return;
+    }
+    setEditBusy(true);
+    setEditError(null);
+    setEditSuccess(false);
+    try {
+      const res = await fetch(`/api/library/${editingWork.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          artist: editArtist.trim(),
+          year: editYear.trim(),
+          medium: editMedium.trim(),
+          dimensions: editDimensions.trim(),
+          description: editDescription.trim(),
+          frame: editFrame,
+          tags: editTags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { work?: LibraryWorkItem; error?: string };
+      if (!res.ok) throw new Error(json.error ?? t("library", "couldNotSaveArtwork"));
+      if (json.work) {
+        setWorks((current) =>
+          current.map((item) => (item.id === json.work!.id ? (json.work as LibraryWorkItem) : item)),
+        );
+      }
+      setEditSuccess(true);
+      window.setTimeout(() => {
+        setEditSuccess(false);
+        setEditingWork(null);
+      }, 1500);
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : t("library", "couldNotSaveArtwork"));
+    } finally {
+      setEditBusy(false);
     }
   }
 
@@ -685,6 +769,89 @@ export default function LibraryPage({
       </section>
     )}
 
+    {editingWork && (
+      <section className={dash.card} aria-label={t("library", "editArtwork")}>
+        <div className={dash.cardHead}>
+          <div>
+            <span className={dash.eyebrow}>{t("library", "editArtwork")}</span>
+            <h2>{editingWork.title}</h2>
+            <p className={dash.cardSub}>{t("library", "editArtworkCopy")}</p>
+          </div>
+        </div>
+        <form onSubmit={saveEdit} className={page.form} style={{ marginTop: 16 }}>
+          <div className={page.formGrid}>
+            <label className={page.field}>
+              <span>{t("library", "artworkTitle")}</span>
+              <input
+                value={editTitle}
+                onChange={(event) => setEditTitle(event.target.value)}
+                placeholder={t("library", "artworkTitlePlaceholder")}
+                required
+                className={page.input}
+              />
+            </label>
+            <label className={page.field}>
+              <span>{t("library", "artworkArtist")}</span>
+              <input value={editArtist} onChange={(event) => setEditArtist(event.target.value)} className={page.input} />
+            </label>
+            <label className={page.field}>
+              <span>{t("library", "artworkYear")}</span>
+              <input value={editYear} onChange={(event) => setEditYear(event.target.value)} className={page.input} />
+            </label>
+            <label className={page.field}>
+              <span>{t("library", "artworkMedium")}</span>
+              <input value={editMedium} onChange={(event) => setEditMedium(event.target.value)} className={page.input} />
+            </label>
+            <label className={page.field}>
+              <span>{t("library", "artworkDimensions")}</span>
+              <input
+                value={editDimensions}
+                onChange={(event) => setEditDimensions(event.target.value)}
+                placeholder="80 × 100 cm"
+                className={page.input}
+              />
+            </label>
+            <label className={page.field}>
+              <span>{t("library", "artworkFrame")}</span>
+              <select value={editFrame} onChange={(event) => setEditFrame(event.target.value)} className={page.select}>
+                {[...new Set(["none", "wood", "metal", "gold", "black", "white", editFrame])].map((value) => (
+                  <option key={value} value={value}>
+                    {FRAME_LABELS[value] ?? value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={page.field} style={{ gridColumn: "1 / -1" }}>
+              <span>{t("library", "artworkDescription")}</span>
+              <input value={editDescription} onChange={(event) => setEditDescription(event.target.value)} className={page.input} />
+            </label>
+            <label className={page.field} style={{ gridColumn: "1 / -1" }}>
+              <span>{t("library", "artworkTags")}</span>
+              <input value={editTags} onChange={(event) => setEditTags(event.target.value)} className={page.input} />
+            </label>
+          </div>
+          <div className={page.formActions}>
+            <button type="submit" className={`${page.btn} ${page.btnCta}`} disabled={editBusy}>
+              {editBusy ? t("library", "savingArtwork") : t("common", "save")}
+            </button>
+            <button type="button" className={page.btn} onClick={() => setEditingWork(null)} disabled={editBusy}>
+              {t("common", "cancel")}
+            </button>
+          </div>
+        </form>
+        {editError && (
+          <p role="alert" style={{ color: "var(--rd-red)", fontSize: 13, margin: "12px 0 0" }}>
+            {editError}
+          </p>
+        )}
+        {editSuccess && (
+          <p role="status" style={{ color: "var(--rd-live)", fontSize: 13, margin: "12px 0 0" }}>
+            <Check size={13} /> {t("library", "artworkUpdated")}
+          </p>
+        )}
+      </section>
+    )}
+
     {works.length === 0 ? (
       <section className={`${dash.card} ${page.emptyState}`}>
         <h3>{t("library", "noWorks")}</h3>
@@ -785,6 +952,14 @@ export default function LibraryPage({
                   title={reuseTarget[work.id] && work.exhibitionIds.includes(reuseTarget[work.id]) ? t("library", "alreadyInExhibition") : undefined}
                 >
                   <Plus size={14} /> {addingId === work.id ? t("library", "adding") : t("library", "addToExhibition")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEdit(work)}
+                  className={page.btn}
+                  aria-label={`${t("library", "edit")}, ${work.title}`}
+                >
+                  <Pencil size={14} /> {t("library", "edit")}
                 </button>
                 <button
                   type="button"

@@ -586,6 +586,247 @@ _FONT_FAMILY_MAP = {
     "trebuchet ms": None,  # -> Helvetica
     "verdana": None,  # -> Helvetica
 }
+
+# ---------------------------------------------------------------- Google Fonts (export)
+# Les 100 polices Google de l'éditeur (lib/atelier-fonts.ts) ne sont
+# pas livrées avec la fonction : le TTF exact (famille + graisse +
+# italique) est téléchargé depuis Google Fonts au moment de l'export
+# et mis en cache dans /tmp (persistant entre les invocations chaudes
+# de la fonction). La requête css2 est faite sans User-Agent moderne :
+# Google renvoie alors des URL TTF (format('truetype')) ; un UA de
+# navigateur moderne renverrait du woff2, inutilisable par ReportLab
+# et Pillow. En cas d'échec (réseau, famille inconnue), repli vers
+# une police proche selon le type : serif -> Times, sans -> Helvetica,
+# monospace -> Courier, manuscrit/décoratif -> Helvetica.
+# Table générée depuis lib/atelier-fonts.ts (script :
+# ~/workspace/atelier-fonts-work/gen_py_meta.py) : (type, graisses, italique).
+
+_GOOGLE_FONTS_CACHE = Path("/tmp/atelier-google-fonts")
+_GOOGLE_FONT_TIMEOUT = 10
+_GOOGLE_FONT_MAX_BYTES = 5 * 1024 * 1024
+_google_font_file_cache = {}
+_GOOGLE_FONT_META = {
+    "playfair display": ("serif", [400, 700], True),
+    "fraunces": ("serif", [400, 700], True),
+    "cormorant garamond": ("serif", [400, 700], True),
+    "lora": ("serif", [400, 700], True),
+    "merriweather": ("serif", [400, 700], True),
+    "libre baskerville": ("serif", [400, 700], True),
+    "eb garamond": ("serif", [400, 700], True),
+    "crimson pro": ("serif", [400, 700], True),
+    "spectral": ("serif", [400, 700], True),
+    "source serif 4": ("serif", [400, 700], True),
+    "noto serif": ("serif", [400, 700], True),
+    "pt serif": ("serif", [400, 700], True),
+    "bitter": ("serif", [400, 700], True),
+    "zilla slab": ("serif", [400, 700], True),
+    "roboto slab": ("serif", [400, 700], False),
+    "arvo": ("serif", [400, 700], True),
+    "josefin slab": ("serif", [400, 700], True),
+    "gloock": ("serif", [400], False),
+    "italiana": ("serif", [400], False),
+    "cormorant": ("serif", [400, 700], True),
+    "inter": ("sans", [400, 700], True),
+    "roboto": ("sans", [400, 700], True),
+    "open sans": ("sans", [400, 700], True),
+    "montserrat": ("sans", [400, 700], True),
+    "poppins": ("sans", [400, 700], True),
+    "raleway": ("sans", [400, 700], True),
+    "nunito": ("sans", [400, 700], True),
+    "lato": ("sans", [400, 700], True),
+    "oswald": ("sans", [400, 700], False),
+    "work sans": ("sans", [400, 700], True),
+    "source sans 3": ("sans", [400, 700], True),
+    "fira sans": ("sans", [400, 700], True),
+    "pt sans": ("sans", [400, 700], True),
+    "rubik": ("sans", [400, 700], True),
+    "barlow": ("sans", [400, 700], True),
+    "archivo": ("sans", [400, 700], True),
+    "jost": ("sans", [400, 700], True),
+    "quicksand": ("sans", [400, 700], False),
+    "comfortaa": ("sans", [400, 700], False),
+    "varela round": ("sans", [400], False),
+    "karla": ("sans", [400, 700], True),
+    "heebo": ("sans", [400, 700], False),
+    "cabin": ("sans", [400, 700], True),
+    "dosis": ("sans", [400, 700], False),
+    "exo 2": ("sans", [400, 700], True),
+    "titillium web": ("sans", [400, 700], True),
+    "ubuntu": ("sans", [400, 700], True),
+    "noto sans": ("sans", [400, 700], True),
+    "public sans": ("sans", [400, 700], True),
+    "mulish": ("sans", [400, 700], True),
+    "dancing script": ("handwriting", [400, 700], False),
+    "pacifico": ("handwriting", [400], False),
+    "caveat": ("handwriting", [400, 700], False),
+    "satisfy": ("handwriting", [400], False),
+    "great vibes": ("handwriting", [400], False),
+    "allura": ("handwriting", [400], False),
+    "sacramento": ("handwriting", [400], False),
+    "shadows into light": ("handwriting", [400], False),
+    "kalam": ("handwriting", [400, 700], False),
+    "indie flower": ("handwriting", [400], False),
+    "permanent marker": ("handwriting", [400], False),
+    "homemade apple": ("handwriting", [400], False),
+    "la belle aurore": ("handwriting", [400], False),
+    "yellowtail": ("handwriting", [400], False),
+    "lobster": ("handwriting", [400], False),
+    "amatic sc": ("handwriting", [400, 700], False),
+    "cookie": ("handwriting", [400], False),
+    "alex brush": ("handwriting", [400], False),
+    "parisienne": ("handwriting", [400], False),
+    "pinyon script": ("handwriting", [400], False),
+    "jetbrains mono": ("monospace", [400, 700], True),
+    "roboto mono": ("monospace", [400, 700], True),
+    "source code pro": ("monospace", [400, 700], True),
+    "fira code": ("monospace", [400, 700], False),
+    "space mono": ("monospace", [400, 700], True),
+    "ibm plex mono": ("monospace", [400, 700], True),
+    "ubuntu mono": ("monospace", [400, 700], True),
+    "inconsolata": ("monospace", [400, 700], False),
+    "pt mono": ("monospace", [400], True),
+    "cutive mono": ("monospace", [400], False),
+    "bebas neue": ("display", [400], False),
+    "anton": ("display", [400], False),
+    "abril fatface": ("display", [400], False),
+    "cinzel": ("display", [400, 700], False),
+    "righteous": ("display", [400], False),
+    "fredoka": ("display", [400, 700], False),
+    "bangers": ("display", [400], False),
+    "alfa slab one": ("display", [400], False),
+    "archivo black": ("display", [400], False),
+    "bungee": ("display", [400], False),
+    "monoton": ("display", [400], False),
+    "orbitron": ("display", [400, 700], False),
+    "audiowide": ("display", [400], False),
+    "black ops one": ("display", [400], False),
+    "changa": ("display", [400, 700], False),
+    "lilita one": ("display", [400], False),
+    "titan one": ("display", [400], False),
+    "shrikhand": ("display", [400], False),
+    "fascinate inline": ("display", [400], False),
+    "zen dots": ("display", [400], False),
+}
+
+
+def _google_font_css_url(family, weights, italic):
+    fam = family.replace(" ", "+")
+    if italic:
+        axes = ";".join(f"0,{w}" for w in weights) + ";" + ";".join(f"1,{w}" for w in weights)
+        return f"https://fonts.googleapis.com/css2?family={fam}:ital,wght@{axes}&display=swap"
+    return f"https://fonts.googleapis.com/css2?family={fam}:wght@{';'.join(str(w) for w in weights)}&display=swap"
+
+
+def _is_valid_ttf(path):
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(4) in (b"\x00\x01\x00\x00", b"true")
+    except OSError:
+        return False
+
+
+def _download_google_font(family, bold, italic):
+    """Return the Path of the cached TTF for (family, bold, italic), or None."""
+    key = (family or "").strip().lower()
+    meta = _GOOGLE_FONT_META.get(key)
+    if not meta:
+        return None
+    _type, weights, has_italic = meta
+    want_italic = bool(italic) and has_italic
+    want_weight = 700 if bold and 700 in weights else 400
+    cache_key = (key, want_weight, want_italic)
+    if cache_key in _google_font_file_cache:
+        return _google_font_file_cache[cache_key]
+    try:
+        _GOOGLE_FONTS_CACHE.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    safe = re.sub(r"[^A-Za-z0-9]+", "-", key).strip("-")
+    path = _GOOGLE_FONTS_CACHE / f"{safe}-{want_weight}{'I' if want_italic else ''}.ttf"
+    if path.is_file() and path.stat().st_size > 1000 and _is_valid_ttf(path):
+        _google_font_file_cache[cache_key] = path
+        return path
+    try:
+        css_url = _google_font_css_url(family, weights, has_italic)
+        # Pas de User-Agent moderne : urllib envoie "Python-urllib" et
+        # Google renvoie alors des URL TTF, pas du woff2.
+        with urllib.request.urlopen(css_url, timeout=_GOOGLE_FONT_TIMEOUT) as response:
+            css = response.read().decode("utf-8", "ignore")
+        # La css2 renvoie un bloc @font-face par sous-ensemble unicode
+        # (latin, latin-ext...) : on prend le bloc latin quand il existe.
+        blocks = re.findall(r"/\*\s*([a-z-]+)\s*\*/\s*@font-face\s*{(.*?)}", css, re.S)
+        if not blocks:
+            blocks = [("latin", body) for body in re.findall(r"@font-face\s*{(.*?)}", css, re.S)]
+        url = None
+        for subset, body in blocks:
+            style = re.search(r"font-style:\s*(\w+)", body)
+            weight = re.search(r"font-weight:\s*(\d+)", body)
+            if (style.group(1) if style else "normal") != ("italic" if want_italic else "normal"):
+                continue
+            w = int(weight.group(1)) if weight else 400
+            if w != want_weight:
+                continue
+            match = re.search(r"url\((https://[^)]+\.ttf)\)", body)
+            if not match:
+                continue
+            url = match.group(1)
+            if subset == "latin":
+                break
+        if not url:
+            return None
+        with urllib.request.urlopen(url, timeout=_GOOGLE_FONT_TIMEOUT) as response:
+            data = response.read(_GOOGLE_FONT_MAX_BYTES + 1)
+        if len(data) > _GOOGLE_FONT_MAX_BYTES or data[:4] not in (b"\x00\x01\x00\x00", b"true"):
+            return None
+        path.write_bytes(data)
+        _google_font_file_cache[cache_key] = path
+        return path
+    except Exception:
+        return None
+
+
+def _register_google_font(path, family, bold, italic):
+    """Register a downloaded TTF with ReportLab; return the font name or None."""
+    safe = re.sub(r"[^A-Za-z0-9]+", "", family)
+    name = f"GF-{safe}{'-Bold' if bold else ''}{'-Italic' if italic else ''}"
+    try:
+        pdfmetrics.getFont(name)
+        return name
+    except KeyError:
+        pass
+    try:
+        pdfmetrics.registerFont(TTFont(name, str(path)))
+        return name
+    except Exception:
+        return None
+
+
+def _fallback_pdf_font(family_key, bold, italic):
+    """Police ReportLab proche quand le TTF Google ne peut pas être récupéré."""
+    type_ = _GOOGLE_FONT_META.get(family_key, ("sans", [400], False))[0]
+    base = {"serif": "Times", "monospace": "Courier"}.get(type_, "Helvetica")
+    if base == "Times":
+        return "Times-BoldItalic" if bold and italic else "Times-Bold" if bold else "Times-Italic" if italic else "Times-Roman"
+    if base == "Courier":
+        return "Courier-BoldOblique" if bold and italic else "Courier-Bold" if bold else "Courier-Oblique" if italic else "Courier"
+    return "Helvetica-BoldOblique" if bold and italic else "Helvetica-Bold" if bold else "Helvetica-Oblique" if italic else "Helvetica"
+
+
+def prefetch_fonts(project):
+    """Download, in parallel, the Google Fonts TTFs used by the project."""
+    wanted = set()
+    for page in project.get("pages") or [project]:
+        for obj in page.get("objects", []):
+            if str(obj.get("type", "")).lower() not in ("i-text", "textbox", "text"):
+                continue
+            family = str(obj.get("fontFamily", "Manrope") or "Manrope")
+            if family.strip().lower() in _GOOGLE_FONT_META:
+                wanted.add((family, bool(obj.get("bold") or obj.get("fontWeight") == "bold"), bool(obj.get("fontStyle") == "italic")))
+    if not wanted:
+        return
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(lambda args: _download_google_font(*args), wanted))
+
 _FONTS_REGISTERED = False
 
 
@@ -618,9 +859,21 @@ def resolve_pdf_font(obj):
     """Map an editor text object to a ReportLab font name."""
     _register_fonts()
     family_raw = str(obj.get("fontFamily", "Manrope") or "Manrope")
-    family = _FONT_FAMILY_MAP.get(family_raw.strip().lower(), "Manrope")
+    key = family_raw.strip().lower()
     bold = bool(obj.get("bold") or obj.get("fontWeight") == "bold")
     italic = bool(obj.get("fontStyle") == "italic")
+    if key not in _FONT_FAMILY_MAP:
+        # Police Google (hors polices livrées) : TTF téléchargé et mis
+        # en cache, sinon repli vers une police proche (voir ci-dessus).
+        meta = _GOOGLE_FONT_META.get(key)
+        path = _download_google_font(family_raw, bold, italic)
+        if path is not None:
+            effective_italic = bool(italic) and bool(meta and meta[2])
+            name = _register_google_font(path, family_raw, bold, effective_italic)
+            if name:
+                return name
+        return _fallback_pdf_font(key, bold, italic)
+    family = _FONT_FAMILY_MAP[key]
     if family is None:
         base = {"georgia": "Times-Roman", "arial": "Helvetica", "times new roman": "Times-Roman", "courier new": "Courier", "trebuchet ms": "Helvetica", "verdana": "Helvetica"}.get(family_raw.strip().lower(), "Helvetica")
         if base == "Times-Roman":
@@ -817,6 +1070,10 @@ def export_pdf(project):
         prefetch_images(project)
     except Exception:
         pass
+    try:
+        prefetch_fonts(project)
+    except Exception:
+        pass
     pages = project.get("pages") or [project]
     output = BytesIO()
     pdf = pdf_canvas.Canvas(output, pageCompression=1)
@@ -873,6 +1130,11 @@ def _raster_font(size, family="Manrope", bold=False, italic=False):
     filename = _FONT_FILES.get(key)
     if filename:
         candidates.append(FONTS_DIR / filename)
+    if family.strip().lower() not in _FONT_FAMILY_MAP:
+        # Police Google : TTF téléchargé et mis en cache, sinon repli DejaVu.
+        path = _download_google_font(family, bold, italic)
+        if path is not None:
+            candidates.insert(0, path)
     candidates.append(FONTS_DIR / "DejaVuSans-Bold.ttf" if bold else FONTS_DIR / "DejaVuSans.ttf")
     for candidate in candidates:
         try:
@@ -1073,6 +1335,10 @@ def render_page(page, scale=2):
 def export_raster(project, fmt="JPEG", dpi=150):
     try:
         prefetch_images(project)
+    except Exception:
+        pass
+    try:
+        prefetch_fonts(project)
     except Exception:
         pass
     page = project.get("pages", [project])[0]

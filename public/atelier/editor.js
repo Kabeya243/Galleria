@@ -34,7 +34,7 @@
   ];
   let presetCategory = "print";
   let presetOrientation = "portrait";
-  const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null, lastActivity:Date.now(), filterTimer:null, exporting:false };
+  const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null, lastActivity:Date.now(), filterTimer:null, exporting:false, fonts:null, fontsLoading:false, fontPicker:{open:false,query:"",type:"all"} };
   // Images en cours de placement (anti double-clic sur une miniature).
   const placingImages = new Set();
   // Activite utilisateur (clic, touche, saisie) : l'autosave ne se
@@ -641,7 +641,152 @@
     if(xGuide!==null)lines.push({axis:"x",value:xGuide});if(yGuide!==null)lines.push({axis:"y",value:yGuide});
     state.snapLines=lines;drawGuides(lines);
   }
+  // Polices : catalogue de 108 polices (8 d'origine + 100 Google Fonts)
+  // et chargement a la demande. Une police Google n'est telechargee
+  // que quand on l'aperc oit ou qu'on l'applique : jamais les 100
+  // d'un coup. Les aperçus se chargent quand la ligne devient visible.
+  const BUILT_IN_FONTS = [
+    {name:"Manrope",type:"sans",google:true,weights:[400,700],italic:false},
+    {name:"DM Sans",type:"sans",google:true,weights:[400,700],italic:true},
+    {name:"Georgia",type:"serif",google:false,weights:[400,700],italic:true},
+    {name:"Arial",type:"sans",google:false,weights:[400,700],italic:true},
+    {name:"Times New Roman",type:"serif",google:false,weights:[400,700],italic:true},
+    {name:"Courier New",type:"monospace",google:false,weights:[400,700],italic:true},
+    {name:"Trebuchet MS",type:"sans",google:false,weights:[400,700],italic:true},
+    {name:"Verdana",type:"sans",google:false,weights:[400,700],italic:true},
+  ];
+  const FONT_TYPE_LABELS = {all:"Toutes",serif:"Serif",sans:"Sans-serif",handwriting:"Manuscrit",monospace:"Monospace",display:"Décoratif"};
+  const loadedGoogleFonts = new Set();
+  let fontPreviewObserver = null;
+  function fontByName(name){const list=state.fonts||BUILT_IN_FONTS;const wanted=(name||"").toLowerCase();return list.find(font=>font.name.toLowerCase()===wanted)||null;}
+  async function loadFontCatalog(){
+    if(state.fonts||state.fontsLoading)return state.fonts;
+    state.fontsLoading=true;
+    try{
+      const response=await fetch("/api/atelier/fonts");
+      if(!response.ok)throw new Error("Catalogue indisponible.");
+      const data=await response.json();
+      if(Array.isArray(data.fonts)&&data.fonts.length)state.fonts=data.fonts;
+    }catch{state.fonts=null;}
+    state.fontsLoading=false;
+    return state.fonts;
+  }
+  function googleFontCssUrl(font){
+    const family=font.name.replace(/ /g,"+");
+    if(font.italic)return `https://fonts.googleapis.com/css2?family=${family}:ital,wght@0,${font.weights.join(";0,")};1,${font.weights.join(";1,")}&display=swap`;
+    return `https://fonts.googleapis.com/css2?family=${family}:wght@${font.weights.join(";")}&display=swap`;
+  }
+  async function ensureGoogleFont(font,weight){
+    if(!font||!font.google)return true;
+    if(!loadedGoogleFonts.has(font.name)){
+      const link=document.createElement("link");
+      link.rel="stylesheet";link.href=googleFontCssUrl(font);link.dataset.font=font.name;
+      document.head.appendChild(link);loadedGoogleFonts.add(font.name);
+    }
+    try{
+      const wanted=weight||400;
+      await document.fonts.load(`${wanted} 16px "${font.name}"`);
+      await document.fonts.load(`16px "${font.name}"`);
+      return document.fonts.check(`${wanted} 16px "${font.name}"`)||document.fonts.check(`16px "${font.name}"`);
+    }catch{return false;}
+  }
+  async function applyFontFamily(name,objects){
+    const font=fontByName(name);
+    if(font&&font.google){
+      const weight=objects[0]&&objects[0].fontWeight==="bold"?700:400;
+      const ok=await ensureGoogleFont(font,weight);
+      if(!ok)toast("Police indisponible (hors ligne ?), repli appliqué.",true);
+    }
+    for(const object of objects){object.set("fontFamily",name);if(object.type==="textbox")object.initDimensions();object.setCoords();}
+    state.canvas.requestRenderAll();snapshot(true);updateProperties();
+  }
+  function createFontPickerPanel(){
+    const scope=document.querySelector(".atelier-scope");
+    if(!scope||$("#font-picker-panel"))return;
+    const panel=document.createElement("div");
+    panel.id="font-picker-panel";panel.className="font-picker-panel";panel.hidden=true;
+    panel.innerHTML=`<input id="font-picker-search" class="font-picker-search" type="search" placeholder="Rechercher une police…" aria-label="Rechercher une police"><div id="font-picker-types" class="font-picker-types"></div><div id="font-picker-list" class="font-picker-list" role="listbox" aria-label="Polices"></div><div id="font-picker-count" class="font-picker-count"></div>`;
+    scope.appendChild(panel);
+    const search=$("#font-picker-search",panel);
+    search.addEventListener("input",()=>{state.fontPicker.query=search.value;renderFontPickerList();});
+    search.addEventListener("keydown",(event)=>{event.stopPropagation();});
+    panel.addEventListener("pointerdown",(event)=>{event.stopPropagation();});
+  }
+  function filteredFonts(){
+    const list=state.fonts||BUILT_IN_FONTS;
+    const query=state.fontPicker.query.trim().toLowerCase();
+    return list.filter(font=>(state.fontPicker.type==="all"||font.type===state.fontPicker.type)&&(!query||font.name.toLowerCase().includes(query)));
+  }
+  function renderFontPickerTypes(){
+    const root=$("#font-picker-types");if(!root)return;
+    root.innerHTML=Object.entries(FONT_TYPE_LABELS).map(([id,label])=>`<button type="button" class="font-picker-type-chip${state.fontPicker.type===id?" active":""}" data-type="${id}">${label}</button>`).join("");
+    $$(".font-picker-type-chip",root).forEach(chip=>chip.onclick=()=>{state.fontPicker.type=chip.dataset.type;renderFontPickerTypes();renderFontPickerList();});
+  }
+  function renderFontPickerList(){
+    const listEl=$("#font-picker-list");if(!listEl)return;
+    const current=(activeObjects()[0]&&activeObjects()[0].fontFamily)||"Manrope";
+    const fonts=filteredFonts();
+    listEl.innerHTML=fonts.map(font=>`<button type="button" class="font-picker-item${font.name===current?" selected":""}" role="option" aria-selected="${font.name===current}" data-font="${escapeHTML(font.name)}" style="font-family:'${escapeHTML(font.name)}',sans-serif"><span>${escapeHTML(font.name)}</span><span class="font-picker-item-type">${escapeHTML(FONT_TYPE_LABELS[font.type]||font.type)}</span></button>`).join("")||`<div class="font-picker-empty">Aucune police ne correspond à cette recherche.</div>`;
+    const count=$("#font-picker-count");
+    if(count)count.textContent=`${fonts.length} police${fonts.length>1?"s":""} · ${(state.fonts||BUILT_IN_FONTS).length} au total`;
+    if(fontPreviewObserver)fontPreviewObserver.disconnect();
+    fontPreviewObserver=new IntersectionObserver((entries)=>{
+      for(const entry of entries){
+        if(!entry.isIntersecting)continue;
+        const font=fontByName(entry.target.dataset.font);
+        fontPreviewObserver.unobserve(entry.target);
+        if(font)ensureGoogleFont(font,400);
+      }
+    },{root:listEl,rootMargin:"80px"});
+    $$(".font-picker-item",listEl).forEach(item=>{
+      fontPreviewObserver.observe(item);
+      item.onclick=()=>{
+        const objects=activeObjects();
+        closeFontPicker();
+        if(objects.length)applyFontFamily(item.dataset.font,objects);
+      };
+    });
+  }
+  function positionFontPicker(){
+    const button=$("#font-picker-button"),panel=$("#font-picker-panel");
+    if(!button||!panel)return;
+    const rect=button.getBoundingClientRect();
+    const width=Math.min(300,Math.max(rect.width+48,240));
+    const left=Math.max(8,Math.min(rect.left,window.innerWidth-width-8));
+    const height=Math.min(340,Math.floor(window.innerHeight*0.62));
+    const openBelow=window.innerHeight-rect.bottom>=260||rect.top<300;
+    panel.style.width=`${width}px`;panel.style.left=`${left}px`;panel.style.maxHeight=`${height}px`;
+    panel.style.top=openBelow?`${rect.bottom+6}px`:`${Math.max(8,rect.top-height-6)}px`;
+  }
+  function openFontPicker(){
+    const panel=$("#font-picker-panel");if(!panel)return;
+    state.fontPicker.open=true;
+    loadFontCatalog().then(()=>{if(state.fontPicker.open)renderFontPickerList();});
+    renderFontPickerTypes();renderFontPickerList();positionFontPicker();
+    panel.hidden=false;
+    const search=$("#font-picker-search");
+    if(search){search.value=state.fontPicker.query;search.focus();}
+    window.setTimeout(()=>{document.addEventListener("pointerdown",closeFontPickerOnOutside,true);document.addEventListener("keydown",closeFontPickerOnEscape);},0);
+  }
+  function closeFontPicker(){
+    const panel=$("#font-picker-panel");if(panel)panel.hidden=true;
+    state.fontPicker.open=false;
+    document.removeEventListener("pointerdown",closeFontPickerOnOutside,true);
+    document.removeEventListener("keydown",closeFontPickerOnEscape);
+  }
+  function closeFontPickerOnOutside(event){
+    const panel=$("#font-picker-panel");
+    if(panel&&!panel.contains(event.target)&&!(event.target.closest&&event.target.closest("#font-picker-button")))closeFontPicker();
+  }
+  function closeFontPickerOnEscape(event){if(event.key==="Escape")closeFontPicker();}
+  function initFontPicker(){
+    const button=$("#font-picker-button");
+    if(!button)return;
+    button.onclick=(event)=>{event.stopPropagation();if(state.fontPicker.open)closeFontPicker();else openFontPicker();};
+    loadFontCatalog();
+  }
   function updateProperties() {
+    closeFontPicker();
     const objects=activeObjects(),root=$("#properties-content");
     if(!objects.length){$("#properties-title").textContent="Page";$(".selection-dot").style.background="#8a8d7a";root.innerHTML=`<div class="properties-empty">Sélectionnez un élément pour le modifier, ou ajustez les paramètres de la page ci-dessous.</div><div class="page-settings"><div class="field"><label>Largeur (px)</label><input id="page-width" type="number" min="1" max="6000" value="${currentPage()?.width||1080}"></div><div class="field"><label>Hauteur (px)</label><input id="page-height" type="number" min="1" max="6000" value="${currentPage()?.height||1080}"></div><div class="field"><label>Fond</label><input id="page-prop-color" type="color" value="${currentPage()?.background?.startsWith("#")?currentPage().background:"#ffffff"}"></div><div class="quick-actions"><button id="save-template">Enregistrer comme modèle</button></div></div>`;
       $("#page-width").onchange=()=>resizePage(Math.max(1,Math.min(6000,Number($("#page-width").value))),currentPage().height);$("#page-height").onchange=()=>resizePage(currentPage().width,Math.max(1,Math.min(6000,Number($("#page-height").value))));$("#page-prop-color").oninput=(event)=>setBackground(event.target.value);$("#save-template").onclick=saveAsTemplate;syncPropertiesSheet(false);return;
@@ -649,12 +794,13 @@
     const object=objects[0],isText=["i-text","textbox","text"].includes(object.type),isImage=object.type==="image";
     $("#properties-title").textContent=objects.length>1?`${objects.length} éléments`:isText?"Texte":isImage?"Image":"Élément";$(".selection-dot").style.background="#c9a86a";
     let html=`<div class="property-group"><div class="property-title">POSITION & TAILLE</div><div class="field-row"><div class="field"><label>X</label><input data-prop="left" type="number" value="${Math.round(object.left)}"></div><div class="field"><label>Y</label><input data-prop="top" type="number" value="${Math.round(object.top)}"></div></div><div class="field-row"><div class="field"><label>Largeur</label><input data-prop="width" type="number" value="${Math.round(object.getScaledWidth())}"></div><div class="field"><label>Hauteur</label><input data-prop="height" type="number" value="${Math.round(object.getScaledHeight())}"></div></div><div class="field-row"><div class="field"><label>Rotation °</label><input data-prop="angle" type="number" value="${Math.round(object.angle||0)}"></div><div class="field"><label>Opacité %</label><input data-prop="opacityPercent" type="number" min="0" max="100" value="${Math.round((object.opacity??1)*100)}"></div></div><div class="quick-actions"><button data-action="duplicate">Dupliquer</button><button data-action="lock">${object.locked?"Déverrouiller":"Verrouiller"}</button><button data-action="delete">Supprimer</button></div></div>`;
-    if(isText) html+=`<div class="property-group"><div class="property-title">TYPOGRAPHIE</div><div class="field"><label>Texte</label><textarea data-prop="text" rows="3" style="height:auto;resize:vertical">${escapeHTML(object.text||"")}</textarea></div><div class="field-row" style="margin-top:8px"><div class="field"><label>Police</label><select data-prop="fontFamily">${["Manrope","DM Sans","Georgia","Arial","Times New Roman","Courier New","Trebuchet MS","Verdana"].map(font=>`<option ${object.fontFamily===font?"selected":""}>${font}</option>`).join("")}</select></div><div class="field"><label>Corps px</label><input data-prop="fontSize" type="number" value="${Math.round(object.fontSize||32)}"></div></div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.fill)}"></div><div class="field"><label>Alignement</label><select data-prop="textAlign"><option ${object.textAlign==="left"?"selected":""}>left</option><option ${object.textAlign==="center"?"selected":""}>center</option><option ${object.textAlign==="right"?"selected":""}>right</option></select></div></div><div class="quick-actions"><button data-action="bold">Gras</button><button data-action="italic">Italique</button><button data-action="underline">Souligné</button></div></div>`;
+    if(isText) html+=`<div class="property-group"><div class="property-title">TYPOGRAPHIE</div><div class="field"><label>Texte</label><textarea data-prop="text" rows="3" style="height:auto;resize:vertical">${escapeHTML(object.text||"")}</textarea></div><div class="field-row" style="margin-top:8px"><div class="field"><label>Police</label><button type="button" id="font-picker-button" class="font-picker-button" style="font-family:'${escapeHTML(object.fontFamily||"Manrope")}',sans-serif"><span>${escapeHTML(object.fontFamily||"Manrope")}</span><span class="font-picker-caret" aria-hidden="true">▾</span></button></div><div class="field"><label>Corps px</label><input data-prop="fontSize" type="number" value="${Math.round(object.fontSize||32)}"></div></div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.fill)}"></div><div class="field"><label>Alignement</label><select data-prop="textAlign"><option ${object.textAlign==="left"?"selected":""}>left</option><option ${object.textAlign==="center"?"selected":""}>center</option><option ${object.textAlign==="right"?"selected":""}>right</option></select></div></div><div class="quick-actions"><button data-action="bold">Gras</button><button data-action="italic">Italique</button><button data-action="underline">Souligné</button></div></div>`;
     else if(isImage) html+=`<div class="property-group"><div class="property-title">IMAGE</div><div class="field-row"><div class="field"><label>Luminosité</label><input data-prop="brightness" type="range" min="0" max="2" step=".1" value="${object.brightness??1}"></div><div class="field"><label>Contraste</label><input data-prop="contrast" type="range" min="0" max="2" step=".1" value="${object.contrast??1}"></div></div><div class="field-row"><div class="field"><label>Saturation</label><input data-prop="saturation" type="range" min="0" max="2" step=".1" value="${object.saturation??1}"></div><div class="field"><label>Coins arrondis</label><input data-prop="cornerRadius" type="number" min="0" max="100" value="${object.cornerRadius||0}"></div></div><div class="quick-actions"><button data-action="grayscale">Noir & blanc</button><button data-action="sepia">Sépia</button><button data-action="replace">Remplacer</button></div></div>`;
     else html+=`<div class="property-group"><div class="property-title">APPARENCE</div><div class="field-row"><div class="field"><label>Remplissage</label><input data-prop="fill" type="color" value="${colorValue(object.fill)}"></div><div class="field"><label>Bordure</label><input data-prop="stroke" type="color" value="${colorValue(object.stroke)}"></div></div><div class="field"><label>Épaisseur de bordure</label><input data-prop="strokeWidth" type="number" min="0" max="50" value="${object.strokeWidth||0}"></div></div>`;
     html+=`<div class="property-group"><div class="property-title">ORDRE DES CALQUES</div><div class="quick-actions"><button data-action="front">Tout devant</button><button data-action="forward">Monter</button><button data-action="backward">Descendre</button><button data-action="back">Tout derrière</button></div>${objects.length>1?'<div class="quick-actions"><button data-action="group">Grouper</button><button data-action="align-left">Aligner à gauche</button><button data-action="align-center">Centrer</button><button data-action="align-top">Aligner en haut</button></div>':object.type==="group"?'<div class="quick-actions"><button data-action="ungroup">Dégrouper</button></div>':""}</div>`;
     root.innerHTML=html;$$("[data-prop]",root).forEach(input=>input.addEventListener("input",()=>updateObject(input,objects)));
     $$("[data-action]",root).forEach(button=>button.onclick=()=>objectAction(button.dataset.action,objects));
+    if(isText)initFontPicker();
     syncPropertiesSheet(true);
   }
   function colorValue(value){return typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value)?value:"#293f39";}
@@ -902,6 +1048,7 @@
     sheetDragToClose($("#panel-handle"), closePanel);
     sheetDragToClose($("#properties-handle"), closePropertiesSheet);
     wirePinchZoom();
+    createFontPickerPanel();loadFontCatalog();
     // Mobile : le canvas se re-ajuste quand la hauteur d'une feuille
     // change (son contenu se charge en differe, par exemple les
     // modeles) — sinon le canvas reste en partie sous la feuille. La

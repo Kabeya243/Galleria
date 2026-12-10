@@ -47,6 +47,7 @@ import re
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
 
@@ -60,7 +61,7 @@ FONTS_DIR = BASE_DIR / "atelier" / "fonts"
 R2_PUBLIC_URL = (os.environ.get("R2_PUBLIC_URL") or os.environ.get("NEXT_PUBLIC_R2_PUBLIC_URL") or "").rstrip("/")
 SESSION_SECRET = os.environ.get("SESSION_SECRET") or ""
 COOKIE_NAME = "sanaa_session"
-MAX_IMAGE_BYTES = 15 * 1024 * 1024
+MAX_IMAGE_BYTES = 100 * 1024 * 1024
 
 # ---------------------------------------------------------------- auth
 
@@ -156,7 +157,7 @@ def validate_document(document):
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps  # noqa: E402
 
-MAX_IMAGE_PIXELS = 40_000_000
+MAX_IMAGE_PIXELS = 80_000_000
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 
 
@@ -468,21 +469,83 @@ def resolve_image_url(src):
     return None
 
 
-def fetch_image(src):
-    """Return a Pillow image for an editor image object source."""
+def _fetch_image_bytes(src):
+    """Return (raw bytes, content type) for an image source."""
     if src.startswith("data:"):
+        header, encoded = src.split(",", 1)
         if "svg+xml" in src[:100]:
-            return render_svg(base64.b64decode(src.split(",", 1)[1]))
-        return decode_data_url(src)
+            return base64.b64decode(encoded), "image/svg+xml"
+        if "base64" not in header:
+            raise ValueError("Données image invalides.")
+        return base64.b64decode(encoded), None
     url = resolve_image_url(src)
     if not url:
         raise OSError("Source d’image introuvable.")
     request = urllib.request.Request(url, headers={"User-Agent": "SANAA-atelier-export"})
     with urllib.request.urlopen(request, timeout=15) as response:
         content = response.read(MAX_IMAGE_BYTES + 1)
+        content_type = response.headers.get("Content-Type")
     if len(content) > MAX_IMAGE_BYTES:
-        raise ValueError("L’image dépasse la limite de 15 Mo.")
-    if src.lower().endswith(".svg") or "svg+xml" in (response.headers.get("Content-Type") or ""):
+        raise ValueError("L’image dépasse la limite de 100 Mo.")
+    return content, content_type
+
+
+# Octets des images préchargées pour l'export en cours, par source.
+# Un export avec beaucoup d'images ne doit plus télécharger chaque
+# image à la suite : le total dépassait la durée max de la fonction
+# et la connexion était coupée (« Failed to fetch » côté navigateur).
+# Le cache est rempli une fois au début de chaque export, puis vidé
+# au début du suivant ; les chemins de rendu retombent sur
+# fetch_image (téléchargement direct) en cas d'absence du cache.
+_image_cache = {}
+
+
+def _image_from_cache(src):
+    """Decode a prefetched image, or None if it was not prefetched."""
+    cached = _image_cache.get(src)
+    if cached is None:
+        return None
+    content, content_type = cached
+    if src.lower().endswith(".svg") or "svg+xml" in (content_type or ""):
+        return render_svg(content)
+    return open_image(BytesIO(content))
+
+
+def prefetch_images(project):
+    """Download every unique image source of the project in parallel."""
+    global _image_cache
+    _image_cache = {}
+    srcs = []
+    pages = project.get("pages") or [project]
+    for page in pages:
+        for obj in page.get("objects", []):
+            src = obj.get("src") or ""
+            if src and src not in srcs:
+                srcs.append(src)
+    if not srcs:
+        return
+
+    def load(src):
+        try:
+            _image_cache[src] = _fetch_image_bytes(src)
+        except Exception:
+            pass
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(load, srcs))
+
+
+def fetch_image(src):
+    """Return a Pillow image for an editor image object source."""
+    if src.startswith("data:"):
+        if "svg+xml" in src[:100]:
+            return render_svg(base64.b64decode(src.split(",", 1)[1]))
+        return decode_data_url(src)
+    cached = _image_from_cache(src)
+    if cached is not None:
+        return cached
+    content, content_type = _fetch_image_bytes(src)
+    if src.lower().endswith(".svg") or "svg+xml" in (content_type or ""):
         return render_svg(content)
     return open_image(BytesIO(content))
 
@@ -589,6 +652,42 @@ def _shadow(obj):
 # offset by (offsetX, -offsetY), never as a screenshot).
 
 
+def _wrap_pdf_text(pdf, text, font, size, max_width, letter_spacing):
+    """Wrap a paragraph to the box width, like a Fabric Textbox."""
+    def width_of(line):
+        width = pdf.stringWidth(line, font, size)
+        if letter_spacing and len(line) > 1:
+            width += letter_spacing * (len(line) - 1)
+        return width
+
+    def break_word(word):
+        parts, current = [], ""
+        for ch in word:
+            if width_of(current + ch) <= max_width or not current:
+                current += ch
+            else:
+                parts.append(current)
+                current = ch
+        if current:
+            parts.append(current)
+        return parts
+
+    words = []
+    for word in text.split(" "):
+        words.extend(break_word(word) if width_of(word) > max_width else [word])
+    lines, current = [], ""
+    for word in words:
+        candidate = word if not current else current + " " + word
+        if width_of(candidate) <= max_width or not current:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    if current or not lines:
+        lines.append(current)
+    return lines
+
+
 def _draw_pdf_text(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
     fill = ghost_color or obj.get("fill", "#000000")
     size = float(obj.get("fontSize", 32)) * float(obj.get("scaleY", 1)) * unit_y
@@ -601,7 +700,13 @@ def _draw_pdf_text(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
     text_obj.setFillColor(HexColor(fill))
     if letter_spacing:
         text_obj.setCharSpace(letter_spacing)
-    for idx, line in enumerate(str(obj.get("text", "")).splitlines()):
+    lines = []
+    for paragraph in str(obj.get("text", "")).splitlines():
+        if obj.get("type", "").lower() == "textbox":
+            lines.extend(_wrap_pdf_text(pdf, paragraph, font, size, w, letter_spacing))
+        else:
+            lines.append(paragraph)
+    for idx, line in enumerate(lines):
         line_width = pdf.stringWidth(line, font, size)
         if letter_spacing and len(line) > 1:
             line_width += letter_spacing * (len(line) - 1)
@@ -666,6 +771,15 @@ def _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
         image = fetch_image(src)
         image = apply_image_settings(image, obj)
         image = image.convert("RGBA")
+        # ReportLab ne peut pas embarquer le JPEG tel quel : l'image est
+        # décodée en entier puis ré-encodée. Une image de 100 Mo en RGBA
+        # pèse plusieurs centaines de Mo, on la ramène donc à la
+        # résolution utile de l'export (300 ppp sur sa boîte) avant
+        # composition.
+        target_w = max(1, int(w * 300 / 72))
+        target_h = max(1, int(h * 300 / 72))
+        if image.width > target_w or image.height > target_h:
+            image.thumbnail((target_w, target_h), Image.Resampling.LANCZOS)
         opacity = max(0, min(1, float(obj.get("opacity", 1))))
         if opacity < 1:
             image.putalpha(image.getchannel("A").point(lambda value: int(value * opacity)))
@@ -695,6 +809,14 @@ def _draw_pdf_object(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
 
 
 def export_pdf(project):
+    # Les images sont téléchargées en parallèle avant le rendu, pour
+    # que le total ne dépasse pas la durée max de la fonction. En cas
+    # d'échec du préchargement, le rendu retombe sur le téléchargement
+    # direct image par image (fetch_image).
+    try:
+        prefetch_images(project)
+    except Exception:
+        pass
     pages = project.get("pages") or [project]
     output = BytesIO()
     pdf = pdf_canvas.Canvas(output, pageCompression=1)
@@ -774,6 +896,39 @@ def _color(value, default=(0, 0, 0, 255)):
     return default
 
 
+def _wrap_raster_text(text, font, max_width, letter_spacing):
+    """Wrap a paragraph to the box width, like a Fabric Textbox."""
+    def width_of(line):
+        return sum(font.getlength(ch) for ch in line) + letter_spacing * max(0, len(line) - 1)
+
+    def break_word(word):
+        parts, current = [], ""
+        for ch in word:
+            if width_of(current + ch) <= max_width or not current:
+                current += ch
+            else:
+                parts.append(current)
+                current = ch
+        if current:
+            parts.append(current)
+        return parts
+
+    words = []
+    for word in text.split(" "):
+        words.extend(break_word(word) if width_of(word) > max_width else [word])
+    lines, current = [], ""
+    for word in words:
+        candidate = word if not current else current + " " + word
+        if width_of(candidate) <= max_width or not current:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    if current or not lines:
+        lines.append(current)
+    return lines
+
+
 def _draw_raster_text(draw, obj, element, margin, width, height, scale, ghost_color=None):
     text = str(obj.get("text", ""))
     size = float(obj.get("fontSize", 32)) * float(obj.get("scaleY", 1)) * scale
@@ -781,7 +936,12 @@ def _draw_raster_text(draw, obj, element, margin, width, height, scale, ghost_co
     fill = _color(ghost_color or obj.get("fill", "#000000"))
     letter_spacing = float(obj.get("letterSpacing", 0)) * scale
     line_height = int(float(obj.get("fontSize", 32)) * float(obj.get("lineHeight", 1.2)) * scale)
-    lines = text.splitlines() or [""]
+    lines = []
+    for paragraph in text.splitlines() or [""]:
+        if obj.get("type", "").lower() == "textbox":
+            lines.extend(_wrap_raster_text(paragraph, font, width, letter_spacing))
+        else:
+            lines.append(paragraph)
     for index, line in enumerate(lines):
         y = margin + index * line_height
         align = obj.get("textAlign", "left")
@@ -833,6 +993,11 @@ def _render_object(obj, scale, ghost_color=None):
             try:
                 image = fetch_image(obj.get("src", ""))
                 image = apply_image_settings(image, obj)
+                # ImageOps.fit réduit déjà à la boîte cible, mais
+                # l'image décodée en entier reste en mémoire : on la
+                # ramène d'abord à 2× la boîte (qualité gardée).
+                if image.width > width * 2 or image.height > height * 2:
+                    image.thumbnail((width * 2, height * 2), Image.Resampling.LANCZOS)
                 image = ImageOps.fit(image, (width, height))
                 radius = int(float(obj.get("rx", obj.get("cornerRadius", 0))) * scale)
                 if radius:
@@ -906,6 +1071,10 @@ def render_page(page, scale=2):
 
 
 def export_raster(project, fmt="JPEG", dpi=150):
+    try:
+        prefetch_images(project)
+    except Exception:
+        pass
     page = project.get("pages", [project])[0]
     physical_width = page.get("physicalWidthMm")
     scale = float(physical_width) * dpi / 25.4 / float(page.get("width", 1080)) if physical_width else dpi / 96

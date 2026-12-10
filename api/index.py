@@ -848,8 +848,20 @@ def prefetch_fonts(project):
             if str(obj.get("type", "")).lower() not in ("i-text", "textbox", "text"):
                 continue
             family = str(obj.get("fontFamily", "Manrope") or "Manrope")
-            if family.strip().lower() in _GOOGLE_FONT_META:
-                wanted.add((family, bool(obj.get("bold") or obj.get("fontWeight") == "bold"), bool(obj.get("fontStyle") == "italic")))
+            variants = {(family, bool(obj.get("bold") or obj.get("fontWeight") == "bold"), bool(obj.get("fontStyle") == "italic"))}
+            # Styles par caractère (une phrase en gras, par exemple) :
+            # leurs variantes doivent être téléchargées aussi.
+            for line_styles in (obj.get("styles") or {}).values():
+                if not isinstance(line_styles, dict):
+                    continue
+                for style in line_styles.values():
+                    if not isinstance(style, dict):
+                        continue
+                    style_family = str(style.get("fontFamily", family) or family)
+                    variants.add((style_family, bool(style.get("fontWeight") == "bold" or style.get("fontWeight") in (700, "700")), bool(style.get("fontStyle") == "italic")))
+            for variant_family, bold, italic in variants:
+                if variant_family.strip().lower() in _GOOGLE_FONT_META:
+                    wanted.add((variant_family, bold, italic))
     if not wanted:
         return
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -933,6 +945,118 @@ def _shadow(obj):
 # offset by (offsetX, -offsetY), never as a screenshot).
 
 
+def _char_styles(obj):
+    """Per-character styles from Fabric's `styles` dict, merged over the
+    object defaults. Returns a list (one per text line) of lists (one
+    per character) of (char, style) pairs, with fontWeight, fontStyle,
+    underline, fill, fontFamily and fontSize. Fabric stores styles as
+    {line: {char: style}} with string keys once serialised to JSON."""
+    base = {
+        "fontWeight": obj.get("fontWeight", "normal"),
+        "fontStyle": obj.get("fontStyle", "normal"),
+        "underline": bool(obj.get("underline")),
+        "fill": obj.get("fill", "#000000"),
+        "fontFamily": obj.get("fontFamily", "Manrope"),
+        "fontSize": obj.get("fontSize", 32),
+    }
+    styles = obj.get("styles") or {}
+    lines = str(obj.get("text", "")).splitlines() or [""]
+    out = []
+    for li, line in enumerate(lines):
+        line_styles = styles.get(li) or styles.get(str(li)) or {}
+        chars = []
+        for ci, ch in enumerate(line):
+            style = dict(base)
+            override = line_styles.get(ci) or line_styles.get(str(ci)) or {}
+            if isinstance(override, dict):
+                for key in ("fontWeight", "fontStyle", "underline", "fill", "fontFamily", "fontSize"):
+                    if override.get(key) is not None:
+                        style[key] = override[key]
+            # Fabric accepte 700/400 comme graisses : on normalise.
+            weight = style.get("fontWeight")
+            if weight in (700, "700"):
+                style["fontWeight"] = "bold"
+            elif weight in (400, "400"):
+                style["fontWeight"] = "normal"
+            chars.append((ch, style))
+        out.append(chars)
+    return out
+
+
+def _style_key(style):
+    return (style.get("fontWeight"), style.get("fontStyle"), style.get("underline"), style.get("fill"), style.get("fontFamily"), style.get("fontSize"))
+
+
+def _merge_runs(chars):
+    """Merge consecutive (char, style) pairs with equal style into
+    (text, style) runs."""
+    runs = []
+    for ch, style in chars:
+        if runs and _style_key(runs[-1][1]) == _style_key(style):
+            runs[-1][0] += ch
+        else:
+            runs.append([ch, dict(style)])
+    return [(text, style) for text, style in runs]
+
+
+def _wrap_styled_chars(chars, width_of, max_width):
+    """Wrap one paragraph (a list of (char, style) pairs) to max_width,
+    like a Fabric Textbox. width_of(seq) measures a list of
+    (char, style) pairs. Returns lines; each line is a list of
+    (text, style) runs."""
+    # Tokenize into words (maximal non-space runs) and single spaces.
+    atoms = []
+    current = []
+    for ch, style in chars:
+        if ch == " ":
+            if current:
+                atoms.append(current)
+                current = []
+            atoms.append([(ch, style)])
+        else:
+            current.append((ch, style))
+    if current:
+        atoms.append(current)
+    # Break words that are too long on their own, character by character.
+    words = []
+    for atom in atoms:
+        if len(atom) == 1 and atom[0][0] == " ":
+            words.append(atom)
+        elif width_of(atom) > max_width:
+            part = []
+            for item in atom:
+                if part and width_of(part + [item]) > max_width:
+                    words.append(part)
+                    part = [item]
+                else:
+                    part.append(item)
+            if part:
+                words.append(part)
+        else:
+            words.append(atom)
+    lines, current_line = [], []
+    for word in words:
+        is_space = len(word) == 1 and word[0][0] == " "
+        candidate = current_line + word
+        if not current_line or width_of(candidate) <= max_width:
+            current_line = candidate
+        elif is_space:
+            # Space at the end of a full line: drop it, start a new line.
+            lines.append(current_line)
+            current_line = []
+        else:
+            lines.append(current_line)
+            current_line = word
+    if current_line or not lines:
+        lines.append(current_line)
+    cleaned = []
+    for line in lines:
+        while line and line[0][0] == " ":
+            line = line[1:]
+        cleaned.append(_merge_runs(line))
+    return cleaned
+
+
 def _wrap_pdf_text(pdf, text, font, size, max_width, letter_spacing):
     """Wrap a paragraph to the box width, like a Fabric Textbox."""
     def width_of(line):
@@ -972,34 +1096,71 @@ def _wrap_pdf_text(pdf, text, font, size, max_width, letter_spacing):
 def _draw_pdf_text(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
     fill = ghost_color or obj.get("fill", "#000000")
     size = float(obj.get("fontSize", 32)) * float(obj.get("scaleY", 1)) * unit_y
-    font = resolve_pdf_font(obj)
     line_height = float(obj.get("lineHeight", 1.2))
     letter_spacing = float(obj.get("letterSpacing", 0)) * unit_x
+    scale_y = float(obj.get("scaleY", 1))
+    font_cache = {}
+
+    def run_font(style):
+        key = _style_key(style)
+        if key not in font_cache:
+            font_cache[key] = resolve_pdf_font({"fontFamily": style.get("fontFamily", "Manrope"), "fontWeight": style.get("fontWeight"), "fontStyle": style.get("fontStyle")})
+        return font_cache[key]
+
+    def run_size(style):
+        return float(style.get("fontSize", obj.get("fontSize", 32))) * scale_y * unit_y
+
+    def width_of(seq):
+        total = 0.0
+        for ch, style in seq:
+            total += pdf.stringWidth(ch, run_font(style), run_size(style))
+        if len(seq) > 1:
+            total += letter_spacing * (len(seq) - 1)
+        return total
+
+    def run_width(text, style):
+        width = pdf.stringWidth(text, run_font(style), run_size(style))
+        if len(text) > 1:
+            width += letter_spacing * (len(text) - 1)
+        return width
+
     # Character spacing lives on the text object, not the canvas.
     text_obj = pdf.beginText()
-    text_obj.setFont(font, size)
     text_obj.setFillColor(HexColor(fill))
     if letter_spacing:
         text_obj.setCharSpace(letter_spacing)
+    char_lines = _char_styles(obj)
     lines = []
-    for paragraph in str(obj.get("text", "")).splitlines():
+    for li, paragraph in enumerate(str(obj.get("text", "")).splitlines()):
+        chars = char_lines[li] if li < len(char_lines) else []
         if obj.get("type", "").lower() == "textbox":
-            lines.extend(_wrap_pdf_text(pdf, paragraph, font, size, w, letter_spacing))
+            lines.extend(_wrap_styled_chars(chars, width_of, w))
         else:
-            lines.append(paragraph)
-    for idx, line in enumerate(lines):
-        line_width = pdf.stringWidth(line, font, size)
-        if letter_spacing and len(line) > 1:
-            line_width += letter_spacing * (len(line) - 1)
+            lines.append(_merge_runs(chars))
+    underlines = []
+    for idx, runs in enumerate(lines):
+        total_chars = sum(len(text) for text, _ in runs)
+        # Visual line width (the trailing char space after the last
+        # glyph is not part of it); setCharSpace adds one space after
+        # every glyph shown, so runs just follow each other.
+        line_width = sum(run_width(text, style) for text, style in runs)
+        if total_chars > 1:
+            line_width += letter_spacing * (total_chars - 1)
         text_align = obj.get("textAlign", "left")
         text_x = -w / 2 if text_align == "left" else -line_width / 2 if text_align == "center" else w / 2 - line_width
         baseline = h / 2 - size * line_height * idx - size
         text_obj.setTextOrigin(text_x, baseline)
-        text_obj.textOut(line)
-        if obj.get("underline"):
-            pdf.setStrokeColor(HexColor(fill))
-            pdf.setLineWidth(max(0.5, size * 0.06))
-            pdf.line(text_x, baseline - size * 0.12, text_x + line_width, baseline - size * 0.12)
+        run_x = text_x
+        for text, style in runs:
+            run_fill = ghost_color or style.get("fill", fill)
+            text_obj.setFont(run_font(style), run_size(style))
+            text_obj.setFillColor(HexColor(run_fill))
+            text_obj.textOut(text)
+            if style.get("underline"):
+                run_w = run_width(text, style)
+                underlines.append((run_x, run_x + run_w, baseline - run_size(style) * 0.12, run_size(style), run_fill))
+            # Advance: string width + one char space after each glyph.
+            run_x += pdf.stringWidth(text, run_font(style), run_size(style)) + letter_spacing * len(text)
     if letter_spacing:
         # Tc is graphics state, not text state: it survives ET, so
         # without this reset a letter-spaced text would spread every
@@ -1007,6 +1168,10 @@ def _draw_pdf_text(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
         # certificate kicker below.
         text_obj.setCharSpace(0)
     pdf.drawText(text_obj)
+    for x0, x1, y, run_size_value, run_fill in underlines:
+        pdf.setStrokeColor(HexColor(run_fill))
+        pdf.setLineWidth(max(0.5, run_size_value * 0.06))
+        pdf.line(x0, y, x1, y)
 
 
 def _draw_pdf_shape(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
@@ -1230,33 +1395,62 @@ def _wrap_raster_text(text, font, max_width, letter_spacing):
 def _draw_raster_text(draw, obj, element, margin, width, height, scale, ghost_color=None):
     text = str(obj.get("text", ""))
     size = float(obj.get("fontSize", 32)) * float(obj.get("scaleY", 1)) * scale
-    font = _raster_font(size, str(obj.get("fontFamily", "Manrope") or "Manrope"), bool(obj.get("fontWeight") == "bold" or obj.get("bold")), bool(obj.get("fontStyle") == "italic"))
     fill = _color(ghost_color or obj.get("fill", "#000000"))
     letter_spacing = float(obj.get("letterSpacing", 0)) * scale
     line_height = int(float(obj.get("fontSize", 32)) * float(obj.get("lineHeight", 1.2)) * scale)
+    scale_y = float(obj.get("scaleY", 1))
+    font_cache = {}
+
+    def run_font(style):
+        key = _style_key(style)
+        if key not in font_cache:
+            run_size = max(1, int(float(style.get("fontSize", obj.get("fontSize", 32))) * scale_y * scale))
+            font_cache[key] = _raster_font(run_size, str(style.get("fontFamily", "Manrope") or "Manrope"), bool(style.get("fontWeight") == "bold"), bool(style.get("fontStyle") == "italic"))
+        return font_cache[key]
+
+    def width_of(seq):
+        total = 0.0
+        for ch, style in seq:
+            total += run_font(style).getlength(ch)
+        if len(seq) > 1:
+            total += letter_spacing * (len(seq) - 1)
+        return total
+
+    char_lines = _char_styles(obj)
     lines = []
-    for paragraph in text.splitlines() or [""]:
+    for li, paragraph in enumerate(text.splitlines() or [""]):
+        chars = char_lines[li] if li < len(char_lines) else []
         if obj.get("type", "").lower() == "textbox":
-            lines.extend(_wrap_raster_text(paragraph, font, width, letter_spacing))
+            lines.extend(_wrap_styled_chars(chars, width_of, width))
         else:
-            lines.append(paragraph)
-    for index, line in enumerate(lines):
+            lines.append(_merge_runs(chars))
+    for index, runs in enumerate(lines):
         y = margin + index * line_height
         align = obj.get("textAlign", "left")
-        if letter_spacing:
-            total = sum(font.getlength(ch) for ch in line) + letter_spacing * max(0, len(line) - 1)
-            start_x = margin if align == "left" else margin + (width - total) / 2 if align == "center" else margin + width - total
-            x = start_x
-            for ch in line:
-                draw.text((x, y), ch, font=font, fill=fill)
-                x += font.getlength(ch) + letter_spacing
-            underline_width = total
-        else:
-            start_x = margin if align == "left" else margin + (width - font.getlength(line)) / 2 if align == "center" else margin + width - font.getlength(line)
-            draw.text((start_x, y), line, font=font, fill=fill)
-            underline_width = font.getlength(line)
-        if obj.get("underline") and not ghost_color:
-            draw.line((start_x, y + int(size * 1.05), start_x + underline_width, y + int(size * 1.05)), fill=fill, width=max(1, int(scale)))
+        total_chars = sum(len(text) for text, _ in runs)
+        line_width = 0.0
+        for text, style in runs:
+            line_width += sum(run_font(style).getlength(ch) for ch in text)
+        if total_chars > 1:
+            line_width += letter_spacing * (total_chars - 1)
+        start_x = margin if align == "left" else margin + (width - line_width) / 2 if align == "center" else margin + width - line_width
+        x = start_x
+        for text, style in runs:
+            font = run_font(style)
+            run_fill = fill if ghost_color else _color(style.get("fill", obj.get("fill", "#000000")))
+            run_size = float(style.get("fontSize", obj.get("fontSize", 32))) * scale_y * scale
+            run_start = x
+            if letter_spacing:
+                for ch in text:
+                    draw.text((x, y), ch, font=font, fill=run_fill)
+                    x += font.getlength(ch) + letter_spacing
+                run_end = x - letter_spacing
+            else:
+                draw.text((x, y), text, font=font, fill=run_fill)
+                run_end = x + font.getlength(text)
+                x = run_end
+            if style.get("underline") and not ghost_color:
+                draw.line((run_start, y + int(run_size * 1.05), run_end, y + int(run_size * 1.05)), fill=run_fill, width=max(1, int(scale)))
 
 
 def _render_object(obj, scale, ghost_color=None):

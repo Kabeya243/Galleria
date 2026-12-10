@@ -1555,6 +1555,25 @@
     }
     state.canvas.requestRenderAll();snapshot(true);
   }
+  // Gras/italique/souligné sur la sélection seulement (façon Canva) :
+  // avec une phrase sélectionnée, seul ce passage change ; sans
+  // sélection, tout le bloc. Les styles par caractère sont sérialisés
+  // par Fabric et repris par l'export.
+  function toggleTextStyle(item, prop, on, off) {
+    const isText = item && (item.type === "textbox" || item.type === "i-text" || item.type === "text");
+    if (isText && item.isEditing && typeof item.setSelectionStyles === "function") {
+      const start = item.selectionStart, end = item.selectionEnd;
+      if (typeof start === "number" && typeof end === "number" && end > start) {
+        const styles = (item.getSelectionStyles && item.getSelectionStyles(start, end)) || [];
+        const allOn = styles.length > 0 && styles.every((s) => s && s[prop] === on);
+        const value = {};
+        value[prop] = allOn ? off : on;
+        item.setSelectionStyles(value, start, end);
+        return;
+      }
+    }
+    item.set(prop, item[prop] === on ? off : on);
+  }
   function objectAction(action,objects) {
     const object=objects[0];
     if(action==="delete"){objects.forEach(item=>state.canvas.remove(item));state.canvas.discardActiveObject();snapshot();}
@@ -1579,9 +1598,9 @@
     else if(action==="back")objects.forEach(item=>state.canvas.sendToBack(item));
     else if(action==="forward")objects.forEach(item=>state.canvas.bringForward(item));
     else if(action==="backward")objects.forEach(item=>state.canvas.sendBackwards(item));
-    else if(action==="bold")objects.forEach(item=>item.set("fontWeight",item.fontWeight==="bold"?"normal":"bold"));
-    else if(action==="italic")objects.forEach(item=>item.set("fontStyle",item.fontStyle==="italic"?"normal":"italic"));
-    else if(action==="underline")objects.forEach(item=>item.set("underline",!item.underline));
+    else if(action==="bold")objects.forEach(item=>toggleTextStyle(item,"fontWeight","bold","normal"));
+    else if(action==="italic")objects.forEach(item=>toggleTextStyle(item,"fontStyle","italic","normal"));
+    else if(action==="underline")objects.forEach(item=>toggleTextStyle(item,"underline",true,false));
     else if(action==="grayscale")objects.forEach(item=>{item.grayscale=!item.grayscale;applyImagePreview(item);});
     else if(action==="sepia")objects.forEach(item=>{item.sepia=!item.sepia;applyImagePreview(item);});
     else if(action==="replace"){state.replaceTarget=object;$("#file-input").click();return;}

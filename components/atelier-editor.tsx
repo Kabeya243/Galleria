@@ -39,6 +39,15 @@ export default function AtelierEditor({ artworks, standalone }: { artworks: Artw
   const [scriptError, setScriptError] = useState<string | null>(null);
   const initedRef = useRef(false);
 
+  // Retour sur la page (remontage du composant) : les scripts sont
+  // deja charges et leur onLoad ne se redeclenche pas toujours. Si
+  // les globaux existent deja, l'editeur est pret immediatement,
+  // sinon le canvas resterait blanc sans erreur.
+  useEffect(() => {
+    if (typeof window.fabric !== "undefined") setFabricReady(true);
+    if (typeof window.AtelierEditor?.init === "function") setEditorReady(true);
+  }, []);
+
   // The editor script reads this at init.
   useEffect(() => {
     window.EDITOR_CONFIG = { projectId, templateId, artworks };

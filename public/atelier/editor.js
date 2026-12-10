@@ -730,9 +730,46 @@
     // des modeles fermee ; l'utilisateur l'ouvre en touchant un onglet.
     if (isMobile()) closePanel();
   }
-  async function loadProject(id) {
-    try {const response=await fetch(`/api/atelier/projects/${encodeURIComponent(id)}`);if(!response.ok)throw new Error((await response.json()).detail||"Projet introuvable.");state.project=await response.json();state.project.pages=state.project.pages||[state.project];$("#project-name").value=state.project.name||"Design sans titre";state.saved=true;$("#save-status").textContent="Enregistré";setPage(state.project.pages[0],0);}
-    catch(error){toast(error.message,true);state.project.pages=[{width:1080,height:1080,background:"#ffffff",objects:[]}];setPage(state.project.pages[0]);}
+  // Echec d'ouverture : un deuxieme essai apres 1 s, puis un etat
+  // d'erreur persistant dans l'espace de travail avec un bouton
+  // Reessayer. Le design en cours n'est jamais remplace par une
+  // page vierge silencieuse.
+  function showLoadError(message, retry) {
+    hideLoadError();
+    const workspace = $("#workspace");
+    if (!workspace) return;
+    const box = document.createElement("div");
+    box.className = "atelier-load-error";
+    box.id = "atelier-load-error";
+    box.innerHTML = `<div class="atelier-load-error-card"><h3>Impossible d’ouvrir ce design</h3><p>${escapeHTML(message)}</p><button type="button">Réessayer</button></div>`;
+    box.querySelector("button").onclick = retry;
+    workspace.appendChild(box);
+  }
+  function hideLoadError() {
+    const box = $("#atelier-load-error");
+    if (box) box.remove();
+  }
+  async function loadProject(id, attempt = 1) {
+    hideLoadError();
+    try {
+      const response = await fetch(`/api/atelier/projects/${encodeURIComponent(id)}`);
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.detail || "Projet introuvable.");
+      }
+      state.project = await response.json();
+      state.project.pages = state.project.pages || [state.project];
+      $("#project-name").value = state.project.name || "Design sans titre";
+      state.saved = true; $("#save-status").textContent = "Enregistré";
+      setPage(state.project.pages[0], 0);
+    } catch (error) {
+      if (attempt < 2) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        return loadProject(id, attempt + 1);
+      }
+      toast(error.message, true);
+      showLoadError(error.message, () => loadProject(id));
+    }
   }
   window.AtelierEditor={init,openSizePresets,destroy(){if(state.autoSave)window.clearInterval(state.autoSave);if(state.canvas)state.canvas.dispose();state.initialized=false;}};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);

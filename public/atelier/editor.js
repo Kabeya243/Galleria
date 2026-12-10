@@ -121,7 +121,11 @@
     state.canvas.clearContext(ctx);
     if (!lines.length) return;
     const zoom = state.zoom;
-    ctx.save(); ctx.setTransform(zoom,0,0,zoom,0,0); ctx.strokeStyle = "#db7350"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([5 / zoom,4 / zoom]);
+    // Le canvas haut est mis à l'échelle retina comme le canvas bas :
+    // sans ce facteur, les guides seraient décalés sur écran retina
+    // (et avec le sur-échantillonnage).
+    const retina = (state.canvas.getRetinaScaling && state.canvas.getRetinaScaling()) || 1;
+    ctx.save(); ctx.setTransform(zoom*retina,0,0,zoom*retina,0,0); ctx.strokeStyle = "#db7350"; ctx.lineWidth = 1 / zoom; ctx.setLineDash([5 / zoom,4 / zoom]);
     for (const line of lines) { ctx.beginPath(); if (line.axis === "x") { ctx.moveTo(line.value,0); ctx.lineTo(line.value,currentPage().height); } else { ctx.moveTo(0,line.value); ctx.lineTo(currentPage().width,line.value); } ctx.stroke(); }
     ctx.restore();
   }
@@ -231,6 +235,13 @@
     state.zoom = Math.max(.12, Math.min(2.5, value));
     const page = currentPage(); if (!state.canvas || !page) return;
     const w = Math.round(page.width * state.zoom), h = Math.round(page.height * state.zoom);
+    // Sur-échantillonnage (façon Canva) : le backing store garde la
+    // pleine résolution de la page (× devicePixelRatio, plus grand côté
+    // ≤ 4096 px) pendant que le zoom ne s'applique qu'à la taille CSS
+    // et à la transformation Fabric. Fabric lit fabric.devicePixelRatio
+    // à chaque setDimensions (scaling retina), on l'ajuste donc ici.
+    const dpr = window.devicePixelRatio || 1;
+    fabric.devicePixelRatio = dpr * renderScale();
     state.canvas.setDimensions({width:w,height:h});
     state.canvas.setZoom(state.zoom);
     const container = state.canvas.wrapperEl;
@@ -242,6 +253,18 @@
     const zoomLabelBottom = $("#zoom-label-bottom");
     if (zoomLabelBottom) zoomLabelBottom.textContent = `${Math.round(state.zoom * 100)}%`;
     state.canvas.calcOffset(); state.canvas.renderAll();
+  }
+  // Facteur de sur-échantillonnage du rendu : 1 quand le zoom est à
+  // 100 % ou plus (le backing store est déjà en pleine résolution),
+  // plus grand à petit zoom pour que le texte et les images restent
+  // nets une fois réduits à l'affichage.
+  function renderScale() {
+    const page = currentPage(); if (!page || !state.zoom) return 1;
+    const dpr = window.devicePixelRatio || 1;
+    const maxSide = Math.max(page.width, page.height);
+    const target = Math.min(maxSide * dpr, 4096);
+    const current = maxSide * state.zoom * dpr;
+    return Math.max(1, target / Math.max(1, current));
   }
   function updateDimensions() {
     const page = currentPage(); if (!page) return;

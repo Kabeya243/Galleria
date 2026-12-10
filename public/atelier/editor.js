@@ -549,6 +549,7 @@
     $("#page-list").innerHTML=state.project.pages.map((page,index)=>`<button class="page-chip${index===state.pageIndex?" active":""}" data-page-index="${index}" title="${escapeHTML(page.name||`Page ${index+1}`)}">${escapeHTML(page.name||`Page ${index+1}`)} · ${page.width}×${page.height}</button>`).join("");
     const count=$("#page-count");if(count)count.textContent=`Pages ${state.pageIndex+1}/${state.project.pages.length}`;
     $$("[data-page-index]").forEach(button=>{button.onclick=()=>{storeCurrentPage();setPage(state.project.pages[Number(button.dataset.pageIndex)],Number(button.dataset.pageIndex));};button.oncontextmenu=(event)=>openPageMenu(event,Number(button.dataset.pageIndex));});
+    const activeChip=document.querySelector(".page-chip.active");if(activeChip)activeChip.scrollIntoView({inline:"nearest",block:"nearest"});
   }
   // Menu contextuel sur les pages (clic droit sur une pastille) :
   // effacer, dupliquer, déplacer, renommer. Il se ferme en cliquant

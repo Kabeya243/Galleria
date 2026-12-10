@@ -435,7 +435,7 @@
   background: var(--atelier-panel);
   flex-shrink: 0;
 }
-.atelier-scope .page-list { display: flex; align-items: center; gap: 7px; }
+.atelier-scope .page-list { display: flex; align-items: center; gap: 7px; overflow-x: auto; flex: 1 1 auto; min-width: 0; scrollbar-width: thin; }
 .atelier-scope .page-chip {
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -444,6 +444,8 @@
   padding: 5px 9px;
   font-size: 10px;
   cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .atelier-scope .page-chip.active { border-color: var(--atelier-gold); color: var(--atelier-gold); background: var(--atelier-gold-soft); }
 .atelier-scope .pages-bar { overflow-x: auto; }

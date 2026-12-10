@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import LakisaToast from "@/components/lakisa-toast";
+import SiteWatermark from "@/components/site-watermark";
 import CookieBanner from "@/components/cookie-banner";
 import MobileBurger from "@/components/mobile-burger";
 import PwaRegister from "@/components/pwa-register";
@@ -132,6 +133,7 @@ export default async function RootLayout({
     <html lang="en" translate="no" className={`${fraunces.variable} ${dmSans.variable} ${playfair.variable} ${manrope.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <SiteWatermark />
         <PwaRegister />
         <MobileBurger signedIn={signedIn} />
         {children}

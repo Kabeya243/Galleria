@@ -18,6 +18,27 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--paper); color: var(--ink); font-family: "DM Sans", sans-serif; font-size: 13px; -webkit-font-smoothing: antialiased; }
+
+/* Filigrane Lakisa — le cube en fil de fer en arrière-plan de toutes les
+   pages du site (rendu par components/site-watermark.tsx, qui exclut
+   les routes plein écran : visualiseur 3D, constructeur 3D, capture,
+   éditeur Atelier). Un seul grand cube en bas à droite, à peine visible
+   (opacité 0.035), noir sur thème clair, blanc sur thème sombre. Couche
+   fixe, jamais interactive, masquée à l'impression. */
+.site-watermark {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("/brand/lakisa-cube-watermark.svg");
+  background-repeat: no-repeat;
+  background-position: right -140px bottom -110px;
+  background-size: min(62vw, 640px) auto;
+  opacity: 0.035;
+  color: #111111;
+}
+[data-theme="dark"] .site-watermark { color: #ffffff; }
+@media print { .site-watermark { display: none; } }
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }
 button { color: inherit; }

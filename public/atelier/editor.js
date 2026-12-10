@@ -731,7 +731,7 @@
     },120);
   }
   function addPage(copy=false) {
-    const source=currentPage();const page=copy?JSON.parse(JSON.stringify(source)):{width:source.width,height:source.height,background:source.background,objects:[]};
+    const source=currentPage();const page=copy?JSON.parse(JSON.stringify(source)):{width:source.width,height:source.height,physicalWidthMm:source.physicalWidthMm,physicalHeightMm:source.physicalHeightMm,background:source.background,objects:[]};
     state.project.pages.splice(state.pageIndex+1,0,page);setPage(page,state.pageIndex+1);markDirty();
   }
   function renderPageList() {

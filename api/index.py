@@ -191,21 +191,21 @@ def _crop_image(image, obj):
     """Découpe la fenêtre rognée d'une image.
 
     L'éditeur stocke le rognage en fractions de la source (cropL/T/R/B,
-    0 à 1) ; à défaut, on utilise cropX/cropY/width/height en pixels
-    de la source. Une fenêtre complète ne découpe rien.
+    0 à 1). Sans ces fractions, l'image n'a jamais été rognée dans
+    l'éditeur : on retourne l'image entière. On n'utilise pas
+    obj["width"]/obj["height"] comme dimensions source : l'éditeur
+    fixe ces dimensions à l'affichage (360x280 à l'ajout), pas à la
+    taille naturelle de la source, donc les utiliser ici coupait
+    l'image à son coin supérieur gauche.
     """
     width, height = image.size
     crop_l = obj.get("cropL")
-    if isinstance(crop_l, (int, float)) and isinstance(obj.get("cropT"), (int, float)):
-        left = float(crop_l) * width
-        top = float(obj.get("cropT", 0)) * height
-        right = float(obj.get("cropR", 1)) * width
-        bottom = float(obj.get("cropB", 1)) * height
-    else:
-        left = float(obj.get("cropX", 0) or 0)
-        top = float(obj.get("cropY", 0) or 0)
-        right = left + float(obj.get("width", width))
-        bottom = top + float(obj.get("height", height))
+    if not isinstance(crop_l, (int, float)) or not isinstance(obj.get("cropT"), (int, float)):
+        return image
+    left = float(crop_l) * width
+    top = float(obj.get("cropT", 0)) * height
+    right = float(obj.get("cropR", 1)) * width
+    bottom = float(obj.get("cropB", 1)) * height
     if left <= 0 and top <= 0 and right >= width and bottom >= height:
         return image
     left = max(0, min(width - 1, int(left)))

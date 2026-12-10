@@ -463,6 +463,34 @@
   width: 130px;
 }
 
+/* Menu contextuel sur les pages (clic droit sur une pastille). */
+.atelier-scope .page-context-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 190px;
+  background: var(--atelier-panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+.atelier-scope .page-context-menu button {
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.atelier-scope .page-context-menu button:hover { background: var(--atelier-panel-2); }
+.atelier-scope .page-context-menu button.danger { color: var(--atelier-danger); }
+.atelier-scope .page-context-menu button:disabled { opacity: 0.4; cursor: default; }
+.atelier-scope .page-context-menu button:disabled:hover { background: transparent; }
+
 /* Barre « Ajouter une page » sous le canvas, facon Canva. */
 .atelier-scope .add-page-row {
   flex-shrink: 0;

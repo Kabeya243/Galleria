@@ -108,10 +108,10 @@
     input.addEventListener("keydown",(event)=>{if(event.key==="Enter")commit();if(event.key==="Escape"){done=true;renderPageList();}event.stopPropagation();});
     input.addEventListener("blur",commit);
   }
-  function deletePage() {
+  function deletePage(confirmed=false) {
     if(state.project.pages.length<2){toast("Un projet doit conserver au moins une page.",true);return;}
     const button=$("#delete-page");
-    if(!button.dataset.armed){button.dataset.armed="1";button.classList.add("armed");toast("Cliquez à nouveau pour supprimer cette page.");window.setTimeout(()=>{delete button.dataset.armed;button.classList.remove("armed");},3000);return;}
+    if(!confirmed&&!button.dataset.armed){button.dataset.armed="1";button.classList.add("armed");toast("Cliquez à nouveau pour supprimer cette page.");window.setTimeout(()=>{delete button.dataset.armed;button.classList.remove("armed");},3000);return;}
     delete button.dataset.armed;button.classList.remove("armed");
     state.project.pages.splice(state.pageIndex,1);const index=Math.max(0,state.pageIndex-1);setPage(state.project.pages[index],index);markDirty();
   }
@@ -548,7 +548,40 @@
   function renderPageList() {
     $("#page-list").innerHTML=state.project.pages.map((page,index)=>`<button class="page-chip${index===state.pageIndex?" active":""}" data-page-index="${index}" title="${escapeHTML(page.name||`Page ${index+1}`)}">${escapeHTML(page.name||`Page ${index+1}`)} · ${page.width}×${page.height}</button>`).join("");
     const count=$("#page-count");if(count)count.textContent=`Pages ${state.pageIndex+1}/${state.project.pages.length}`;
-    $$("[data-page-index]").forEach(button=>button.onclick=()=>{storeCurrentPage();setPage(state.project.pages[Number(button.dataset.pageIndex)],Number(button.dataset.pageIndex));});
+    $$("[data-page-index]").forEach(button=>{button.onclick=()=>{storeCurrentPage();setPage(state.project.pages[Number(button.dataset.pageIndex)],Number(button.dataset.pageIndex));};button.oncontextmenu=(event)=>openPageMenu(event,Number(button.dataset.pageIndex));});
+  }
+  // Menu contextuel sur les pages (clic droit sur une pastille) :
+  // effacer, dupliquer, déplacer, renommer. Il se ferme en cliquant
+  // ailleurs ou avec Échap, et ne déclenche pas le menu du navigateur.
+  function closePageMenu() {
+    const menu=$("#page-context-menu");if(menu)menu.remove();
+    document.removeEventListener("click",closePageMenu);
+    document.removeEventListener("keydown",closePageMenuOnEscape);
+  }
+  function closePageMenuOnEscape(event) { if(event.key==="Escape")closePageMenu(); }
+  function openPageMenu(event, index) {
+    event.preventDefault();
+    closePageMenu();
+    storeCurrentPage();setPage(state.project.pages[index],index);
+    const menu=document.createElement("div");
+    menu.id="page-context-menu";menu.className="page-context-menu";menu.setAttribute("role","menu");
+    const first=index===0,last=index===state.project.pages.length-1,only=state.project.pages.length<2;
+    menu.innerHTML=`<button type="button" data-action="rename">Renommer</button><button type="button" data-action="duplicate">Dupliquer</button><button type="button" data-action="left"${first?" disabled":""}>Déplacer à gauche</button><button type="button" data-action="right"${last?" disabled":""}>Déplacer à droite</button><button type="button" data-action="delete" class="danger"${only?" disabled":""}>Effacer la page</button>`;
+    (document.querySelector(".atelier-scope")||document.body).appendChild(menu);
+    menu.style.left=Math.max(8,Math.min(event.clientX,window.innerWidth-menu.offsetWidth-8))+"px";
+    menu.style.top=Math.max(8,Math.min(event.clientY,window.innerHeight-menu.offsetHeight-8))+"px";
+    menu.addEventListener("click",(e)=>{
+      const action=e.target.closest("button")?.dataset.action;if(!action)return;
+      closePageMenu();
+      if(action==="rename")renamePage();
+      else if(action==="duplicate")addPage(true);
+      else if(action==="left")movePage(-1);
+      else if(action==="right")movePage(1);
+      else if(action==="delete")deletePage(true);
+    });
+    // Différé d'un tour : le clic qui a ouvert le menu ne doit pas
+    // le refermer aussitôt.
+    window.setTimeout(()=>{document.addEventListener("click",closePageMenu);document.addEventListener("keydown",closePageMenuOnEscape);},0);
   }
   function storeCurrentPage(){if(!state.canvas)return;const page=currentPage();page.objects=state.canvas.getObjects().filter(obj=>!obj.isGuide).map(obj=>serializeObject(obj));page.background=state.canvas.backgroundColor||page.background;}
   function setBackground(color){currentPage().background=color;state.canvas.backgroundColor=color;state.canvas.requestRenderAll();markDirty();snapshot();}
@@ -939,6 +972,6 @@
       showLoadError(error.message, () => loadProject(id));
     }
   }
-  window.AtelierEditor={init,openSizePresets,destroy(){if(state.autoSave)window.clearInterval(state.autoSave);if(state.canvas)state.canvas.dispose();state.initialized=false;}};
+  window.AtelierEditor={init,openSizePresets,destroy(){closePageMenu();if(state.autoSave)window.clearInterval(state.autoSave);if(state.canvas)state.canvas.dispose();state.initialized=false;}};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);
 })();

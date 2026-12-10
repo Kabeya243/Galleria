@@ -125,6 +125,8 @@
 }
 .atelier-scope .icon-button:hover { background: var(--atelier-panel-2); color: var(--ink); }
 .atelier-scope .icon-button.armed { background: var(--atelier-danger); color: #fff; }
+.atelier-scope .icon-button:disabled { opacity: 0.35; cursor: default; }
+.atelier-scope .icon-button:disabled:hover { background: transparent; color: var(--muted); }
 .atelier-scope .zoom-label { width: 42px; text-align: center; font-size: 11px; color: var(--muted); }
 .atelier-scope .zoom-fit,
 .atelier-scope .subtle-button {

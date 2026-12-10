@@ -206,7 +206,12 @@
     state.canvas.on("object:scaling", scaleTextbox);
     state.canvas.on("object:scaling", cropScaling);
     state.canvas.on("rotating", snapRotation);
+    const loadingCanvas = state.canvas;
     state.canvas.loadFromJSON({objects:page.objects || [],background:page.background || "#ffffff"}, () => {
+      // Page changée entre-temps : ce chargement est abandonné, on ne
+      // touche ni au nouveau canvas, ni au drapeau de restauration
+      // (sinon il serait effacé pendant le chargement en cours).
+      if (state.canvas !== loadingCanvas) return;
       for (const object of state.canvas.getObjects()) applyLock(object);
     for (const object of state.canvas.getObjects()) if(object.type==="image")applyImagePreview(object);
       for (const object of state.canvas.getObjects()) if(object.type==="image")normalizeCrop(object);
@@ -737,6 +742,10 @@
   function renderPageList() {
     $("#page-list").innerHTML=state.project.pages.map((page,index)=>`<button class="page-chip${index===state.pageIndex?" active":""}" data-page-index="${index}" title="${escapeHTML(page.name||`Page ${index+1}`)}">${escapeHTML(page.name||`Page ${index+1}`)} · ${page.width}×${page.height}</button>`).join("");
     const count=$("#page-count");if(count)count.textContent=`Pages ${state.pageIndex+1}/${state.project.pages.length}`;
+    // Page suivante ne crée plus de page : les boutons se grisent aux extrémités.
+    const prevBtn=$("#prev-page"),nextBtn=$("#next-page");
+    if(prevBtn)prevBtn.disabled=state.pageIndex<=0;
+    if(nextBtn)nextBtn.disabled=state.pageIndex>=state.project.pages.length-1;
     $$("[data-page-index]").forEach(button=>{button.onclick=()=>{storeCurrentPage();setPage(state.project.pages[Number(button.dataset.pageIndex)],Number(button.dataset.pageIndex));};button.oncontextmenu=(event)=>openPageMenu(event,Number(button.dataset.pageIndex));});
     const activeChip=document.querySelector(".page-chip.active");if(activeChip)activeChip.scrollIntoView({inline:"nearest",block:"nearest"});
   }
@@ -773,7 +782,13 @@
     // le refermer aussitôt.
     window.setTimeout(()=>{document.addEventListener("click",closePageMenu);document.addEventListener("keydown",closePageMenuOnEscape);},0);
   }
-  function storeCurrentPage(){if(!state.canvas)return;const page=currentPage();page.objects=state.canvas.getObjects().filter(obj=>!obj.isGuide).map(obj=>serializeObject(obj));page.background=state.canvas.backgroundColor||page.background;page.guides=state.guides.map(guide=>({axis:guide.axis,value:guide.value}));}
+  function storeCurrentPage(){
+    // Pendant le chargement d'une page, le canvas est vide ou
+    // partiel : ne jamais écraser les objets de la page avec ça,
+    // sinon la page devient blanche et ses images disparaissent
+    // à l'enregistrement suivant.
+    if(!state.canvas||state.restoring)return;
+    const page=currentPage();page.objects=state.canvas.getObjects().filter(obj=>!obj.isGuide).map(obj=>serializeObject(obj));page.background=state.canvas.backgroundColor||page.background;page.guides=state.guides.map(guide=>({axis:guide.axis,value:guide.value}));}
   function setBackground(color){currentPage().background=color;state.canvas.backgroundColor=color;state.canvas.requestRenderAll();markDirty();snapshot();}
   function resizePage(width,height){const page=currentPage();page.width=width;page.height=height;page.physicalWidthMm=width*25.4/96;page.physicalHeightMm=height*25.4/96;state.canvas.setDimensions({width,height});fitCanvas();updateDimensions();renderPageList();snapshot();}
   // Boîtes de texte (façon Canva) : les poignées convertissent
@@ -1880,7 +1895,7 @@
     const zoomInBottom=$("#zoom-in-bottom");if(zoomInBottom)zoomInBottom.onclick=()=>setZoom(state.zoom*1.12);
     const zoomFitBottom=$("#zoom-fit-bottom");if(zoomFitBottom)zoomFitBottom.onclick=fitCanvas;
     $("#export-button").onclick=()=>$("#export-menu").classList.toggle("open");$$("[data-format]").forEach(button=>button.onclick=()=>exportProject(button.dataset.format));
-    $("#add-page").onclick=()=>addPage(false);$("#add-page-bar").onclick=()=>addPage(false);$("#prev-page").onclick=()=>changePage(-1);$("#next-page").onclick=()=>state.pageIndex<state.project.pages.length-1?changePage(1):addPage(false);
+    $("#add-page").onclick=()=>addPage(false);$("#add-page-bar").onclick=()=>addPage(false);$("#prev-page").onclick=()=>changePage(-1);$("#next-page").onclick=()=>changePage(1);
     $("#duplicate-page").onclick=()=>addPage(true);$("#rename-page").onclick=renamePage;$("#delete-page").onclick=deletePage;$("#move-page-left").onclick=()=>movePage(-1);$("#move-page-right").onclick=()=>movePage(1);
     $("#grid-toggle").onclick=()=>{state.grid=!state.grid;$("#grid-overlay").classList.toggle("visible",state.grid);};$("#safe-toggle").onclick=()=>{state.safe=!state.safe;$("#safe-margin").classList.toggle("visible",state.safe);};
     $("#rules-toggle").onclick=()=>setRulersVisible(!state.rulersVisible);

@@ -226,6 +226,22 @@ function CreateDesignDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
+  // La saisie manuelle suit le ratio tape : l'orientation, les boutons
+  // et le resume restent coherents avec les champs, sans attendre un clic
+  // sur Portrait / Paysage.
+  const changeCustomWidth = (value: string) => {
+    setCustomWidth(value);
+    const w = Number(value);
+    const h = Number(customHeight);
+    if (w > 0 && h > 0) setOrientation(w >= h ? "paysage" : "portrait");
+  };
+  const changeCustomHeight = (value: string) => {
+    setCustomHeight(value);
+    const w = Number(customWidth);
+    const h = Number(value);
+    if (w > 0 && h > 0) setOrientation(w >= h ? "paysage" : "portrait");
+  };
+
   const create = () => {
     if (customError) return;
     openEditorWithSize(effW, effH, bg, name);
@@ -286,7 +302,7 @@ function CreateDesignDialog({ onClose }: { onClose: () => void }) {
                     type="number"
                     min={1}
                     value={customWidth}
-                    onChange={(event) => setCustomWidth(event.target.value)}
+                    onChange={(event) => changeCustomWidth(event.target.value)}
                   />
                 </div>
                 <div className="create-field">
@@ -296,7 +312,7 @@ function CreateDesignDialog({ onClose }: { onClose: () => void }) {
                     type="number"
                     min={1}
                     value={customHeight}
-                    onChange={(event) => setCustomHeight(event.target.value)}
+                    onChange={(event) => changeCustomHeight(event.target.value)}
                   />
                 </div>
               </div>

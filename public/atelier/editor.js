@@ -155,6 +155,7 @@
     state.canvas.on("mouse:up", () => drawGuides());
     state.canvas.on("text:changed", () => snapshot(true));
     state.canvas.on("object:scaling", () => drawGuides());
+    state.canvas.on("object:scaling", scaleTextbox);
     state.canvas.loadFromJSON({objects:page.objects || [],background:page.background || "#ffffff"}, () => {
       for (const object of state.canvas.getObjects()) applyLock(object);
     for (const object of state.canvas.getObjects()) if(object.type==="image")applyImagePreview(object);
@@ -284,7 +285,7 @@
     state.canvas.add(object); state.canvas.setActiveObject(object); object.setCoords(); state.canvas.requestRenderAll(); updateProperties();
   }
   function addText(text, size = 40, weight = false) {
-    const object = new fabric.IText(text, {width:500,fontSize:size,fontFamily:"Manrope",fontWeight:weight?"bold":"normal",fill:"#293f39",lineHeight:1.2,originX:"left",originY:"top"});
+    const object = new fabric.Textbox(text, {width:500,fontSize:size,fontFamily:"Manrope",fontWeight:weight?"bold":"normal",fill:"#293f39",lineHeight:1.2,originX:"left",originY:"top"});
     addObject(object); object.enterEditing(); object.selectAll();
   }
   function addShape(type) {
@@ -552,6 +553,29 @@
   function storeCurrentPage(){if(!state.canvas)return;const page=currentPage();page.objects=state.canvas.getObjects().filter(obj=>!obj.isGuide).map(obj=>serializeObject(obj));page.background=state.canvas.backgroundColor||page.background;}
   function setBackground(color){currentPage().background=color;state.canvas.backgroundColor=color;state.canvas.requestRenderAll();markDirty();snapshot();}
   function resizePage(width,height){const page=currentPage();page.width=width;page.height=height;page.physicalWidthMm=width*25.4/96;page.physicalHeightMm=height*25.4/96;state.canvas.setDimensions({width,height});fitCanvas();updateDimensions();renderPageList();snapshot();}
+  // Boîtes de texte (façon Canva) : les poignées convertissent
+  // l'échelle en vrai redimensionnement au lieu d'étirer le texte.
+  // Poignées latérales : largeur de la boîte, le texte reflue (géré
+  // en natif par Fabric via l'action « resizing », pas d'échelle).
+  // Coins : taille de police × facteur, largeur ajustée. Haut/bas :
+  // taille de police × scaleY, la hauteur suit le contenu.
+  function scaleTextbox(event) {
+    const object = event.target;
+    if (!object || object.type !== "textbox") return;
+    const corner = object.__corner || "";
+    const sx = object.scaleX || 1, sy = object.scaleY || 1;
+    if (sx === 1 && sy === 1) return;
+    if (corner === "ml" || corner === "mr" || (sx !== 1 && sy === 1)) {
+      object.set({ width: Math.max(20, object.width * sx), scaleX: 1, scaleY: 1 });
+    } else if (corner === "mt" || corner === "mb" || (sy !== 1 && sx === 1)) {
+      object.set({ fontSize: Math.max(4, (object.fontSize || 32) * sy), scaleX: 1, scaleY: 1 });
+    } else {
+      const factor = sx !== 1 ? sx : sy;
+      object.set({ fontSize: Math.max(4, (object.fontSize || 32) * factor), width: Math.max(20, object.width * factor), scaleX: 1, scaleY: 1 });
+    }
+    object.initDimensions();
+    object.setCoords();
+  }
   function snapObject(event) {
     const target=event.target,page=currentPage(),threshold=8/state.zoom,lines=[];
     const left=target.left,top=target.top,w=target.getScaledWidth(),h=target.getScaledHeight();
@@ -585,13 +609,13 @@
   function updateObject(input,objects){
     const prop=input.dataset.prop,value=input.type==="number"||input.type==="range"?Number(input.value):input.value;
     for(const object of objects){
-      if(prop==="width"){object.scaleX=value/(object.width||1);}
-      else if(prop==="height"){object.scaleY=value/(object.height||1);}
+      if(prop==="width"){if(object.type==="textbox"){object.set({width:Math.max(20,value)});object.initDimensions();}else object.scaleX=value/(object.width||1);}
+      else if(prop==="height"){if(object.type==="textbox"){const current=object.getScaledHeight()||1;const factor=value/current;object.set({fontSize:Math.max(4,(object.fontSize||32)*factor)});object.initDimensions();}else object.scaleY=value/(object.height||1);}
       else if(prop==="opacityPercent"){object.opacity=Math.max(0,Math.min(100,value))/100;}
       else if(prop==="cornerRadius"){object.cornerRadius=value;object.clipPath=value?new fabric.Rect({width:object.width,height:object.height,rx:value,ry:value,originX:"center",originY:"center"}):null;}
       else if(["brightness","contrast","saturation"].includes(prop)){object[prop]=value;window.clearTimeout(state.filterTimer);state.filterTimer=window.setTimeout(()=>{applyImagePreview(object);state.canvas.requestRenderAll();},120);}
-      else if(prop==="text"&&object.type==="i-text"){object.set("text",value);object.initDimensions();}
-      else object.set(prop,value);
+      else if(prop==="text"&&(object.type==="i-text"||object.type==="textbox")){object.set("text",value);object.initDimensions();}
+      else {object.set(prop,value);if(object.type==="textbox")object.initDimensions();}
       object.setCoords();
     }
     state.canvas.requestRenderAll();snapshot(true);

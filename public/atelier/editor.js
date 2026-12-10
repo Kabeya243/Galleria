@@ -904,13 +904,25 @@
   // depuis les fractions, en gardant le cadre affiché identique.
   function normalizeCrop(object) {
     const f = cropFractions(object);
-    if (f.l === 0 && f.t === 0 && f.r === 1 && f.b === 1) return;
     const el = object.getElement && object.getElement();
     // Élément pas encore chargé (largeur naturelle à 0) : les valeurs
     // sérialisées sont déjà dans l'espace de l'élément, on les garde.
     if (!el || !el.naturalWidth || !el.naturalHeight) return;
     const nw = el.naturalWidth, nh = el.naturalHeight;
     const frameW = object.width * (object.scaleX || 1), frameH = object.height * (object.scaleY || 1);
+    if (f.l === 0 && f.t === 0 && f.r === 1 && f.b === 1) {
+      // Image jamais rognée mais rechargée en pleine résolution :
+      // l'éditeur avait réduit l'élément à 3000 px max, alors que
+      // les dimensions sérialisées restaient celles de la version
+      // réduite — l'image n'affichait que son coin haut-gauche et
+      // semblait s'être rognée toute seule. On remet width/height à
+      // la taille naturelle en gardant le cadre affiché identique.
+      if (object.width !== nw || object.height !== nh) {
+        object.set({ cropX: 0, cropY: 0, width: nw, height: nh, scaleX: frameW / nw, scaleY: frameH / nh });
+        object.setCoords();
+      }
+      return;
+    }
     object.set({
       cropX: f.l * nw, cropY: f.t * nh,
       width: (f.r - f.l) * nw, height: (f.b - f.t) * nh,

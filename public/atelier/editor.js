@@ -46,6 +46,28 @@
   ["pointerdown","keydown","input"].forEach((eventName) => document.addEventListener(eventName, () => { state.lastActivity = Date.now(); }, { passive: true }));
   const currentPage = () => state.project.pages[state.pageIndex];
   const activeObjects = () => state.canvas?.getActiveObjects() || [];
+  // Cadre englobant d'une sélection, en coordonnées de page. Pour
+  // une sélection multiple, les left/top des membres sont relatifs
+  // au centre du groupe (d'où des X/Y négatifs affichés avant ce
+  // correctif) : on prend le cadre du groupe lui-même, qui est en
+  // coordonnées absolues.
+  function selectionBox(objects) {
+    if (!objects.length) return null;
+    if (objects.length > 1 && state.canvas) {
+      const active = state.canvas.getActiveObject();
+      if (active && active.type === "activeSelection") {
+        const rect = active.getBoundingRect(true, true);
+        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      }
+    }
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const object of objects) {
+      const rect = object.getBoundingRect(true, true);
+      left = Math.min(left, rect.left); top = Math.min(top, rect.top);
+      right = Math.max(right, rect.left + rect.width); bottom = Math.max(bottom, rect.top + rect.height);
+    }
+    return { left, top, width: right - left, height: bottom - top };
+  }
   const markDirty = () => { state.saved = false; $("#save-status").textContent = "Modifications non enregistrées"; };
   // Sérialisation d'un objet : toObject() lit la source de l'élément
   // (getSrc), pas la propriété src. Pour une image, on force donc la
@@ -921,10 +943,14 @@
     state.cropping = null; state.cropStart = null;
     if (!object || !start) return;
     if (!apply) {
+      // Retour exact à l'état d'entrée : width/height sont en unités
+      // d'élément, pas en pixels de source (une image Photos fait
+      // 360×280 affichés pour 900×700 de source — restaurer
+      // span × natW laisserait le cadre à 900×700).
       object.set({
         cropL: start.cropL, cropT: start.cropT, cropR: start.cropR, cropB: start.cropB,
         cropX: start.cropL * start.natW, cropY: start.cropT * start.natH,
-        width: (start.cropR - start.cropL) * start.natW, height: (start.cropB - start.cropT) * start.natH,
+        width: start.width, height: start.height,
         scaleX: start.scaleX, scaleY: start.scaleY, left: start.left, top: start.top, angle: start.angle,
       });
       object.setCoords(); snapshot();
@@ -937,47 +963,70 @@
   // plus le cadre : elles déplacent la fenêtre visible dans l'image.
   // Le cadre garde son échelle d'origine ; la poignée tirée indique
   // quel bord se referme (l'autre bord reste fixe).
+  // Pendant le rognage, les poignées d'échelle ne redimensionnent
+  // plus le cadre : elles déplacent la fenêtre visible dans l'image.
+  // Le cadre suit le pointeur, et non scaleX : Fabric recalcule
+  // l'échelle à partir de la largeur courante, que ce gestionnaire
+  // réécrit à chaque évènement — s'appuyer dessus faisait exploser
+  // le cadre (par exemple 360×280 devenu 665×700). La fenêtre est
+  // exprimée en fractions de la source ; la taille affichée du cadre
+  // reste celle tirée par le pointeur.
   function cropScaling(event) {
     const object = event.target;
     if (!state.cropping || object !== state.cropping) return;
     const start = state.cropStart;
     const corner = object.__corner || "";
-    const sx = object.scaleX || 1, sy = object.scaleY || 1;
-    // La largeur du cadre "tirée" : Fabric calcule scaleX par rapport
-    // à l'état du mousedown (width au début du rognage), pas par
-    // rapport à la largeur que le gestionnaire vient de réécrire.
-    const frameW = start.width * sx, frameH = start.height * sy;
-    const shrinkX = start.frameW - frameW, shrinkY = start.frameH - frameH;
+    const domEvent = event.e;
+    if (!domEvent || !state.canvas) return;
+    const pointer = state.canvas.getPointer(domEvent);
+    if (!pointer) return;
     const leftSide = corner === "ml" || corner === "tl" || corner === "bl";
     const rightSide = corner === "mr" || corner === "tr" || corner === "br";
     const topSide = corner === "mt" || corner === "tl" || corner === "tr";
     const bottomSide = corner === "mb" || corner === "bl" || corner === "br";
-    let cropL = start.cropL, cropR = start.cropR, cropT = start.cropT, cropB = start.cropB;
-    const pxToFracX = 1 / (start.scaleX * start.natW), pxToFracY = 1 / (start.scaleY * start.natH);
-    if (leftSide) cropL = start.cropL + shrinkX * pxToFracX;
-    else if (rightSide) cropR = start.cropR - shrinkX * pxToFracX;
-    if (topSide) cropT = start.cropT + shrinkY * pxToFracY;
-    else if (bottomSide) cropB = start.cropB - shrinkY * pxToFracY;
+    if (!leftSide && !rightSide && !topSide && !bottomSide) return;
+    // Pointeur dans le repère local de l'objet (centre = 0, axes
+    // tournés de l'angle de l'objet), en pixels de page.
+    const rad = ((start.angle || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    const dx = pointer.x - start.cx, dy = pointer.y - start.cy;
+    const u = dx * cos + dy * sin, v = -dx * sin + dy * cos;
+    // Largeur affichée de l'image entière (le cadre d'entrée n'en
+    // montre qu'une fraction si l'objet était déjà rogné).
+    const spanX0 = Math.max(0.01, start.cropR - start.cropL), spanY0 = Math.max(0.01, start.cropB - start.cropT);
+    const fullW = start.frameW / spanX0, fullH = start.frameH / spanY0;
+    // Cadre tiré : le bord opposé à la poignée reste fixe.
+    let dragW = start.frameW, dragH = start.frameH;
+    if (leftSide) dragW = start.frameW / 2 - u;
+    else if (rightSide) dragW = start.frameW / 2 + u;
+    if (topSide) dragH = start.frameH / 2 - v;
+    else if (bottomSide) dragH = start.frameH / 2 + v;
     const MIN_FRAC = 0.08;
-    cropL = Math.max(0, Math.min(cropL, cropR - MIN_FRAC));
-    cropR = Math.min(1, Math.max(cropR, cropL + MIN_FRAC));
-    cropT = Math.max(0, Math.min(cropT, cropB - MIN_FRAC));
-    cropB = Math.min(1, Math.max(cropB, cropT + MIN_FRAC));
-    const newFrameW = (cropR - cropL) * start.natW * start.scaleX;
-    const newFrameH = (cropB - cropT) * start.natH * start.scaleY;
+    dragW = Math.max(MIN_FRAC * fullW, Math.min(fullW, dragW));
+    dragH = Math.max(MIN_FRAC * fullH, Math.min(fullH, dragH));
+    const spanX = dragW / fullW, spanY = dragH / fullH;
+    let cropL = start.cropL, cropR = start.cropR, cropT = start.cropT, cropB = start.cropB;
+    if (leftSide) cropL = start.cropR - spanX;
+    else if (rightSide) cropR = start.cropL + spanX;
+    if (topSide) cropT = start.cropB - spanY;
+    else if (bottomSide) cropB = start.cropT + spanY;
+    const newFrameW = spanX * fullW, newFrameH = spanY * fullH;
     // Le centre suit le bord tiré (moitié du rétrécissement réel,
     // le long des axes locaux de l'objet, pour supporter la rotation).
-    const rad = ((object.angle || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
     const actualShrinkX = start.frameW - newFrameW, actualShrinkY = start.frameH - newFrameH;
     const moveX = leftSide ? actualShrinkX / 2 : rightSide ? -actualShrinkX / 2 : 0;
     const moveY = topSide ? actualShrinkY / 2 : bottomSide ? -actualShrinkY / 2 : 0;
     const cx = start.cx + moveX * cos - moveY * sin;
     const cy = start.cy + moveX * sin + moveY * cos;
+    // Chez Fabric, width/height sont à la fois la fenêtre source
+    // (cropX/cropY/width/height, en pixels de la source) et la boîte
+    // affichée : l'échelle est donc recalculée pour que la boîte
+    // affichée égale le cadre tiré (width × scaleX = newFrameW).
     object.set({
       cropL, cropT, cropR, cropB,
       cropX: cropL * start.natW, cropY: cropT * start.natH,
-      width: (cropR - cropL) * start.natW, height: (cropB - cropT) * start.natH,
-      scaleX: start.scaleX, scaleY: start.scaleY,
+      width: spanX * start.natW, height: spanY * start.natH,
+      scaleX: newFrameW / Math.max(1, spanX * start.natW),
+      scaleY: newFrameH / Math.max(1, spanY * start.natH),
       left: cx - (newFrameW / 2) * cos + (newFrameH / 2) * sin,
       top: cy - (newFrameW / 2) * sin - (newFrameH / 2) * cos,
     });
@@ -1152,7 +1201,10 @@
       const ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, rect.width, rect.height);
       ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.font = "9px Manrope, sans-serif";
-      const origin = horizontal ? wrapRect.left - viewportRect.left : wrapRect.top - viewportRect.top;
+      // La bande commence 22 px après le bord du viewport : on
+      // décale l'origine d'autant, sinon les graduations sont
+      // décalées de 22 px par rapport à la page.
+      const origin = (horizontal ? wrapRect.left - viewportRect.left : wrapRect.top - viewportRect.top) - 22;
       const size = horizontal ? currentPage().width : currentPage().height;
       const length = horizontal ? rect.width : rect.height;
       for (let value = 0; value <= size; value += 10) {
@@ -1421,8 +1473,18 @@
       $("#page-width").onchange=()=>resizePage(Math.max(1,Math.min(6000,Number($("#page-width").value))),currentPage().height);$("#page-height").onchange=()=>resizePage(currentPage().width,Math.max(1,Math.min(6000,Number($("#page-height").value))));$("#page-prop-color").oninput=(event)=>setBackground(event.target.value);$("#resize-design").onclick=()=>{const value=$("#page-format").value;if(!value){toast("Choisissez un format.",true);return;}const [w,h]=value.split("x").map(Number);resizeDesign(w,h);};$("#save-template").onclick=saveAsTemplate;syncPropertiesSheet(false);return;
     }
     const object=objects[0],isText=["i-text","textbox","text"].includes(object.type),isImage=object.type==="image";
+    // Sélection multiple : le panneau montre le cadre englobant
+    // (coordonnées de page), pas les coordonnées locales du premier
+    // membre, qui sont relatives au centre du groupe. Largeur,
+    // hauteur et rotation sont désactivées : elles s'appliqueraient
+    // à chaque membre séparément, pas à la sélection ensemble.
+    const multi=objects.length>1, box=multi?selectionBox(objects):null;
+    const posX=multi?box.left:object.left, posY=multi?box.top:object.top;
+    const sizeW=multi?box.width:object.getScaledWidth(), sizeH=multi?box.height:object.getScaledHeight();
+    const sizeDisabled=multi?" disabled title=\"Redimensionnez avec les poignées : la sélection se met à l'échelle ensemble.\"":"";
+    const angleDisabled=multi?" disabled title=\"Tournez avec la poignée de rotation : la sélection tourne ensemble.\"":"";
     $("#properties-title").textContent=objects.length>1?`${objects.length} éléments`:isText?"Texte":isImage?"Image":"Élément";$(".selection-dot").style.background="#c9a86a";
-    let html=`<div class="property-group"><div class="property-title">POSITION & TAILLE</div><div class="field-row"><div class="field"><label>X</label><input data-prop="left" type="number" value="${Math.round(object.left)}"></div><div class="field"><label>Y</label><input data-prop="top" type="number" value="${Math.round(object.top)}"></div></div><div class="field-row"><div class="field"><label>Largeur</label><input data-prop="width" type="number" value="${Math.round(object.getScaledWidth())}"></div><div class="field"><label>Hauteur</label><input data-prop="height" type="number" value="${Math.round(object.getScaledHeight())}"></div></div><div class="field-row"><div class="field"><label>Rotation °</label><input data-prop="angle" type="number" value="${Math.round(object.angle||0)}"></div><div class="field"><label>Opacité %</label><input data-prop="opacityPercent" type="number" min="0" max="100" value="${Math.round((object.opacity??1)*100)}"></div></div><div class="quick-actions"><button data-action="duplicate">Dupliquer</button><button data-action="lock">${object.locked?"Déverrouiller":"Verrouiller"}</button><button data-action="delete">Supprimer</button></div><div class="quick-actions"><button data-action="flip-x" title="Retourner horizontalement (H)">Retourner ↔</button><button data-action="flip-y" title="Retourner verticalement (V)">Retourner ↕</button><button data-action="reset-angle" title="Remettre l'angle à 0°">Rotation 0°</button><button data-action="zoom-selection" title="Zoomer sur la sélection">Zoom sélection</button></div></div>`;
+    let html=`<div class="property-group"><div class="property-title">POSITION & TAILLE</div><div class="field-row"><div class="field"><label>X</label><input data-prop="left" type="number" value="${Math.round(posX)}"></div><div class="field"><label>Y</label><input data-prop="top" type="number" value="${Math.round(posY)}"></div></div><div class="field-row"><div class="field"><label>Largeur</label><input data-prop="width" type="number" value="${Math.round(sizeW)}"${sizeDisabled}></div><div class="field"><label>Hauteur</label><input data-prop="height" type="number" value="${Math.round(sizeH)}"${sizeDisabled}></div></div><div class="field-row"><div class="field"><label>Rotation °</label><input data-prop="angle" type="number" value="${Math.round(object.angle||0)}"${angleDisabled}></div><div class="field"><label>Opacité %</label><input data-prop="opacityPercent" type="number" min="0" max="100" value="${Math.round((object.opacity??1)*100)}"></div></div><div class="quick-actions"><button data-action="duplicate">Dupliquer</button><button data-action="lock">${object.locked?"Déverrouiller":"Verrouiller"}</button><button data-action="delete">Supprimer</button></div><div class="quick-actions"><button data-action="flip-x" title="Retourner horizontalement (H)">Retourner ↔</button><button data-action="flip-y" title="Retourner verticalement (V)">Retourner ↕</button><button data-action="reset-angle" title="Remettre l'angle à 0°">Rotation 0°</button><button data-action="zoom-selection" title="Zoomer sur la sélection">Zoom sélection</button></div></div>`;
     if(isText) html+=`<div class="property-group"><div class="property-title">TYPOGRAPHIE</div><div class="field"><label>Texte</label><textarea data-prop="text" rows="3" style="height:auto;resize:vertical">${escapeHTML(object.text||"")}</textarea></div><div class="field-row" style="margin-top:8px"><div class="field"><label>Police</label><button type="button" id="font-picker-button" class="font-picker-button" style="font-family:'${escapeHTML(object.fontFamily||"Manrope")}',sans-serif"><span>${escapeHTML(object.fontFamily||"Manrope")}</span><span class="font-picker-caret" aria-hidden="true">▾</span></button></div><div class="field"><label>Corps px</label><input data-prop="fontSize" type="number" value="${Math.round(object.fontSize||32)}"></div></div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.fill)}"></div><div class="field"><label>Alignement</label><select data-prop="textAlign"><option ${object.textAlign==="left"?"selected":""}>left</option><option ${object.textAlign==="center"?"selected":""}>center</option><option ${object.textAlign==="right"?"selected":""}>right</option></select></div></div><div class="quick-actions"><button data-action="bold">Gras</button><button data-action="italic">Italique</button><button data-action="underline">Souligné</button></div></div>`;
     else if(isImage&&object.iconName) html+=`<div class="property-group"><div class="property-title">ICÔNE · ${escapeHTML(object.iconName.toUpperCase())}</div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.iconColor||object.fill)}"></div></div><div class="color-swatches" role="group" aria-label="Couleurs prédéfinies">${["#05080B","#FFFFFF","#00B4F0","#c86643","#c9a86a","#365447","#d64545","#7c5cbf"].map((c)=>`<button type="button" class="color-swatch" data-swatch="${c}" style="background:${c}" title="${c}" aria-label="Couleur ${c}"></button>`).join("")}</div><div class="properties-hint">Pastilles : un clic change la couleur sans ouvrir le sélecteur.</div></div>`;
     else if(isImage) html+=`<div class="property-group"><div class="property-title">IMAGE</div><div class="field-row"><div class="field"><label>Luminosité</label><input data-prop="brightness" type="range" min="0" max="2" step=".1" value="${object.brightness??1}"></div><div class="field"><label>Contraste</label><input data-prop="contrast" type="range" min="0" max="2" step=".1" value="${object.contrast??1}"></div></div><div class="field-row"><div class="field"><label>Saturation</label><input data-prop="saturation" type="range" min="0" max="2" step=".1" value="${object.saturation??1}"></div><div class="field"><label>Coins arrondis</label><input data-prop="cornerRadius" type="number" min="0" max="100" value="${object.cornerRadius||0}"></div></div><div class="quick-actions"><button data-action="grayscale">Noir & blanc</button><button data-action="sepia">Sépia</button><button data-action="replace">Remplacer</button><button data-action="crop">Rogner</button></div></div>`;
@@ -1443,8 +1505,18 @@
   function colorValue(value){return typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value)?value:"#293f39";}
   function updateObject(input,objects){
     const prop=input.dataset.prop,value=input.type==="number"||input.type==="range"?Number(input.value):input.value;
+    // Sélection multiple : X/Y déplacent la sélection d'un bloc
+    // (sinon chaque membre sauterait sur la même coordonnée).
+    // Le décalage est calculé une fois, avant le déplacement.
+    let shift=null;
+    if(objects.length>1&&(prop==="left"||prop==="top")){
+      const box=selectionBox(objects);
+      if(!box)return;
+      shift=value-(prop==="left"?box.left:box.top);
+    }
     for(const object of objects){
-      if(prop==="width"){if(object.type==="textbox"){object.set({width:Math.max(20,value)});object.initDimensions();}else object.scaleX=value/(object.width||1);}
+      if(shift!==null){object.set(prop,(object[prop]||0)+shift);}
+      else if(prop==="width"){if(object.type==="textbox"){object.set({width:Math.max(20,value)});object.initDimensions();}else object.scaleX=value/(object.width||1);}
       else if(prop==="height"){if(object.type==="textbox"){const current=object.getScaledHeight()||1;const factor=value/current;object.set({fontSize:Math.max(4,(object.fontSize||32)*factor)});object.initDimensions();}else object.scaleY=value/(object.height||1);}
       else if(prop==="opacityPercent"){object.opacity=Math.max(0,Math.min(100,value))/100;}
       else if(prop==="cornerRadius"){object.cornerRadius=value;object.clipPath=value?new fabric.Rect({width:object.width,height:object.height,rx:value,ry:value,originX:"center",originY:"center"}):null;}

@@ -20,3 +20,4 @@ __pycache__/
 backups/
 RESET_PLAN.md
 reset-to-zero.sh
+dev.db

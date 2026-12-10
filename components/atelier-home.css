@@ -1,17 +1,17 @@
 /* Atelier home (Canva-like): designs + templates, responsive.
    Toujours sombre, facon Canva, avec ses propres jetons fixes et
-   l'accent terracotta (#c86643). */
+   l'accent cyan (#00B4F0) sur Black (#05080B) et Slate (#0E1A24). */
 
 .atelier-home-scope {
-  --paper: #121212;
-  --ink: #f2f0eb;
-  --muted: #a8a49b;
-  --line: #33302c;
-  --surface-2: #1d1c1a;
-  --surface-3: #262422;
-  --atelier-gold: #c86643;
-  --atelier-gold-ink: #ffffff;
-  --atelier-gold-soft: rgba(200, 102, 67, 0.18);
+  --paper: #05080B;
+  --ink: #FFFFFF;
+  --muted: rgba(255, 255, 255, 0.58);
+  --line: #1E3040;
+  --surface-2: #0E1A24;
+  --surface-3: #14242F;
+  --atelier-accent: #00B4F0;
+  --atelier-accent-ink: #05080B;
+  --atelier-accent-soft: rgba(0, 180, 240, 0.14);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -33,7 +33,7 @@
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--atelier-gold);
+  color: var(--atelier-accent);
 }
 .atelier-home-hero h1 {
   margin: 0 0 6px;
@@ -56,8 +56,8 @@
   gap: 8px;
   padding: 11px 18px;
   border-radius: 999px;
-  background: var(--atelier-gold);
-  color: var(--atelier-gold-ink);
+  background: var(--atelier-accent);
+  color: var(--atelier-accent-ink);
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
@@ -76,7 +76,7 @@
   font-size: 14px;
   outline: none;
 }
-.atelier-home-search:focus { border-color: var(--atelier-gold); }
+.atelier-home-search:focus { border-color: var(--atelier-accent); }
 
 .atelier-home-section { margin-top: 32px; }
 .atelier-home-section-head {
@@ -98,7 +98,7 @@
   padding: 0;
   white-space: nowrap;
 }
-.atelier-home-show-all:hover { color: var(--atelier-gold); }
+.atelier-home-show-all:hover { color: var(--atelier-accent); }
 .atelier-home-section h2 {
   margin: 0 0 14px;
   font-family: Fraunces, Georgia, serif;
@@ -128,11 +128,11 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.atelier-home-chip:hover { border-color: var(--atelier-gold); }
+.atelier-home-chip:hover { border-color: var(--atelier-accent); }
 .atelier-home-chip.active {
-  background: var(--atelier-gold);
-  border-color: var(--atelier-gold);
-  color: var(--atelier-gold-ink);
+  background: var(--atelier-accent);
+  border-color: var(--atelier-accent);
+  color: var(--atelier-accent-ink);
 }
 .atelier-home-muted { color: var(--muted); font-size: 14px; }
 .atelier-home-error {
@@ -147,7 +147,7 @@
 .atelier-home-error button {
   border: 0;
   background: none;
-  color: var(--atelier-gold);
+  color: var(--atelier-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -168,7 +168,7 @@
   text-decoration: none;
   color: var(--ink);
 }
-.atelier-home-card:hover .atelier-home-thumb { outline: 2px solid var(--atelier-gold); }
+.atelier-home-card:hover .atelier-home-thumb { outline: 2px solid var(--atelier-accent); }
 .atelier-home-thumb {
   display: block;
   position: relative;

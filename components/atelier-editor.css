@@ -1,25 +1,25 @@
 /* Atelier editor inside SANAA — adapted from the Atelier Kiggundu
    app.css editor section, restyled Canva-like: always dark, whatever
-   the site's light/dark toggle, off-white text, terracotta accent
-   (#c86643). All rules are scoped under .atelier-scope so none of
-   them leak into the rest of SANAA. The canvas page itself stays
-   white (it is the artwork being edited). */
+   the site's light/dark toggle, white text, cyan accent (#00B4F0) on
+   Black (#05080B) and Slate (#0E1A24). All rules are scoped under
+   .atelier-scope so none of them leak into the rest of SANAA. The
+   canvas page itself stays white (it is the artwork being edited). */
 
 .atelier-scope {
   /* Jetons propres a l'editeur (fixes, sombres) : l'editeur ne suit
      pas la bascule clair/sombre du site. */
-  --paper: #121212;
-  --ink: #f2f0eb;
-  --muted: #a8a49b;
-  --line: #33302c;
-  --surface-2: #1d1c1a;
-  --surface-3: #262422;
-  --atelier-gold: #c86643;
-  --atelier-gold-ink: #ffffff;
-  --atelier-gold-soft: rgba(200, 102, 67, 0.18);
+  --paper: #05080B;
+  --ink: #FFFFFF;
+  --muted: rgba(255, 255, 255, 0.58);
+  --line: #1E3040;
+  --surface-2: #0E1A24;
+  --surface-3: #14242F;
+  --atelier-accent: #00B4F0;
+  --atelier-accent-ink: #05080B;
+  --atelier-accent-soft: rgba(0, 180, 240, 0.14);
   --atelier-panel: var(--surface-3);
   --atelier-panel-2: var(--surface-2);
-  --atelier-canvas-bg: #111110;
+  --atelier-canvas-bg: #05080B;
   --atelier-danger: #e07856;
 }
 
@@ -28,7 +28,8 @@
   left: 50%;
   bottom: 24px;
   transform: translate(-50%, 20px);
-  background: #253a30;
+  background: #0E1A24;
+  border: 1px solid var(--line);
   color: #fff;
   padding: 11px 17px;
   border-radius: 6px;
@@ -90,8 +91,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #2f3932;
-  color: #f5f2eb;
+  background: var(--atelier-accent);
+  color: #05080B;
   font-size: 17px;
   font-weight: 700;
   padding-bottom: 3px;
@@ -161,8 +162,8 @@
 .atelier-scope .editor-topbar .button-dark {
   font-size: 11px;
   padding: 10px 15px;
-  background: var(--atelier-gold);
-  color: var(--atelier-gold-ink);
+  background: var(--atelier-accent);
+  color: var(--atelier-accent-ink);
 }
 .atelier-scope .editor-topbar .button-dark:hover { filter: brightness(1.08); }
 .atelier-scope .editor-topbar .button-dark:disabled { opacity: 0.55; cursor: wait; }
@@ -238,7 +239,7 @@
 }
 .atelier-scope .tool-tab > span { font-size: 21px; line-height: 1; font-weight: 600; }
 .atelier-scope .tool-tab:hover { background: var(--atelier-panel-2); color: var(--ink); }
-.atelier-scope .tool-tab.active { background: var(--atelier-gold-soft); color: var(--atelier-gold); }
+.atelier-scope .tool-tab.active { background: var(--atelier-accent-soft); color: var(--atelier-accent); }
 .atelier-scope .rail-bottom { margin-top: auto; }
 .atelier-scope .left-panel {
   background: var(--atelier-panel);
@@ -280,11 +281,11 @@
   color: var(--ink);
 }
 .atelier-scope .panel-template { border: 0; background: transparent; padding: 0; text-align: left; color: var(--ink); cursor: pointer; }
-.atelier-scope .panel-sample { height: 108px; border-radius: 5px; background: var(--sample-bg, #eee); display: grid; place-items: center; overflow: hidden; }
+.atelier-scope .panel-sample { height: 108px; border-radius: 5px; background: var(--sample-bg, #0E1A24); display: grid; place-items: center; overflow: hidden; }
 .atelier-scope .panel-sample span {
   width: 54%;
   height: 70%;
-  background: var(--sample-main, #42584b);
+  background: var(--sample-main, #00B4F0);
   display: grid;
   place-content: center;
   text-align: center;
@@ -347,7 +348,7 @@
   font-size: 11px;
   cursor: pointer;
 }
-.atelier-scope .size-preset-tab.active { border-color: var(--atelier-gold); color: var(--atelier-gold); background: var(--atelier-gold-soft); }
+.atelier-scope .size-preset-tab.active { border-color: var(--atelier-accent); color: var(--atelier-accent); background: var(--atelier-accent-soft); }
 .atelier-scope .size-preset-orient { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 11px; color: var(--muted); }
 .atelier-scope .size-preset-orient button {
   border: 1px solid var(--line);
@@ -358,7 +359,7 @@
   font-size: 11px;
   cursor: pointer;
 }
-.atelier-scope .size-preset-orient button.active { border-color: var(--atelier-gold); color: var(--atelier-gold); background: var(--atelier-gold-soft); }
+.atelier-scope .size-preset-orient button.active { border-color: var(--atelier-accent); color: var(--atelier-accent); background: var(--atelier-accent-soft); }
 .atelier-scope .size-preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .atelier-scope .size-preset-item {
   display: flex;
@@ -373,8 +374,8 @@
   cursor: pointer;
   text-align: center;
 }
-.atelier-scope .size-preset-item:hover { border-color: var(--atelier-gold); }
-.atelier-scope .size-preset-thumb { display: block; border: 1.5px solid var(--atelier-gold); border-radius: 1px; background: var(--atelier-gold-soft); }
+.atelier-scope .size-preset-item:hover { border-color: var(--atelier-accent); }
+.atelier-scope .size-preset-thumb { display: block; border: 1.5px solid var(--atelier-accent); border-radius: 1px; background: var(--atelier-accent-soft); }
 .atelier-scope .size-preset-item strong { font-size: 11px; font-weight: 600; }
 .atelier-scope .size-preset-item small { font-size: 10px; color: var(--muted); }
 .atelier-scope .size-preset-note { margin: 14px 0 0; font-size: 10px; line-height: 1.6; color: var(--muted); }
@@ -392,7 +393,7 @@
   cursor: pointer;
 }
 .atelier-scope .element-button span { font-size: 23px; }
-.atelier-scope .element-button:hover { border-color: var(--atelier-gold); background: var(--atelier-panel-2); }
+.atelier-scope .element-button:hover { border-color: var(--atelier-accent); background: var(--atelier-panel-2); }
 .atelier-scope .upload-drop {
   grid-column: 1/-1;
   border: 1px dashed var(--line);
@@ -418,7 +419,7 @@
 .atelier-scope .canvas-wrap .canvas-container { position: absolute !important; left: 0; top: 0; }
 .atelier-scope .safe-margin,
 .atelier-scope .grid-overlay { display: none; position: absolute; inset: 5%; pointer-events: none; z-index: 2; }
-.atelier-scope .safe-margin.visible { display: block; border: 1px dashed var(--atelier-gold); }
+.atelier-scope .safe-margin.visible { display: block; border: 1px dashed var(--atelier-accent); }
 .atelier-scope .grid-overlay.visible {
   display: block;
   inset: 0;
@@ -447,15 +448,15 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
-.atelier-scope .page-chip.active { border-color: var(--atelier-gold); color: var(--atelier-gold); background: var(--atelier-gold-soft); }
+.atelier-scope .page-chip.active { border-color: var(--atelier-accent); color: var(--atelier-accent); background: var(--atelier-accent-soft); }
 .atelier-scope .pages-bar { overflow-x: auto; }
 .atelier-scope .bar-divider { width: 1px; height: 22px; background: var(--line); flex-shrink: 0; }
-.atelier-scope .page-action { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 11px; font-weight: 600; border: 1px solid var(--atelier-gold); border-radius: 6px; color: var(--atelier-gold); background: transparent; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
-.atelier-scope .page-action:hover { background: var(--atelier-gold-soft); }
-.atelier-scope .page-action.primary { background: var(--atelier-gold); color: var(--atelier-gold-ink); }
-.atelier-scope .page-action.primary:hover { filter: brightness(1.08); background: var(--atelier-gold); }
+.atelier-scope .page-action { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 11px; font-weight: 600; border: 1px solid var(--atelier-accent); border-radius: 6px; color: var(--atelier-accent); background: transparent; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
+.atelier-scope .page-action:hover { background: var(--atelier-accent-soft); }
+.atelier-scope .page-action.primary { background: var(--atelier-accent); color: var(--atelier-accent-ink); }
+.atelier-scope .page-action.primary:hover { filter: brightness(1.08); background: var(--atelier-accent); }
 .atelier-scope .page-rename-input {
-  border: 1px solid var(--atelier-gold);
+  border: 1px solid var(--atelier-accent);
   border-radius: 4px;
   background: var(--atelier-panel);
   color: var(--ink);
@@ -521,7 +522,7 @@
 }
 .atelier-scope .editor-bottombar .zoom-slider {
   width: 150px;
-  accent-color: var(--atelier-gold);
+  accent-color: var(--atelier-accent);
   cursor: pointer;
 }
 .atelier-scope .editor-bottombar .zoom-value { width: 44px; text-align: center; font-size: 11px; color: var(--muted); }
@@ -538,7 +539,7 @@
   min-height: 0;
   padding: 17px 16px;
 }
-.atelier-scope .selection-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--atelier-gold); }
+.atelier-scope .selection-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--atelier-accent); }
 .atelier-scope .properties-content { display: flex; flex-direction: column; gap: 13px; }
 .atelier-scope .property-group { border-bottom: 1px solid var(--line); padding-bottom: 13px; }
 .atelier-scope .property-title { font-size: 10px; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; }
@@ -559,9 +560,9 @@
   outline: none;
 }
 .atelier-scope .field input:focus,
-.atelier-scope .field select:focus { border-color: var(--atelier-gold); }
+.atelier-scope .field select:focus { border-color: var(--atelier-accent); }
 .atelier-scope .field input[type="color"] { padding: 3px; height: 31px; }
-.atelier-scope .field input[type="range"] { padding: 0; accent-color: var(--atelier-gold); }
+.atelier-scope .field input[type="range"] { padding: 0; accent-color: var(--atelier-accent); }
 .atelier-scope .field input[type="checkbox"] { width: auto; height: auto; }
 .atelier-scope .quick-actions { display: flex; gap: 5px; }
 .atelier-scope .quick-actions button {
@@ -574,11 +575,11 @@
   font-size: 10px;
   cursor: pointer;
 }
-.atelier-scope .quick-actions button:hover { background: var(--atelier-gold-soft); }
+.atelier-scope .quick-actions button:hover { background: var(--atelier-accent-soft); }
 .atelier-scope .properties-empty { font-size: 11px; color: var(--muted); line-height: 1.7; background: var(--atelier-panel-2); padding: 12px; border-radius: 5px; }
 .atelier-scope .layers-section { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
 .atelier-scope .layer-row { display: flex; align-items: center; gap: 7px; margin: 4px 0; border-radius: 4px; background: var(--atelier-panel-2); padding: 7px 6px; font-size: 10px; color: var(--ink); }
-.atelier-scope .layer-row.selected { background: var(--atelier-gold-soft); color: var(--atelier-gold); }
+.atelier-scope .layer-row.selected { background: var(--atelier-accent-soft); color: var(--atelier-accent); }
 .atelier-scope .layer-row button { border: 0; background: transparent; color: var(--muted); padding: 0 2px; font-size: 12px; cursor: pointer; }
 .atelier-scope .layer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atelier-scope .layer-controls { display: flex; }
@@ -593,19 +594,19 @@
   color: var(--ink);
   cursor: pointer;
 }
-.atelier-scope .page-size-presets button:hover { border-color: var(--atelier-gold); }
+.atelier-scope .page-size-presets button:hover { border-color: var(--atelier-accent); }
 
 /* Saved designs list (editor "Designs" tab, left panel) */
 .atelier-scope .design-list { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
 .atelier-scope .design-row { display: flex; align-items: center; gap: 6px; }
 .atelier-scope .design-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--atelier-panel); padding: 6px; cursor: pointer; color: var(--ink); font: inherit; text-align: left; }
-.atelier-scope .design-open:hover { border-color: var(--atelier-gold); }
+.atelier-scope .design-open:hover { border-color: var(--atelier-accent); }
 .atelier-scope .design-thumb { width: 38px; height: 38px; object-fit: cover; border-radius: 4px; background: var(--atelier-panel-2); flex: none; }
 .atelier-scope .design-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .atelier-scope .design-meta strong { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atelier-scope .design-meta small { color: var(--muted); font-size: 10px; }
 .atelier-scope .design-action { flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--atelier-panel); color: var(--muted); font-size: 13px; cursor: pointer; }
-.atelier-scope .design-action:hover { color: var(--ink); border-color: var(--atelier-gold); }
+.atelier-scope .design-action:hover { color: var(--ink); border-color: var(--atelier-accent); }
 .atelier-scope .design-action.design-danger { color: var(--atelier-danger); }
 .atelier-scope .design-action.armed { width: auto; padding: 0 8px; background: var(--atelier-danger); border-color: var(--atelier-danger); color: #fff; font-size: 10px; }
 .atelier-scope .atelier-error { font-size: 13px; color: #ff9a8a; margin: 0 0 12px; }
@@ -637,8 +638,8 @@
   border: 0;
   border-radius: 6px;
   padding: 10px 18px;
-  background: var(--atelier-gold);
-  color: var(--atelier-gold-ink);
+  background: var(--atelier-accent);
+  color: var(--atelier-accent-ink);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;

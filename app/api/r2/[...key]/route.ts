@@ -33,10 +33,16 @@ type RouteContext = { params: Promise<{ key: string[] }> };
 export async function GET(_request: Request, { params }: RouteContext) {
   const { key } = await params;
   const objectKey = key.join("/");
-  const match = /^uploads\/([A-Za-z0-9_-]+)\/([a-f0-9-]{36})\.(png|jpe?g|webp|avif|heic|heif)$/i.exec(objectKey);
+  // Artwork uploads (uploads/<userId>/<uuid>) et images importées
+  // depuis l'éditeur Atelier (atelier/uploads/<userId>/<uuid>, sans
+  // tirets) : les secondes rejoignent la bibliothèque et peuvent être
+  // réutilisées dans une expo, donc elles se servent ici avec les
+  // mêmes règles d'accès (publique si l'œuvre est dans une expo
+  // publique, sinon propriétaire seulement).
+  const match = /^(?:uploads\/([A-Za-z0-9_-]+)\/([a-f0-9-]{36})|atelier\/uploads\/([A-Za-z0-9_-]+)\/([a-f0-9]{32}))\.(png|jpe?g|webp|avif|heic|heif)$/i.exec(objectKey);
   if (!match) return NextResponse.json({ error: "Image not found." }, { status: 404 });
-  const ownerId = match[1];
-  const extension = match[3].toLowerCase();
+  const ownerId = match[1] ?? match[3];
+  const extension = match[5].toLowerCase();
   if (!isR2Configured()) return NextResponse.json({ error: "Image not found." }, { status: 404 });
 
   const servingUrl = `/api/r2/${objectKey}`;

@@ -2109,7 +2109,7 @@ export default function Editor({
     // Keep in sync with the server-side imageUrl check in
     // lib/validation.ts: a URL the server rejects must not pass here,
     // and a URL the server accepts must not be blocked here.
-    if (/^\/api\/(?:uploads\/[a-f0-9-]+\.webp|portfolio-artworks\/[a-z0-9-]+\.(?:jpg|jpeg|webp)|r2\/uploads\/[A-Za-z0-9_-]+\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|avif|heic|heif))$/i.test(url)) return true;
+    if (/^\/api\/(?:uploads\/[a-f0-9-]+\.webp|portfolio-artworks\/[a-z0-9-]+\.(?:jpg|jpeg|webp)|r2\/uploads\/[A-Za-z0-9_-]+\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|avif|heic|heif)|r2\/atelier\/uploads\/[A-Za-z0-9_-]+\/[a-f0-9]{32}\.(?:png|jpe?g|webp))$/i.test(url)) return true;
     // New R2 uploads: a public URL under the configured R2 base. The base
     // is a public CDN address, so it is exposed to the browser as well.
     const r2Base = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "").replace(/\/$/, "");

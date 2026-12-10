@@ -488,8 +488,26 @@
       throw error;
     }
   }
+  // Bibliothèque partagée : chaque image importée rejoint « Mes œuvres »
+  // (POST /api/library, une ligne par URL, pas de doublon côté serveur),
+  // pour la retrouver et la réutiliser sans réimporter. L'URL stockée
+  // est la diffusion /api/r2/... : l'URL /api/atelier/file/... est
+  // réservée au propriétaire et ne chargerait pas pour les visiteurs
+  // d'une expo publique. Les SVG restent hors bibliothèque (les images
+  // d'œuvres de la plateforme sont raster). Un échec ici ne bloque
+  // jamais l'import : la bibliothèque est un bonus.
+  async function addToLibrary(file, url) {
+    try {
+      if (!url || typeof url !== "string") return;
+      if (/\.svg(\?|#|$)/i.test(url)) return;
+      const servingUrl = url.replace("/api/atelier/file/", "/api/r2/");
+      if (servingUrl === url) return;
+      const title = (file && file.name ? file.name.replace(/\.[^.]+$/, "") : "") || "Image Atelier";
+      await fetch("/api/library", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, imageUrl: servingUrl }) });
+    } catch { /* bibliothèque indisponible : l'import reste réussi */ }
+  }
   async function uploadFiles(files) {
-    for(const file of files){try{const url=await uploadFile(file);toast("Image importée.");await loadUploads();addImage(url);}catch(error){toast(error.message,true);}}
+    for(const file of files){try{const url=await uploadFile(file);addToLibrary(file,url);toast("Image importée.");await loadUploads();addImage(url);}catch(error){toast(error.message,true);}}
   }
   // Charge une image pour le canvas : les images raster sont reduites
   // a 3000 px max cote avant placement (memoire et rendus plus
@@ -914,7 +932,7 @@
     $("#add-page").onclick=()=>addPage(false);$("#add-page-bar").onclick=()=>addPage(false);$("#prev-page").onclick=()=>changePage(-1);$("#next-page").onclick=()=>state.pageIndex<state.project.pages.length-1?changePage(1):addPage(false);
     $("#duplicate-page").onclick=()=>addPage(true);$("#rename-page").onclick=renamePage;$("#delete-page").onclick=deletePage;$("#move-page-left").onclick=()=>movePage(-1);$("#move-page-right").onclick=()=>movePage(1);
     $("#grid-toggle").onclick=()=>{state.grid=!state.grid;$("#grid-overlay").classList.toggle("visible",state.grid);};$("#safe-toggle").onclick=()=>{state.safe=!state.safe;$("#safe-margin").classList.toggle("visible",state.safe);};
-    $("#file-input").onchange=(event)=>{if(state.replaceTarget&&event.target.files[0]){const file=event.target.files[0];uploadFile(file).then((url)=>{loadCanvasImage(url,image=>{const old=state.replaceTarget;image.set({left:old.left,top:old.top,scaleX:old.getScaledWidth()/image.width,scaleY:old.getScaledHeight()/image.height,angle:old.angle,opacity:old.opacity,cornerRadius:old.cornerRadius,brightness:old.brightness,contrast:old.contrast,saturation:old.saturation,grayscale:old.grayscale,sepia:old.sepia,src:url,_positionExplicit:true});applyImagePreview(image);state.canvas.remove(old);addObject(image);state.replaceTarget=null;});}).catch(error=>toast(error.message,true));}else uploadFiles(event.target.files);event.target.value="";};
+    $("#file-input").onchange=(event)=>{if(state.replaceTarget&&event.target.files[0]){const file=event.target.files[0];uploadFile(file).then((url)=>{addToLibrary(file,url);loadCanvasImage(url,image=>{const old=state.replaceTarget;image.set({left:old.left,top:old.top,scaleX:old.getScaledWidth()/image.width,scaleY:old.getScaledHeight()/image.height,angle:old.angle,opacity:old.opacity,cornerRadius:old.cornerRadius,brightness:old.brightness,contrast:old.contrast,saturation:old.saturation,grayscale:old.grayscale,sepia:old.sepia,src:url,_positionExplicit:true});applyImagePreview(image);state.canvas.remove(old);addObject(image);state.replaceTarget=null;});}).catch(error=>toast(error.message,true));}else uploadFiles(event.target.files);event.target.value="";};
     document.addEventListener("keydown",keyboard);document.addEventListener("keyup",(event)=>{if(event.code==="Space"){state.spaceDown=false;$("#canvas-viewport").style.cursor="";}});
     let panStart=null;$("#canvas-viewport").addEventListener("pointerdown",event=>{if(state.spaceDown){panStart={x:event.clientX,y:event.clientY,left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.style.cursor="grabbing";}});
     $("#canvas-viewport").addEventListener("pointermove",event=>{if(panStart){event.currentTarget.scrollLeft=panStart.left-(event.clientX-panStart.x);event.currentTarget.scrollTop=panStart.top-(event.clientY-panStart.y);}});

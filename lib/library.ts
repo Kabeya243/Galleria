@@ -3,6 +3,7 @@ import { parseGalleryRooms } from "@/lib/rooms";
 import { isSculptureServingUrl } from "@/lib/sculpture";
 import { isAllowedArtworkImageUrl } from "@/lib/validation";
 import { isVideoServingUrl } from "@/lib/video";
+import { isR2Configured, r2List } from "@/lib/atelier-store";
 import { db } from "@/lib/db";
 
 // Shared library helpers ("Mes œuvres"): the reusable artwork library
@@ -236,6 +237,48 @@ export async function ensureLibraryWorks(ownerId: string): Promise<void> {
     seen.add(mediaUrl);
     await ensureLibraryRow(ownerId, artwork);
   }
+  // Images importées depuis l'éditeur Atelier : elles vivent sous
+  // atelier/uploads/<userId>/ dans R2 et ne sont rattachées à aucune
+  // œuvre d'expo, donc le balayage des œuvres ne les voit pas. Une
+  // ligne par URL (même déduplication que pour les œuvres : la ligne
+  // existe déjà si l'image a été ajoutée par l'éditeur). L'URL stockée
+  // est la diffusion /api/r2/... : l'URL /api/atelier/file/... est
+  // réservée au propriétaire et ne chargerait pas pour les visiteurs
+  // d'une expo publique. Les SVG restent hors bibliothèque.
+  if (isR2Configured()) {
+    try {
+      const owner = await db.user.findUnique({ where: { id: ownerId }, select: { name: true } });
+      const entries = await r2List(`atelier/uploads/${ownerId}/`);
+      for (const entry of entries) {
+        if (!/\.(jpe?g|png|webp)$/i.test(entry.key)) continue;
+        const imageUrl = `/api/r2/${entry.key}`;
+        if (seen.has(imageUrl)) continue;
+        seen.add(imageUrl);
+        await ensureLibraryRow(ownerId, {
+          title: atelierBackfillTitle(entry.lastModified),
+          artist: owner?.name ?? "",
+          year: "",
+          medium: "",
+          dimensions: "",
+          description: "",
+          imageUrl,
+          frame: "wood",
+        });
+      }
+    } catch {
+      // Le stockage est indisponible : la bibliothèque des œuvres
+      // reste visible, sans les images Atelier.
+    }
+  }
+}
+
+// Titre d'une image Atelier déjà importée : le nom du fichier d'origine
+// est perdu (la clé R2 ne garde qu'un uuid), on date la ligne pour que
+// plusieurs images ne portent pas le même titre.
+function atelierBackfillTitle(lastModified?: Date): string {
+  if (!lastModified) return "Image Atelier";
+  const day = lastModified.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  return `Image Atelier · ${day}`;
 }
 
 // Record freshly saved artworks in the library (create-only, same

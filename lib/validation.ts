@@ -130,7 +130,7 @@ export function isPasswordValid(password: string): boolean {
 // must stay in sync, or a save the editor allows is rejected here).
 export function isAllowedArtworkImageUrl(url: string): boolean {
   return (
-    /^\/api\/(?:uploads\/[a-f0-9-]+\.webp|portfolio-artworks\/[a-z0-9-]+\.(?:jpg|jpeg|webp)|r2\/uploads\/[A-Za-z0-9_-]+\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|avif|heic|heif))$/i.test(url) ||
+    /^\/api\/(?:uploads\/[a-f0-9-]+\.webp|portfolio-artworks\/[a-z0-9-]+\.(?:jpg|jpeg|webp)|r2\/uploads\/[A-Za-z0-9_-]+\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|avif|heic|heif)|r2\/atelier\/uploads\/[A-Za-z0-9_-]+\/[a-f0-9]{32}\.(?:png|jpe?g|webp))$/i.test(url) ||
     isR2ImageUrl(url)
   );
 }

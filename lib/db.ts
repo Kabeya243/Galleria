@@ -6,9 +6,16 @@ import { PrismaClient } from "@prisma/client";
 // creates the tables on deploy.
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
+// Runtime queries go through the pooled connection (PgBouncer) so a
+// burst of serverless instances cannot exhaust the database's
+// connection limit ("too many connections", P2037). The schema keeps
+// the direct DATABASE_URL for migrations; the pooled URL is only used
+// here, at runtime. Falls back to the direct URL when the pooled one
+// is not set (local dev).
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
+    datasourceUrl: process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL,
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
@@ -19,7 +26,7 @@ if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
 // a deterministic error, so only these codes — and the matching
 // connection messages — are retried. This is what turned an occasional
 // hiccup into a full "Application error" page on the dashboard.
-const TRANSIENT_PRISMA_CODES = new Set(["P1001", "P1002", "P1008", "P1017", "P2024"]);
+const TRANSIENT_PRISMA_CODES = new Set(["P1001", "P1002", "P1008", "P1017", "P2024", "P2037"]);
 
 export function isTransientDbError(error: unknown): boolean {
   if (typeof error === "object" && error !== null && "code" in error) {

@@ -104,6 +104,13 @@
   function projectSnapshot() {
     return JSON.stringify({projectId: state.project.id || null, pages: state.project.pages, pageIndex: state.pageIndex});
   }
+  function pushHistory() {
+    while (state.history.length > state.historyIndex + 1) state.history.pop();
+    state.history.push(projectSnapshot());
+    if (state.history.length > 50) state.history.shift();
+    state.historyIndex = state.history.length - 1;
+  }
+  function resetHistory() { state.history = []; state.historyIndex = -1; }
   function snapshot(skipPanels = false) {
     if (state.restoring || !state.canvas) return;
     const page = currentPage();
@@ -111,10 +118,7 @@
     page.height = page.height || state.canvas.getHeight() / state.zoom;
     page.objects = state.canvas.getObjects().filter((object) => !object.isGuide).map((object) => serializeObject(object));
     page.guides = state.guides.map((guide) => ({axis:guide.axis,value:guide.value}));
-    while (state.history.length > state.historyIndex + 1) state.history.pop();
-    state.history.push(projectSnapshot());
-    if (state.history.length > 50) state.history.shift();
-    state.historyIndex = state.history.length - 1;
+    pushHistory();
     markDirty();
     // Pendant la saisie, ne pas reconstruire le panneau proprietes ni
     // les calques : cela detruisait le champ en cours d'edition a
@@ -129,7 +133,7 @@
   }
   function movePage(delta) {
     const target=state.pageIndex+delta;if(target<0||target>=state.project.pages.length)return;
-    snapshot();storeCurrentPage();const [page]=state.project.pages.splice(state.pageIndex,1);state.project.pages.splice(target,0,page);setPage(page,target);markDirty();
+    snapshot();storeCurrentPage();const [page]=state.project.pages.splice(state.pageIndex,1);state.project.pages.splice(target,0,page);state.pageIndex=target;pushHistory();setPage(page,target);markDirty();
   }
   function renamePage() {
     const page=currentPage(),chip=document.querySelector(`[data-page-index="${state.pageIndex}"]`);
@@ -148,9 +152,10 @@
     if(!confirmed&&!button.dataset.armed){button.dataset.armed="1";button.classList.add("armed");toast("Cliquez à nouveau pour supprimer cette page.");window.setTimeout(()=>{delete button.dataset.armed;button.classList.remove("armed");},3000);return;}
     delete button.dataset.armed;button.classList.remove("armed");
     // On garde l'état d'avant la suppression dans l'historique :
-    // Ctrl+Z ramène la page effacée.
+    // Ctrl+Z ramène la page effacée. On garde aussi l'état d'après,
+    // sinon le rétablissement (Ctrl+Maj+Z) n'aurait rien à restaurer.
     snapshot();
-    state.project.pages.splice(state.pageIndex,1);const index=Math.max(0,state.pageIndex-1);setPage(state.project.pages[index],index);markDirty();
+    state.project.pages.splice(state.pageIndex,1);const index=Math.max(0,state.pageIndex-1);state.pageIndex=index;pushHistory();setPage(state.project.pages[index],index);markDirty();
   }
   // Repères persistants (cyan, trait plein) + guides d'alignement
   // temporaires (orange, pointillés). Les repères ne s'affichent que
@@ -227,11 +232,11 @@
       for (const object of state.canvas.getObjects()) if(object.type==="image")normalizeCrop(object);
       state.guides = (page.guides || []).map((guide) => ({axis:guide.axis,value:guide.value}));
       state.canvas.renderAll(); state.restoring = false;
-      // L'historique ne repart de zéro qu'au premier chargement ou
-      // quand on ouvre un autre projet : le changement de page ne
-      // l'efface plus, sinon Ctrl+Z ne pourrait rien annuler après.
-      const firstEntry = state.history[0] ? JSON.parse(state.history[0]) : null;
-      if (!state.history.length || !firstEntry || (firstEntry.projectId || null) !== (state.project.id || null)) { state.history = [projectSnapshot()]; state.historyIndex = 0; }
+      // L'historique ne repart de zéro qu'au premier chargement du
+      // projet (resetHistory l'a vidé) : ni le changement de page,
+      // ni le premier enregistrement (qui donne son id au projet)
+      // ne l'effacent, sinon Ctrl+Z ne pourrait plus rien annuler.
+      if (!state.history.length) { state.history = [projectSnapshot()]; state.historyIndex = 0; }
       fitCanvas(); renderPageList(); updateDimensions(); renderLayers(); updateProperties(); drawGuides();
     });
   }
@@ -391,7 +396,7 @@
       loadDesigns();
     } else if (state.activeTab==="templates") {
       root.innerHTML=`<input class="panel-search" id="template-search" placeholder="Rechercher un modèle…"><div class="action-card"><h3>Créer votre format</h3><div class="field"><label>Unité</label><select id="custom-unit"><option value="px">Pixels</option><option value="mm">Millimètres</option><option value="cm">Centimètres</option></select></div><div class="field-row"><div class="field"><label>Largeur</label><input id="custom-width" type="number" value="${currentPage()?.width||1080}" min="1" max="6000"></div><div class="field"><label>Hauteur</label><input id="custom-height" type="number" value="${currentPage()?.height||1080}" min="1" max="6000"></div></div><button id="create-custom">Créer une page vierge</button><button id="open-size-presets" class="panel-action">Tailles prédéfinies · A4, A3, B5…</button></div><div class="panel-template-list" id="panel-template-list" style="display:contents"></div>`;
-      root.querySelector("#create-custom").onclick=()=>{const unit=$("#custom-unit").value,factor={px:1,mm:96/25.4,cm:96/2.54}[unit],rawWidth=Number($("#custom-width").value),rawHeight=Number($("#custom-height").value),width=Math.round(rawWidth*factor),height=Math.round(rawHeight*factor);if(!width||!height||width>6000||height>6000){toast("Dimensions valides requises (1 à 6000 px après conversion).",true);return;}const physicalWidthMm=unit==="px"?rawWidth*25.4/96:unit==="cm"?rawWidth*10:rawWidth,physicalHeightMm=unit==="px"?rawHeight*25.4/96:unit==="cm"?rawHeight*10:rawHeight;state.project={id:null,name:$("#project-name").value,pages:[{width,height,physicalWidthMm,physicalHeightMm,background:"#ffffff",objects:[]}]};setPage(state.project.pages[0]);};
+      root.querySelector("#create-custom").onclick=()=>{const unit=$("#custom-unit").value,factor={px:1,mm:96/25.4,cm:96/2.54}[unit],rawWidth=Number($("#custom-width").value),rawHeight=Number($("#custom-height").value),width=Math.round(rawWidth*factor),height=Math.round(rawHeight*factor);if(!width||!height||width>6000||height>6000){toast("Dimensions valides requises (1 à 6000 px après conversion).",true);return;}const physicalWidthMm=unit==="px"?rawWidth*25.4/96:unit==="cm"?rawWidth*10:rawWidth,physicalHeightMm=unit==="px"?rawHeight*25.4/96:unit==="cm"?rawHeight*10:rawHeight;state.project={id:null,name:$("#project-name").value,pages:[{width,height,physicalWidthMm,physicalHeightMm,background:"#ffffff",objects:[]}]};resetHistory();setPage(state.project.pages[0]);};
       root.querySelector("#open-size-presets").onclick=openSizePresets;
       loadTemplatesIntoPanel(); root.querySelector("#template-search").addEventListener("input",filterTemplates);
     } else if(state.activeTab==="elements") {
@@ -449,7 +454,7 @@
     const id=button.dataset.delete;
     if(!button.dataset.armed){button.dataset.armed="1";button.textContent="Confirmer ?";button.classList.add("armed");window.setTimeout(()=>{delete button.dataset.armed;button.textContent="×";button.classList.remove("armed");},3000);return;}
     try {const response=await fetch(`/api/atelier/projects/${encodeURIComponent(id)}`,{method:"DELETE"});if(!response.ok)throw new Error(await readErrorDetail(response,"Impossible de supprimer ce design."));toast("Design supprimé.");
-      if(state.project.id===id){state.project={id:null,name:"Design sans titre",pages:[{width:1080,height:1080,background:"#ffffff",objects:[]}]};$("#project-name").value=state.project.name;state.saved=false;$("#save-status").textContent="Modifications non enregistrées";history.replaceState(null,"","/tools/portfolio-pdf");setPage(state.project.pages[0],0);}
+      if(state.project.id===id){state.project={id:null,name:"Design sans titre",pages:[{width:1080,height:1080,background:"#ffffff",objects:[]}]};resetHistory();$("#project-name").value=state.project.name;state.saved=false;$("#save-status").textContent="Modifications non enregistrées";history.replaceState(null,"","/tools/portfolio-pdf");setPage(state.project.pages[0],0);}
       loadDesigns();}
     catch(error){toast(error.message,true);}
   }
@@ -506,7 +511,7 @@
     const overlay=$("#size-preset-overlay");if(overlay)overlay.remove();
   }
   async function openTemplate(id) {
-    try {const response=await fetch(`/api/atelier/templates/${encodeURIComponent(id)}`);if(!response.ok)throw new Error((await response.json()).detail||"Modèle introuvable.");const template=await response.json();const page=template.pages?.[0]||template;state.project={id:null,name:template.name,pages:JSON.parse(JSON.stringify(template.pages||[page]))};$("#project-name").value=state.project.name;setPage(state.project.pages[0],0);
+    try {const response=await fetch(`/api/atelier/templates/${encodeURIComponent(id)}`);if(!response.ok)throw new Error((await response.json()).detail||"Modèle introuvable.");const template=await response.json();const page=template.pages?.[0]||template;state.project={id:null,name:template.name,pages:JSON.parse(JSON.stringify(template.pages||[page]))};resetHistory();$("#project-name").value=state.project.name;setPage(state.project.pages[0],0);
     // L'adresse reflète le modèle chargé (constaté en vérification
     // live : elle gardait le ?template= du premier modèle).
     const url = new URL(window.location.href);
@@ -750,10 +755,12 @@
     },120);
   }
   function addPage(copy=false) {
-    // On garde l'état d'avant l'ajout : Ctrl+Z retire la page ajoutée.
+    // On garde l'état d'avant l'ajout et celui d'après : Ctrl+Z
+    // retire la page ajoutée, Ctrl+Maj+Z la remet.
     snapshot();
     const source=currentPage();const page=copy?JSON.parse(JSON.stringify(source)):{width:source.width,height:source.height,physicalWidthMm:source.physicalWidthMm,physicalHeightMm:source.physicalHeightMm,background:source.background,objects:[]};
-    state.project.pages.splice(state.pageIndex+1,0,page);setPage(page,state.pageIndex+1);markDirty();
+    const index=state.pageIndex+1;
+    state.project.pages.splice(index,0,page);state.pageIndex=index;pushHistory();setPage(page,index);markDirty();
   }
   function renderPageList() {
     $("#page-list").innerHTML=state.project.pages.map((page,index)=>`<button class="page-chip${index===state.pageIndex?" active":""}" data-page-index="${index}" title="${escapeHTML(page.name||`Page ${index+1}`)}">${escapeHTML(page.name||`Page ${index+1}`)} · ${page.width}×${page.height}</button>`).join("");
@@ -2009,7 +2016,7 @@
     window.addEventListener("beforeunload",event=>{if(!state.saved){event.preventDefault();event.returnValue="";}});
     state.autoSave=window.setInterval(()=>{if(state.saved)return;if(Date.now()-state.lastActivity<2000)return;const active=state.canvas&&state.canvas.getActiveObject();if(active&&active.isEditing)return;saveProject();},30000);
     const config=window.EDITOR_CONFIG||{};
-    if(config.projectId)loadProject(config.projectId);else if(config.templateId)openTemplate(config.templateId);else{const clampNewSize=(value,fallback)=>{const n=Math.round(Number(value));return Number.isFinite(n)&&n>=1&&n<=6000?n:fallback;};const newBg=/^#[0-9a-fA-F]{6}$/.test(config.newBackground||"")?config.newBackground:"#ffffff";if(typeof config.newName==="string"&&config.newName.trim()){state.project.name=config.newName.trim().slice(0,120);$("#project-name").value=state.project.name;}state.project.pages=[{width:clampNewSize(config.newWidth,1080),height:clampNewSize(config.newHeight,1080),background:newBg,objects:[]}];setPage(state.project.pages[0]);}
+    if(config.projectId)loadProject(config.projectId);else if(config.templateId)openTemplate(config.templateId);else{const clampNewSize=(value,fallback)=>{const n=Math.round(Number(value));return Number.isFinite(n)&&n>=1&&n<=6000?n:fallback;};const newBg=/^#[0-9a-fA-F]{6}$/.test(config.newBackground||"")?config.newBackground:"#ffffff";if(typeof config.newName==="string"&&config.newName.trim()){state.project.name=config.newName.trim().slice(0,120);$("#project-name").value=state.project.name;}state.project.pages=[{width:clampNewSize(config.newWidth,1080),height:clampNewSize(config.newHeight,1080),background:newBg,objects:[]}];resetHistory();setPage(state.project.pages[0]);}
     setPanel("templates");
     // Mobile (Canva) : l'editeur s'ouvre sur le canvas seul, la feuille
     // des modeles fermee ; l'utilisateur l'ouvre en touchant un onglet.
@@ -2044,6 +2051,7 @@
       }
       state.project = await response.json();
       state.project.pages = state.project.pages || [state.project];
+      resetHistory();
       $("#project-name").value = state.project.name || "Design sans titre";
       state.saved = true; $("#save-status").textContent = "Enregistré";
       setPage(state.project.pages[0], 0);

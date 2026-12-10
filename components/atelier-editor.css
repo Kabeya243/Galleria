@@ -394,6 +394,15 @@
 }
 .atelier-scope .element-button span { font-size: 23px; }
 .atelier-scope .element-button:hover { border-color: var(--atelier-accent); background: var(--atelier-panel-2); }
+/* Icônes Boxicons (onglet Éléments) : grille d'aperçus SVG. Les SVG
+   sont noirs sur fond sombre : on les inverse en blanc. */
+.atelier-scope .icon-types { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 5px; }
+.atelier-scope .icon-grid { grid-column: 1/-1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.atelier-scope .icon-item { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 5px; background: var(--atelier-panel); display: grid; place-items: center; cursor: pointer; padding: 6px; }
+.atelier-scope .icon-item:hover { border-color: var(--atelier-accent); background: var(--atelier-panel-2); }
+.atelier-scope .icon-thumb { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); opacity: 0.85; }
+.atelier-scope .icon-item:hover .icon-thumb { opacity: 1; }
+.atelier-scope .icon-count { grid-column: 1/-1; font-size: 9px; color: var(--muted); }
 .atelier-scope .upload-drop {
   grid-column: 1/-1;
   border: 1px dashed var(--line);

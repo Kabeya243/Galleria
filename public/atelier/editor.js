@@ -34,9 +34,13 @@
   ];
   let presetCategory = "print";
   let presetOrientation = "portrait";
-  const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null, lastActivity:Date.now(), filterTimer:null, exporting:false, fonts:null, fontsLoading:false, fontPicker:{open:false,query:"",type:"all"} };
+  const state = { initialized:false, project:{id:null,name:"Design sans titre",pages:[]}, pageIndex:0, canvas:null, zoom:1, history:[], historyIndex:-1, restoring:false, saved:false, activeTab:"templates", grid:false, safe:false, snapLines:[], autoSave:null, lastActivity:Date.now(), filterTimer:null, exporting:false, fonts:null, fontsLoading:false, fontPicker:{open:false,query:"",type:"all"}, icons:null, iconsLoading:false, iconPicker:{query:"",category:"all"} };
   // Images en cours de placement (anti double-clic sur une miniature).
   const placingImages = new Set();
+  // Icônes en cours de placement (anti double-clic) et textes SVG
+  // bruts mis en cache (une seule récupération par icône).
+  const placingIcons = new Set();
+  const iconSvgCache = new Map();
   // Activite utilisateur (clic, touche, saisie) : l'autosave ne se
   // declenche jamais pendant qu'on travaille.
   ["pointerdown","keydown","input"].forEach((eventName) => document.addEventListener(eventName, () => { state.lastActivity = Date.now(); }, { passive: true }));
@@ -49,7 +53,7 @@
   // réduite sérialiserait sa data URL multi-Mo et l'enregistrement
   // dépasserait la limite de 4,5 Mo du serveur.
   function serializeObject(object) {
-    const data = object.toObject(["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation","locked","underline","lineHeight","letterSpacing","textAlign"]);
+    const data = object.toObject(["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation","locked","underline","lineHeight","letterSpacing","textAlign","iconName","iconCategory","iconColor"]);
     if (object.type === "image" && typeof object.src === "string" && object.src && object.src.indexOf("data:") !== 0) data.src = object.src;
     return data;
   }
@@ -323,8 +327,9 @@
       root.querySelector("#open-size-presets").onclick=openSizePresets;
       loadTemplatesIntoPanel(); root.querySelector("#template-search").addEventListener("input",filterTemplates);
     } else if(state.activeTab==="elements") {
-      root.innerHTML=`<div class="element-button" data-shape="rect"><span>▭</span>Rectangle</div><div class="element-button" data-shape="roundRect"><span>▢</span>Arrondi</div><div class="element-button" data-shape="circle"><span>◯</span>Cercle</div><div class="element-button" data-shape="triangle"><span>△</span>Triangle</div><div class="element-button" data-shape="line"><span>―</span>Ligne</div><div class="element-button" data-shape="arrow"><span>➜</span>Flèche</div><div class="element-button" data-shape="star"><span>☆</span>Étoile</div><div class="action-card"><h3>Calques</h3><p>Sélectionnez un élément pour le personnaliser. Glissez dans la liste des calques pour changer l’ordre.</p></div>`;
+      root.innerHTML=`<div class="element-button" data-shape="rect"><span>▭</span>Rectangle</div><div class="element-button" data-shape="roundRect"><span>▢</span>Arrondi</div><div class="element-button" data-shape="circle"><span>◯</span>Cercle</div><div class="element-button" data-shape="triangle"><span>△</span>Triangle</div><div class="element-button" data-shape="line"><span>―</span>Ligne</div><div class="element-button" data-shape="arrow"><span>➜</span>Flèche</div><div class="element-button" data-shape="star"><span>☆</span>Étoile</div><div class="action-card"><h3>Icônes</h3><p>Choisissez une icône Boxicons : elle s’ajoute au centre de la page. Sa couleur se change ensuite dans le panneau de droite.</p></div><input class="panel-search" id="icon-search" placeholder="Rechercher une icône…" aria-label="Rechercher une icône"><div id="icon-types" class="icon-types"></div><div id="icon-grid" class="icon-grid"></div><div id="icon-count" class="icon-count"></div><div class="action-card"><h3>Calques</h3><p>Sélectionnez un élément pour le personnaliser. Glissez dans la liste des calques pour changer l’ordre.</p></div>`;
       $$("[data-shape]",root).forEach(button=>button.onclick=()=>addShape(button.dataset.shape));
+      initIconPicker();
     } else if(state.activeTab==="text") {
       root.innerHTML=`<button class="panel-action" id="add-heading" style="font-size:20px;font-weight:700">Ajouter un titre</button><button class="panel-action" id="add-subheading" style="font-size:16px">Ajouter un sous-titre</button><button class="panel-action" id="add-body">Ajouter un paragraphe</button><div class="action-card"><h3>Modifier le texte</h3><p>Double-cliquez sur un texte du canvas pour saisir votre contenu directement.</p></div>`;
       $("#add-heading").onclick=()=>addText("Votre titre",56,true);$("#add-subheading").onclick=()=>addText("Un sous-titre",36);$("#add-body").onclick=()=>addText("Ajoutez votre texte ici",23);
@@ -558,6 +563,117 @@
       image.set({scaleX:max,scaleY:max,src:url,cornerRadius:0,brightness:1,contrast:1,saturation:1});
       addObject(image);
     });
+  }
+  // Icônes Boxicons (1634, licence MIT) : le catalogue vient de
+  // /api/atelier/icons, les SVG sont servis depuis
+  // public/atelier/icons/<catégorie>/<id>.svg. Une icône est placée
+  // comme une image PNG haute résolution (1024 px) : l'export PDF/JPG
+  // la rend comme n'importe quelle image, sans rien changer côté
+  // serveur. Sa couleur se change ensuite dans le panneau de droite
+  // (le SVG est recoloré puis re-rastérisé).
+  const ICON_SIZE = 120, ICON_PNG_SIZE = 1024, ICON_GRID_LIMIT = 120;
+  const ICON_DEFAULT_COLOR = "#111110";
+  function iconById(id){const list=state.icons||[];return list.find(icon=>icon.id===id)||null;}
+  function iconSvgUrl(icon){return `/atelier/icons/${icon.category}/${icon.id}.svg`;}
+  async function iconSvgText(icon){
+    if(iconSvgCache.has(icon.id))return iconSvgCache.get(icon.id);
+    const response=await fetch(iconSvgUrl(icon));
+    if(!response.ok)throw new Error("Icône indisponible.");
+    const text=await response.text();
+    iconSvgCache.set(icon.id,text);
+    return text;
+  }
+  async function iconPngDataUrl(icon,color){
+    const raw=await iconSvgText(icon);
+    // Les SVG Boxicons n'ont aucun attribut fill : la couleur posée
+    // sur la racine est héritée par tous les chemins et cercles.
+    const colored=raw.replace(/<svg\s/i,`<svg fill="${color}" `);
+    const dataUrl=`data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(colored)))}`;
+    const image=await new Promise((resolve,reject)=>{const loader=new Image();loader.onload=()=>resolve(loader);loader.onerror=()=>reject(new Error("Icône illisible."));loader.src=dataUrl;});
+    const off=document.createElement("canvas");off.width=ICON_PNG_SIZE;off.height=ICON_PNG_SIZE;
+    off.getContext("2d").drawImage(image,0,0,ICON_PNG_SIZE,ICON_PNG_SIZE);
+    return off.toDataURL("image/png");
+  }
+  async function loadIconCatalog(){
+    if(state.icons||state.iconsLoading)return state.icons;
+    state.iconsLoading=true;
+    try{
+      const response=await fetch("/api/atelier/icons");
+      if(!response.ok)throw new Error("Catalogue indisponible.");
+      const data=await response.json();
+      if(Array.isArray(data.icons)&&data.icons.length){state.icons=data.icons;state.iconPopular=Array.isArray(data.popular)?data.popular:[];}
+    }catch{state.icons=null;}
+    state.iconsLoading=false;
+    return state.icons;
+  }
+  function filteredIcons(){
+    const list=state.icons||[];
+    const query=state.iconPicker.query.trim().toLowerCase();
+    const category=state.iconPicker.category;
+    if(!query){
+      // Recherche vide : les populaires d'abord, puis le début du
+      // catalogue (la grille est plafonnée, on évite 1634 nœuds DOM).
+      const popular=(state.iconPopular||[]).map(iconById).filter(Boolean);
+      const rest=list.filter(icon=>!(state.iconPopular||[]).includes(icon.id));
+      return {icons:[...popular,...rest],popular:true};
+    }
+    return {icons:list.filter(icon=>(category==="all"||icon.category===category)&&(!query||icon.name.toLowerCase().includes(query)||icon.id.toLowerCase().includes(query))),popular:false};
+  }
+  function renderIconTypes(){
+    const root=$("#icon-types");if(!root)return;
+    const categories=[["all","Toutes"],["regular","Contour"],["solid","Plein"],["logos","Logos"]];
+    root.innerHTML=categories.map(([id,label])=>`<button type="button" class="font-picker-type-chip${state.iconPicker.category===id?" active":""}" data-category="${id}">${label}</button>`).join("");
+    $$(".font-picker-type-chip",root).forEach(chip=>chip.onclick=()=>{state.iconPicker.category=chip.dataset.category;renderIconTypes();renderIconGrid();});
+  }
+  function renderIconGrid(){
+    const grid=$("#icon-grid");if(!grid)return;
+    const total=(state.icons||[]).length;
+    const {icons}=filteredIcons();
+    const shown=icons.slice(0,ICON_GRID_LIMIT);
+    grid.innerHTML=shown.map(icon=>`<button type="button" class="icon-item" data-icon="${escapeHTML(icon.id)}" title="${escapeHTML(icon.name)}"><img class="icon-thumb" src="${escapeHTML(iconSvgUrl(icon))}" alt="${escapeHTML(icon.name)}" loading="lazy"></button>`).join("")||`<div class="font-picker-empty">Aucune icône ne correspond à cette recherche.</div>`;
+    const count=$("#icon-count");
+    if(count)count.textContent=total?`${shown.length} affichée${shown.length>1?"s":""} · ${icons.length} trouvée${icons.length>1?"s":""} · ${total} au total`:"Chargement des icônes…";
+    $$(".icon-item",grid).forEach(button=>button.onclick=()=>addIcon(iconById(button.dataset.icon)));
+  }
+  function initIconPicker(){
+    const search=$("#icon-search");
+    if(search)search.addEventListener("input",()=>{state.iconPicker.query=search.value;renderIconGrid();});
+    renderIconTypes();renderIconGrid();
+    loadIconCatalog().then(()=>{if(state.activeTab==="elements"){renderIconTypes();renderIconGrid();}});
+  }
+  async function addIcon(icon){
+    if(!icon)return;
+    const key=`${icon.id}:${ICON_DEFAULT_COLOR}`;
+    if(placingIcons.has(key))return;
+    placingIcons.add(key);
+    window.setTimeout(()=>placingIcons.delete(key),10000);
+    toast("Ajout de l’icône…");
+    try{
+      const dataUrl=await iconPngDataUrl(icon,ICON_DEFAULT_COLOR);
+      loadCanvasImage(dataUrl,(image)=>{
+        placingIcons.delete(key);
+        if(!image.width){toast("Cette icône ne peut pas être ouverte.",true);return;}
+        const scale=ICON_SIZE/Math.max(image.width,image.height);
+        image.set({scaleX:scale,scaleY:scale,src:dataUrl,iconName:icon.name,iconCategory:icon.category,iconColor:ICON_DEFAULT_COLOR,fill:ICON_DEFAULT_COLOR,cornerRadius:0,brightness:1,contrast:1,saturation:1});
+        addObject(image);
+      });
+    }catch(error){placingIcons.delete(key);toast(error.message||"Icône indisponible.",true);}
+  }
+  async function recolorIcon(object,color){
+    // Débattement : le sélecteur de couleur émet à chaque mouvement.
+    window.clearTimeout(object.__iconRecolorTimer);
+    object.__iconRecolorTimer=window.setTimeout(async ()=>{
+      await loadIconCatalog();
+      const found=(state.icons||[]).find(item=>item.name===object.iconName&&item.category===object.iconCategory);
+      if(!found)return;
+      try{
+        const dataUrl=await iconPngDataUrl(found,color);
+        const loader=new Image();
+        loader.onload=()=>{object.setElement(loader);object.set({src:dataUrl,iconColor:color,fill:color});state.canvas.requestRenderAll();snapshot(true);};
+        loader.onerror=()=>toast("Couleur non appliquée.",true);
+        loader.src=dataUrl;
+      }catch{toast("Couleur non appliquée.",true);}
+    },120);
   }
   function addPage(copy=false) {
     const source=currentPage();const page=copy?JSON.parse(JSON.stringify(source)):{width:source.width,height:source.height,background:source.background,objects:[]};
@@ -795,6 +911,7 @@
     $("#properties-title").textContent=objects.length>1?`${objects.length} éléments`:isText?"Texte":isImage?"Image":"Élément";$(".selection-dot").style.background="#c9a86a";
     let html=`<div class="property-group"><div class="property-title">POSITION & TAILLE</div><div class="field-row"><div class="field"><label>X</label><input data-prop="left" type="number" value="${Math.round(object.left)}"></div><div class="field"><label>Y</label><input data-prop="top" type="number" value="${Math.round(object.top)}"></div></div><div class="field-row"><div class="field"><label>Largeur</label><input data-prop="width" type="number" value="${Math.round(object.getScaledWidth())}"></div><div class="field"><label>Hauteur</label><input data-prop="height" type="number" value="${Math.round(object.getScaledHeight())}"></div></div><div class="field-row"><div class="field"><label>Rotation °</label><input data-prop="angle" type="number" value="${Math.round(object.angle||0)}"></div><div class="field"><label>Opacité %</label><input data-prop="opacityPercent" type="number" min="0" max="100" value="${Math.round((object.opacity??1)*100)}"></div></div><div class="quick-actions"><button data-action="duplicate">Dupliquer</button><button data-action="lock">${object.locked?"Déverrouiller":"Verrouiller"}</button><button data-action="delete">Supprimer</button></div></div>`;
     if(isText) html+=`<div class="property-group"><div class="property-title">TYPOGRAPHIE</div><div class="field"><label>Texte</label><textarea data-prop="text" rows="3" style="height:auto;resize:vertical">${escapeHTML(object.text||"")}</textarea></div><div class="field-row" style="margin-top:8px"><div class="field"><label>Police</label><button type="button" id="font-picker-button" class="font-picker-button" style="font-family:'${escapeHTML(object.fontFamily||"Manrope")}',sans-serif"><span>${escapeHTML(object.fontFamily||"Manrope")}</span><span class="font-picker-caret" aria-hidden="true">▾</span></button></div><div class="field"><label>Corps px</label><input data-prop="fontSize" type="number" value="${Math.round(object.fontSize||32)}"></div></div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.fill)}"></div><div class="field"><label>Alignement</label><select data-prop="textAlign"><option ${object.textAlign==="left"?"selected":""}>left</option><option ${object.textAlign==="center"?"selected":""}>center</option><option ${object.textAlign==="right"?"selected":""}>right</option></select></div></div><div class="quick-actions"><button data-action="bold">Gras</button><button data-action="italic">Italique</button><button data-action="underline">Souligné</button></div></div>`;
+    else if(isImage&&object.iconName) html+=`<div class="property-group"><div class="property-title">ICÔNE · ${escapeHTML(object.iconName.toUpperCase())}</div><div class="field-row"><div class="field"><label>Couleur</label><input data-prop="fill" type="color" value="${colorValue(object.iconColor||object.fill)}"></div></div></div>`;
     else if(isImage) html+=`<div class="property-group"><div class="property-title">IMAGE</div><div class="field-row"><div class="field"><label>Luminosité</label><input data-prop="brightness" type="range" min="0" max="2" step=".1" value="${object.brightness??1}"></div><div class="field"><label>Contraste</label><input data-prop="contrast" type="range" min="0" max="2" step=".1" value="${object.contrast??1}"></div></div><div class="field-row"><div class="field"><label>Saturation</label><input data-prop="saturation" type="range" min="0" max="2" step=".1" value="${object.saturation??1}"></div><div class="field"><label>Coins arrondis</label><input data-prop="cornerRadius" type="number" min="0" max="100" value="${object.cornerRadius||0}"></div></div><div class="quick-actions"><button data-action="grayscale">Noir & blanc</button><button data-action="sepia">Sépia</button><button data-action="replace">Remplacer</button></div></div>`;
     else html+=`<div class="property-group"><div class="property-title">APPARENCE</div><div class="field-row"><div class="field"><label>Remplissage</label><input data-prop="fill" type="color" value="${colorValue(object.fill)}"></div><div class="field"><label>Bordure</label><input data-prop="stroke" type="color" value="${colorValue(object.stroke)}"></div></div><div class="field"><label>Épaisseur de bordure</label><input data-prop="strokeWidth" type="number" min="0" max="50" value="${object.strokeWidth||0}"></div></div>`;
     html+=`<div class="property-group"><div class="property-title">ORDRE DES CALQUES</div><div class="quick-actions"><button data-action="front">Tout devant</button><button data-action="forward">Monter</button><button data-action="backward">Descendre</button><button data-action="back">Tout derrière</button></div>${objects.length>1?'<div class="quick-actions"><button data-action="group">Grouper</button><button data-action="align-left">Aligner à gauche</button><button data-action="align-center">Centrer</button><button data-action="align-top">Aligner en haut</button></div>':object.type==="group"?'<div class="quick-actions"><button data-action="ungroup">Dégrouper</button></div>':""}</div>`;
@@ -813,6 +930,7 @@
       else if(prop==="cornerRadius"){object.cornerRadius=value;object.clipPath=value?new fabric.Rect({width:object.width,height:object.height,rx:value,ry:value,originX:"center",originY:"center"}):null;}
       else if(["brightness","contrast","saturation"].includes(prop)){object[prop]=value;window.clearTimeout(state.filterTimer);state.filterTimer=window.setTimeout(()=>{applyImagePreview(object);state.canvas.requestRenderAll();},120);}
       else if(prop==="text"&&(object.type==="i-text"||object.type==="textbox")){object.set("text",value);object.initDimensions();}
+      else if(prop==="fill"&&object.iconName){object.set({fill:value,iconColor:value});recolorIcon(object,value);}
       else {object.set(prop,value);if(object.type==="textbox")object.initDimensions();}
       object.setCoords();
     }
@@ -821,7 +939,7 @@
   function objectAction(action,objects) {
     const object=objects[0];
     if(action==="delete"){objects.forEach(item=>state.canvas.remove(item));state.canvas.discardActiveObject();snapshot();}
-    else if(action==="duplicate"){objects.forEach(item=>item.clone(copy=>{copy.set({left:item.left+20,top:item.top+20,locked:false});if(item.type==="image"&&typeof item.src==="string"&&item.src)copy.set({src:item.src});state.canvas.add(copy);state.canvas.setActiveObject(copy);snapshot();},["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation"]));}
+    else if(action==="duplicate"){objects.forEach(item=>item.clone(copy=>{copy.set({left:item.left+20,top:item.top+20,locked:false});if(item.type==="image"&&typeof item.src==="string"&&item.src)copy.set({src:item.src});state.canvas.add(copy);state.canvas.setActiveObject(copy);snapshot();},["src","cornerRadius","grayscale","sepia","brightness","contrast","saturation","iconName","iconCategory","iconColor"]));}
     else if(action==="group"&&objects.length>1){state.canvas.getActiveObject().toGroup();snapshot();}
     else if(action==="ungroup"&&object.type==="group"){object.toActiveSelection();snapshot();}
     else if(action==="align-left"||action==="align-center"||action==="align-top"){const left=Math.min(...objects.map(item=>item.left)),top=Math.min(...objects.map(item=>item.top)),center=objects.reduce((sum,item)=>sum+item.left+item.getScaledWidth()/2,0)/objects.length;objects.forEach(item=>{if(action==="align-left")item.left=left;else if(action==="align-top")item.top=top;else item.left=center-item.getScaledWidth()/2;item.setCoords();});}
@@ -842,7 +960,7 @@
   function renderLayers() {
     const root=$("#layers-section");if(!root||!state.canvas)return;
     const objects=state.canvas.getObjects().filter(object=>!object.isGuide).slice().reverse();
-    root.innerHTML=`<div class="property-title">CALQUES <span>${objects.length}</span></div>`+objects.map(object=>`<div class="layer-row${state.canvas.getActiveObject()===object?" selected":""}"><button data-layer="toggle" data-id="${object.__uid|| (object.__uid=crypto.randomUUID())}" title="Afficher/masquer">${object.visible?"◉":"○"}</button><span class="layer-name" data-layer-select="${object.__uid}" title="${escapeHTML(object.text||object.type)}">${escapeHTML(object.text||object.type)}</span><div class="layer-controls"><button data-layer="up" data-id="${object.__uid}" title="Monter">↑</button><button data-layer="down" data-id="${object.__uid}" title="Descendre">↓</button></div></div>`).join("");
+    root.innerHTML=`<div class="property-title">CALQUES <span>${objects.length}</span></div>`+objects.map(object=>`<div class="layer-row${state.canvas.getActiveObject()===object?" selected":""}"><button data-layer="toggle" data-id="${object.__uid|| (object.__uid=crypto.randomUUID())}" title="Afficher/masquer">${object.visible?"◉":"○"}</button><span class="layer-name" data-layer-select="${object.__uid}" title="${escapeHTML(object.iconName?`Icône ${object.iconName}`:(object.text||object.type))}">${escapeHTML(object.iconName?`Icône ${object.iconName}`:(object.text||object.type))}</span><div class="layer-controls"><button data-layer="up" data-id="${object.__uid}" title="Monter">↑</button><button data-layer="down" data-id="${object.__uid}" title="Descendre">↓</button></div></div>`).join("");
     $$("[data-layer-select]",root).forEach(node=>node.onclick=()=>{const object=state.canvas.getObjects().find(item=>item.__uid===node.dataset.layerSelect);if(object){state.canvas.setActiveObject(object);state.canvas.requestRenderAll();updateProperties();renderLayers();}});
     $$("[data-layer]",root).forEach(button=>button.onclick=()=>{const object=state.canvas.getObjects().find(item=>item.__uid===button.dataset.id);if(!object)return;if(button.dataset.layer==="toggle")object.visible=!object.visible;else if(button.dataset.layer==="up")state.canvas.bringForward(object);else state.canvas.sendBackwards(object);state.canvas.requestRenderAll();snapshot();});
   }

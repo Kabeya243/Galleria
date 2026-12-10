@@ -23,7 +23,17 @@ type ArtworkRef = { id: string; title: string; imageUrl: string };
 
 declare global {
   interface Window {
-    EDITOR_CONFIG?: { projectId: string; templateId: string; artworks: ArtworkRef[] };
+    EDITOR_CONFIG?: {
+      projectId: string;
+      templateId: string;
+      artworks: ArtworkRef[];
+      // Nouveau design via la boite « Creer un design » de l'accueil
+      // (?new=1&w=…&h=…&bg=…&name=…) : bornes et validees dans editor.js.
+      newWidth?: number;
+      newHeight?: number;
+      newBackground?: string;
+      newName?: string;
+    };
     AtelierEditor?: { init: () => void; destroy: () => void; openSizePresets?: () => void };
     fabric?: unknown;
   }
@@ -33,6 +43,17 @@ export default function AtelierEditor({ artworks, standalone }: { artworks: Artw
   const searchParams = useSearchParams();
   const projectId = searchParams.get("project") ?? "";
   const templateId = searchParams.get("template") ?? "";
+  // Parametres de creation d'un design vierge (boite « Creer un design »
+  // de l'accueil) : dimensions en px, couleur de fond, nom. Sans eux,
+  // l'editeur ouvre la page carree 1080x1080 blanche comme avant.
+  const newWidthParam = searchParams.get("w");
+  const newHeightParam = searchParams.get("h");
+  const parsedNewWidth = newWidthParam === null ? NaN : Number(newWidthParam);
+  const parsedNewHeight = newHeightParam === null ? NaN : Number(newHeightParam);
+  const newWidth = Number.isFinite(parsedNewWidth) ? parsedNewWidth : undefined;
+  const newHeight = Number.isFinite(parsedNewHeight) ? parsedNewHeight : undefined;
+  const newBackground = searchParams.get("bg") ?? "";
+  const newName = searchParams.get("name") ?? "";
 
   const [fabricReady, setFabricReady] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
@@ -50,8 +71,8 @@ export default function AtelierEditor({ artworks, standalone }: { artworks: Artw
 
   // The editor script reads this at init.
   useEffect(() => {
-    window.EDITOR_CONFIG = { projectId, templateId, artworks };
-  }, [projectId, templateId, artworks]);
+    window.EDITOR_CONFIG = { projectId, templateId, artworks, newWidth, newHeight, newBackground, newName };
+  }, [projectId, templateId, artworks, newWidth, newHeight, newBackground, newName]);
 
   useEffect(() => {
     if (!fabricReady || !editorReady || initedRef.current) return;
@@ -59,10 +80,10 @@ export default function AtelierEditor({ artworks, standalone }: { artworks: Artw
       setScriptError("L’éditeur n’a pas pu démarrer (script introuvable).");
       return;
     }
-    window.EDITOR_CONFIG = { projectId, templateId, artworks };
+    window.EDITOR_CONFIG = { projectId, templateId, artworks, newWidth, newHeight, newBackground, newName };
     initedRef.current = true;
     window.AtelierEditor.init();
-  }, [fabricReady, editorReady, projectId, templateId, artworks]);
+  }, [fabricReady, editorReady, projectId, templateId, artworks, newWidth, newHeight, newBackground, newName]);
 
   useEffect(
     () => () => {

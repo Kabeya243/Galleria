@@ -26,9 +26,9 @@
   color: var(--ink);
 }
 
-.atelier-home-hero { margin-bottom: 28px; }
+.atelier-home-hero { margin-bottom: 32px; }
 .atelier-home-eyebrow {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -36,13 +36,13 @@
   color: var(--atelier-accent);
 }
 .atelier-home-hero h1 {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-family: Fraunces, Georgia, serif;
-  font-size: 32px;
+  font-size: 40px;
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.05;
 }
-.atelier-home-subtitle { margin: 0; font-size: 15px; color: var(--muted); }
+.atelier-home-subtitle { margin: 0; font-size: 15px; color: var(--muted); max-width: 560px; }
 
 .atelier-home-actions {
   display: flex;
@@ -55,13 +55,16 @@
   align-items: center;
   gap: 8px;
   padding: 11px 18px;
+  border: 0;
   border-radius: 999px;
   background: var(--atelier-accent);
   color: var(--atelier-accent-ink);
+  font: inherit;
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
 }
 .atelier-home-create:hover { filter: brightness(1.06); }
 .atelier-home-search {
@@ -78,7 +81,63 @@
 }
 .atelier-home-search:focus { border-color: var(--atelier-accent); }
 
-.atelier-home-section { margin-top: 32px; }
+/* Formats rapides facon Canva : un clic cree le design et ouvre
+   l'editeur, sans passer par la boite de dialogue. */
+.atelier-home-quick { margin-top: 28px; }
+.atelier-home-quick h2 {
+  margin: 0 0 12px;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 20px;
+  font-weight: 600;
+}
+.atelier-home-quick-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: none;
+}
+.atelier-home-quick-row::-webkit-scrollbar { display: none; }
+.atelier-home-quick-card {
+  flex: none;
+  width: 148px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.atelier-home-quick-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--atelier-accent);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+.atelier-home-quick-ratio {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 56px;
+  margin-bottom: 8px;
+}
+.atelier-home-quick-ratio span {
+  display: block;
+  border-radius: 3px;
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+}
+.atelier-home-quick-card:hover .atelier-home-quick-ratio span { border-color: var(--atelier-accent); }
+.atelier-home-quick-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.atelier-home-quick-dims { font-size: 12px; color: var(--muted); }
+
+.atelier-home-section { margin-top: 40px; }
 .atelier-home-section-head {
   display: flex;
   align-items: baseline;
@@ -135,6 +194,14 @@
   color: var(--atelier-accent-ink);
 }
 .atelier-home-muted { color: var(--muted); font-size: 14px; }
+.atelier-home-empty {
+  padding: 28px 20px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  text-align: center;
+}
+.atelier-home-empty p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
 .atelier-home-error {
   margin: 0 0 8px;
   padding: 12px 14px;
@@ -167,8 +234,13 @@
   overflow: hidden;
   text-decoration: none;
   color: var(--ink);
+  transition: transform 0.16s ease;
 }
-.atelier-home-card:hover .atelier-home-thumb { outline: 2px solid var(--atelier-accent); }
+.atelier-home-card:hover { transform: translateY(-3px); }
+.atelier-home-card:hover .atelier-home-thumb {
+  outline: 2px solid var(--atelier-accent);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
 .atelier-home-thumb {
   display: block;
   position: relative;
@@ -231,4 +303,266 @@
   .atelier-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .atelier-home-section { margin-top: 26px; }
   .atelier-home-section h2 { font-size: 18px; }
+  .atelier-home-quick { margin-top: 22px; }
+  .atelier-home-quick-card { width: 132px; }
+}
+
+/* Boite « Creer un design » (facons Photoshop / Canva) : voile sombre,
+   panneau centre, onglets de categories, prereglages avec apercu du
+   ratio, taille personnalisee, orientation, couleur de fond. Sur mobile,
+   la boite devient une feuille plein ecran. */
+.create-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(5, 8, 11, 0.72);
+}
+.create-dialog {
+  width: 640px;
+  max-width: 100%;
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: Manrope, system-ui, sans-serif;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.create-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 0;
+}
+.create-dialog-head h2 {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+}
+.create-dialog-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.create-dialog-close:hover { border-color: var(--atelier-accent); }
+.create-dialog-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 14px 20px 0;
+  scrollbar-width: none;
+}
+.create-dialog-tabs::-webkit-scrollbar { display: none; }
+.create-dialog-tab {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  padding: 7px 13px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.create-dialog-tab:hover { border-color: var(--atelier-accent); }
+.create-dialog-tab.active {
+  background: var(--atelier-accent);
+  border-color: var(--atelier-accent);
+  color: var(--atelier-accent-ink);
+}
+.create-dialog-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+.create-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.create-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.create-preset:hover { border-color: var(--atelier-accent); }
+.create-preset.selected {
+  border-color: var(--atelier-accent);
+  box-shadow: 0 0 0 1px var(--atelier-accent);
+  background: var(--atelier-accent-soft);
+}
+.create-preset-ratio {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 52px;
+  margin-bottom: 6px;
+}
+.create-preset-ratio span {
+  display: block;
+  border-radius: 3px;
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+}
+.create-preset.selected .create-preset-ratio span { border-color: var(--atelier-accent); }
+.create-preset-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.create-preset-dims { font-size: 12px; color: var(--muted); }
+
+.create-custom { display: flex; flex-direction: column; gap: 12px; }
+.create-field-row { display: flex; gap: 10px; }
+.create-field-row .create-field { flex: 1; min-width: 0; }
+.create-field { display: flex; flex-direction: column; gap: 6px; }
+.create-field label,
+.create-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.create-field input[type="text"],
+.create-field input[type="number"],
+.create-field select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+}
+.create-field input:focus,
+.create-field select:focus { border-color: var(--atelier-accent); }
+.create-converted { margin: 0; font-size: 13px; color: var(--muted); }
+
+.create-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.create-segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  align-self: flex-start;
+}
+.create-segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.create-segmented button.active {
+  background: var(--atelier-accent);
+  color: var(--atelier-accent-ink);
+}
+.create-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.create-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  padding: 0;
+}
+.create-swatch.selected { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 4px var(--atelier-accent); }
+.create-custom-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  overflow: hidden;
+}
+.create-custom-color input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.create-custom-color span {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.create-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--line);
+}
+.create-summary { margin: 0; font-size: 13px; color: var(--muted); }
+.create-submit {
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--atelier-accent);
+  color: var(--atelier-accent-ink);
+  padding: 11px 26px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.create-submit:hover:not(:disabled) { filter: brightness(1.06); }
+.create-submit:disabled { opacity: 0.45; cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .create-dialog-overlay { padding: 0; }
+  .create-dialog {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .create-preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .create-field-row { flex-direction: column; }
+  .create-dialog-foot { flex-wrap: wrap; }
 }

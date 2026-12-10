@@ -1574,21 +1574,64 @@
     catch(error){toast(error.message||"Enregistrement impossible.",true);return;}
     fetch("/api/atelier/templates",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(document)}).then(async response=>{if(!response.ok)throw new Error(await readErrorDetail(response,"Enregistrement refusé."));toast("Modèle ajouté à Mes modèles.");}).catch(error=>toast(error.message,true));
   }
-  function captureThumbnail() {
+  // Apercu du design : toujours la premiere page (la couverture), nette
+  // (720 px de large, JPEG 0,9, qualite baissee si le fichier depasse
+  // la limite de 400 Ko de l'API). On attend que la page soit rendue :
+  // sans cela, un design ouvert depuis un modele pouvait donner un
+  // apercu blanc (images pas encore chargees).
+  function downscaleThumbnail(source) {
+    if(!source||!source.width)return null;
+    const ratio=Math.min(1,720/Math.max(1,source.width));
+    const off=document.createElement("canvas");off.width=Math.max(1,Math.round(source.width*ratio));off.height=Math.max(1,Math.round(source.height*ratio));
+    off.getContext("2d").drawImage(source,0,0,off.width,off.height);
+    const prefix="data:image/jpeg;base64,";
+    for(const quality of [0.9,0.75,0.6]){
+      const dataUrl=off.toDataURL("image/jpeg",quality);
+      if(Math.ceil((dataUrl.length-prefix.length)*3/4)<=380000)return dataUrl;
+    }
+    return off.toDataURL("image/jpeg",0.6);
+  }
+  async function waitForCanvasReady() {
+    // Chargement d'un modele ou d'un projet en cours (images) : on
+    // attend le rendu, 2,5 s maximum, puis on capture quand meme.
+    const started=Date.now();
+    while(state.restoring&&Date.now()-started<2500)await new Promise((resolve)=>window.setTimeout(resolve,100));
+  }
+  async function captureThumbnail() {
     try {
-      const source=state.canvas&&state.canvas.lowerCanvasEl;
-      if(!source||!source.width)return null;
-      const ratio=Math.min(1,320/Math.max(1,source.width));
-      const off=document.createElement("canvas");off.width=Math.max(1,Math.round(source.width*ratio));off.height=Math.max(1,Math.round(source.height*ratio));
-      off.getContext("2d").drawImage(source,0,0,off.width,off.height);
-      return off.toDataURL("image/jpeg",0.82);
+      const page=state.project.pages&&state.project.pages[0];
+      if(!page||!state.canvas)return null;
+      if(state.pageIndex===0){
+        await waitForCanvasReady();
+        state.canvas.renderAll();
+        try { return downscaleThumbnail(state.canvas.lowerCanvasEl); }
+        catch { /* Canvas corrompu (image chargee sans CORS) : on passe par le rendu hors ecran. */ }
+      }
+      // Autre page active (ou canvas direct inutilisable) : on rend la
+      // premiere page dans un canvas hors ecran, sans toucher au canvas
+      // de l'utilisateur.
+      const off=document.createElement("canvas");
+      const thumbCanvas=new fabric.StaticCanvas(off,{backgroundColor:page.background||"#ffffff",renderOnAddRemove:false});
+      thumbCanvas.setDimensions({width:page.width||1080,height:page.height||1080});
+      // Les vieux projets peuvent avoir des images sans crossOrigin :
+      // on les recharge en anonyme pour ne pas corrompre le canvas.
+      const data=(page.objects||[]).map((obj)=>obj&&obj.type==="image"&&!obj.crossOrigin?{...obj,crossOrigin:"anonymous"}:obj);
+      const objects=await new Promise((resolve)=>{fabric.util.enlivenObjects(data,(enlivened)=>resolve(enlivened),null);});
+      for(const object of objects){
+        if(object.type==="image"){applyImagePreview(object);normalizeCrop(object);}
+        thumbCanvas.add(object);
+      }
+      thumbCanvas.renderAll();
+      const result=downscaleThumbnail(thumbCanvas.lowerCanvasEl);
+      thumbCanvas.dispose();
+      return result;
     } catch { return null; }
   }
   async function saveProject() {
     $("#save-status").textContent="Enregistrement…";
     try {
       storeCurrentPage();state.project.name=$("#project-name").value.trim()||"Design sans titre";
-      const payload={...state.project,thumbnailDataUrl:captureThumbnail()};
+      const payload={...state.project,thumbnailDataUrl:await captureThumbnail()};
       const body=JSON.stringify(payload);
       if(body.length>4400000)throw new Error("Le design est trop lourd pour être enregistré. Retirez ou réduisez des images, puis réessayez.");
       const response=await fetch("/api/atelier/projects",{method:"POST",headers:{"Content-Type":"application/json"},body});
@@ -1825,7 +1868,7 @@
     window.addEventListener("beforeunload",event=>{if(!state.saved){event.preventDefault();event.returnValue="";}});
     state.autoSave=window.setInterval(()=>{if(state.saved)return;if(Date.now()-state.lastActivity<2000)return;const active=state.canvas&&state.canvas.getActiveObject();if(active&&active.isEditing)return;saveProject();},30000);
     const config=window.EDITOR_CONFIG||{};
-    if(config.projectId)loadProject(config.projectId);else if(config.templateId)openTemplate(config.templateId);else{state.project.pages=[{width:1080,height:1080,background:"#ffffff",objects:[]}];setPage(state.project.pages[0]);}
+    if(config.projectId)loadProject(config.projectId);else if(config.templateId)openTemplate(config.templateId);else{const clampNewSize=(value,fallback)=>{const n=Math.round(Number(value));return Number.isFinite(n)&&n>=1&&n<=6000?n:fallback;};const newBg=/^#[0-9a-fA-F]{6}$/.test(config.newBackground||"")?config.newBackground:"#ffffff";if(typeof config.newName==="string"&&config.newName.trim()){state.project.name=config.newName.trim().slice(0,120);$("#project-name").value=state.project.name;}state.project.pages=[{width:clampNewSize(config.newWidth,1080),height:clampNewSize(config.newHeight,1080),background:newBg,objects:[]}];setPage(state.project.pages[0]);}
     setPanel("templates");
     // Mobile (Canva) : l'editeur s'ouvre sur le canvas seul, la feuille
     // des modeles fermee ; l'utilisateur l'ouvre en touchant un onglet.

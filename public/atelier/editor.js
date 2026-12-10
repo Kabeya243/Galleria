@@ -280,12 +280,16 @@
     state.activeTab = tab;
     const content=$("#panel-content");content.classList.remove("panel-swap");void content.offsetWidth;content.classList.add("panel-swap");
     const labels = {designs:["MES DESIGNS","Mes designs"],templates:["COMMENCER","Modèles"],elements:["COMPOSER","Éléments"],text:["ÉCRIRE","Texte"],photos:["INSPIRATION","Photos"],uploads:["VOTRE BIBLIOTHÈQUE","Importer"],artworks:["VOS ŒUVRES","Mes œuvres"],background:["PERSONNALISER","Fond"]};
-    $("#panel-kicker").textContent=labels[tab][0];$("#panel-title").textContent=labels[tab][1];
+    const label=labels[tab]||labels.templates;
+    $("#panel-kicker").textContent=label[0];$("#panel-title").textContent=label[1];
     $$(".tool-tab[data-tab]").forEach((button)=>button.classList.toggle("active",button.dataset.tab===tab));
-    renderPanel();
+    try { renderPanel(); } catch(error) { toast("Le panneau n’a pas pu s’ouvrir.", true); }
   }
   function renderPanel() {
     const root=$("#panel-content");
+    // Une erreur dans un onglet ne doit jamais vider tout le panneau :
+    // on affiche l'erreur dans le panneau, avec un bouton réessayer.
+    try {
     if (state.activeTab==="designs") {
       root.innerHTML=`<div class="action-card"><h3>Vos designs enregistrés</h3><p>Ouvrez un design pour le modifier, dupliquez-le ou supprimez-le.</p></div><div id="designs-list" class="design-list"></div>`;
       loadDesigns();
@@ -317,6 +321,10 @@
     } else {
       root.innerHTML=`<div class="action-card"><h3>Couleur de la page</h3><p>Choisissez une couleur pour l’arrière-plan de votre design.</p><div class="field"><label>Couleur personnalisée</label><input type="color" id="page-color" value="${escapeHTML(currentPage().background||"#ffffff")}"></div></div><div class="background-colors">${palette.map(color=>`<button data-bg="${color}" style="background:${color}" title="${color}"></button>`).join("")}</div><div class="action-card"><h3>Pages</h3><div class="page-size-presets"><button data-size="1080,1080">Carré · 1080</button><button data-size="1080,1920">Story · 1080</button><button data-size="794,1123">A4 · 794</button><button data-size="1600,900">Présentation</button></div></div>`;
       $("#page-color").oninput=(event)=>setBackground(event.target.value);$$("[data-bg]",root).forEach(button=>button.onclick=()=>setBackground(button.dataset.bg));$$("[data-size]",root).forEach(button=>button.onclick=()=>resizePage(...button.dataset.size.split(",").map(Number)));
+    }
+    } catch(error) {
+      if (root) root.innerHTML=`<div class="action-card"><h3>Le panneau n’a pas pu s’ouvrir</h3><p>${escapeHTML(error.message||"Erreur inconnue.")}</p><button class="panel-action" id="panel-retry">Réessayer</button></div>`;
+      const retry=$("#panel-retry");if(retry)retry.onclick=()=>setPanel(state.activeTab);
     }
   }
   async function loadDesigns() {
@@ -411,7 +419,7 @@
   }
   async function loadUploads() {
     try {const response=await fetch("/api/atelier/uploads");if(!response.ok)throw new Error();const uploads=await response.json();const root=$("#upload-gallery");if(!root)return;root.innerHTML=uploads.map(file=>`<img class="asset-thumb" src="${escapeHTML(file.thumbnail)}" data-src="${escapeHTML(file.url)}" alt="Image importée" title="Cliquer pour ajouter">`).join("");$$(".asset-thumb",root).forEach(image=>image.onclick=()=>addImage(image.dataset.src));}
-    catch(_){toast("Impossible de charger les images importées.",true);}
+    catch(_){const root=$("#upload-gallery");if(root)root.innerHTML=`<div class="action-card"><p>Impossible de charger les images importées.</p><button class="panel-action" id="uploads-retry">Réessayer</button></div>`;const retry=$("#uploads-retry");if(retry)retry.onclick=()=>loadUploads();toast("Impossible de charger les images importées.",true);}
   }
   // Import d'un fichier : les images raster (JPG, PNG, WebP) partent
   // en direct vers R2 par URL presignee, sans limite de taille (les

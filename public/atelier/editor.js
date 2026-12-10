@@ -263,7 +263,7 @@
       const gallery=$("#artworks-gallery");
       if(gallery){gallery.innerHTML=artworks.map((item)=>`<img class="asset-thumb" src="${escapeHTML(item.imageUrl)}" data-src="${escapeHTML(item.imageUrl)}" alt="${escapeHTML(item.title)}" title="${escapeHTML(item.title)}">`).join("");$$(".asset-thumb",gallery).forEach((image)=>image.onclick=()=>addImage(image.dataset.src));}
     } else if(state.activeTab==="uploads") {
-      root.innerHTML=`<label class="upload-drop" id="upload-drop"><strong>↑ Importer une image</strong>Déposez un fichier ici ou cliquez pour parcourir<br>JPG · PNG · WebP · SVG · 15 Mo max</label><div class="upload-gallery" id="upload-gallery" style="display:contents"></div>`;
+      root.innerHTML=`<label class="upload-drop" id="upload-drop"><strong>↑ Importer une image</strong>Déposez un fichier ici ou cliquez pour parcourir<br>JPG · PNG · WebP · SVG · sans limite de taille</label><div class="upload-gallery" id="upload-gallery" style="display:contents"></div>`;
       $("#upload-drop").onclick=()=>$("#file-input").click();$("#upload-drop").ondragover=(event)=>{event.preventDefault();event.currentTarget.style.background="#f0f3ed";};$("#upload-drop").ondragleave=(event)=>{event.currentTarget.style.background="";};$("#upload-drop").ondrop=(event)=>{event.preventDefault();uploadFiles(event.dataTransfer.files);};
       loadUploads();
     } else if(state.activeTab==="photos") {
@@ -370,8 +370,51 @@
     try {const response=await fetch("/api/atelier/uploads");if(!response.ok)throw new Error();const uploads=await response.json();const root=$("#upload-gallery");if(!root)return;root.innerHTML=uploads.map(file=>`<img class="asset-thumb" src="${escapeHTML(file.thumbnail)}" data-src="${escapeHTML(file.url)}" alt="Image importée" title="Cliquer pour ajouter">`).join("");$$(".asset-thumb",root).forEach(image=>image.onclick=()=>addImage(image.dataset.src));}
     catch(_){toast("Impossible de charger les images importées.",true);}
   }
+  // Import d'un fichier : les images raster (JPG, PNG, WebP) partent
+  // en direct vers R2 par URL presignee, sans limite de taille (les
+  // octets ne passent jamais par Vercel) ; les SVG passent par le
+  // proxy serveur, qui controle leur securite avant stockage. Si
+  // l'envoi direct echoue, les petits fichiers (4,5 Mo max) repassent
+  // par le proxy ; au-dela, l'erreur est affichee telle quelle.
+  const PROXY_SIZE_LIMIT = 4500000;
+  const RASTER_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+  async function uploadFileProxy(file) {
+    const body = new FormData(); body.append("file", file);
+    const response = await fetch("/api/atelier/uploads", { method: "POST", body });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || "Import refusé.");
+    return result.url;
+  }
+  async function uploadFileDirect(file) {
+    const presign = await fetch("/api/atelier/uploads/presign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name, contentType: file.type, size: file.size }) });
+    const result = await presign.json().catch(() => ({}));
+    if (!presign.ok) throw new Error(result.detail || result.error || "Import impossible.");
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", result.uploadUrl);
+      xhr.setRequestHeader("Content-Type", result.contentType);
+      xhr.upload.onprogress = (event) => { if (event.lengthComputable) toast(`Import en cours… ${Math.round((event.loaded / event.total) * 100)} %`); };
+      xhr.onload = () => { if (xhr.status >= 200 && xhr.status < 300) resolve(); else reject(new Error("L’envoi direct vers le stockage a échoué.")); };
+      xhr.onerror = () => reject(new Error("L’envoi direct vers le stockage a échoué."));
+      xhr.timeout = 0;
+      xhr.send(file);
+    });
+    return result.url;
+  }
+  async function uploadFile(file) {
+    const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+    if (isSvg) return uploadFileProxy(file);
+    if (!RASTER_TYPES.includes(file.type)) return uploadFileProxy(file);
+    try {
+      toast("Import en cours…");
+      return await uploadFileDirect(file);
+    } catch (error) {
+      if (file.size <= PROXY_SIZE_LIMIT) return uploadFileProxy(file);
+      throw error;
+    }
+  }
   async function uploadFiles(files) {
-    for(const file of files){const body=new FormData();body.append("file",file);try{const response=await fetch("/api/atelier/uploads",{method:"POST",body});const result=await response.json();if(!response.ok)throw new Error(result.detail||"Import refusé.");toast("Image importée.");await loadUploads();addImage(result.url);}catch(error){toast(error.message,true);}}
+    for(const file of files){try{const url=await uploadFile(file);toast("Image importée.");await loadUploads();addImage(url);}catch(error){toast(error.message,true);}}
   }
   function addImage(url) {
     fabric.Image.fromURL(url,(image)=>{
@@ -669,7 +712,7 @@
     $("#add-page").onclick=()=>addPage(false);$("#add-page-bar").onclick=()=>addPage(false);$("#prev-page").onclick=()=>changePage(-1);$("#next-page").onclick=()=>state.pageIndex<state.project.pages.length-1?changePage(1):addPage(false);
     $("#duplicate-page").onclick=()=>addPage(true);$("#rename-page").onclick=renamePage;$("#delete-page").onclick=deletePage;$("#move-page-left").onclick=()=>movePage(-1);$("#move-page-right").onclick=()=>movePage(1);
     $("#grid-toggle").onclick=()=>{state.grid=!state.grid;$("#grid-overlay").classList.toggle("visible",state.grid);};$("#safe-toggle").onclick=()=>{state.safe=!state.safe;$("#safe-margin").classList.toggle("visible",state.safe);};
-    $("#file-input").onchange=(event)=>{if(state.replaceTarget&&event.target.files[0]){const file=event.target.files[0],form=new FormData();form.append("file",file);fetch("/api/atelier/uploads",{method:"POST",body:form}).then(response=>response.json()).then(result=>{if(result.detail)throw new Error(result.detail);    fabric.Image.fromURL(result.url,image=>{const old=state.replaceTarget;image.set({left:old.left,top:old.top,scaleX:old.getScaledWidth()/image.width,scaleY:old.getScaledHeight()/image.height,angle:old.angle,opacity:old.opacity,cornerRadius:old.cornerRadius,brightness:old.brightness,contrast:old.contrast,saturation:old.saturation,grayscale:old.grayscale,sepia:old.sepia,src:result.url,_positionExplicit:true});applyImagePreview(image);state.canvas.remove(old);addObject(image);state.replaceTarget=null;});}).catch(error=>toast(error.message,true));}else uploadFiles(event.target.files);event.target.value="";};
+    $("#file-input").onchange=(event)=>{if(state.replaceTarget&&event.target.files[0]){const file=event.target.files[0];uploadFile(file).then((url)=>{fabric.Image.fromURL(url,image=>{const old=state.replaceTarget;image.set({left:old.left,top:old.top,scaleX:old.getScaledWidth()/image.width,scaleY:old.getScaledHeight()/image.height,angle:old.angle,opacity:old.opacity,cornerRadius:old.cornerRadius,brightness:old.brightness,contrast:old.contrast,saturation:old.saturation,grayscale:old.grayscale,sepia:old.sepia,src:url,_positionExplicit:true});applyImagePreview(image);state.canvas.remove(old);addObject(image);state.replaceTarget=null;});}).catch(error=>toast(error.message,true));}else uploadFiles(event.target.files);event.target.value="";};
     document.addEventListener("keydown",keyboard);document.addEventListener("keyup",(event)=>{if(event.code==="Space"){state.spaceDown=false;$("#canvas-viewport").style.cursor="";}});
     let panStart=null;$("#canvas-viewport").addEventListener("pointerdown",event=>{if(state.spaceDown){panStart={x:event.clientX,y:event.clientY,left:event.currentTarget.scrollLeft,top:event.currentTarget.scrollTop};event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.style.cursor="grabbing";}});
     $("#canvas-viewport").addEventListener("pointermove",event=>{if(panStart){event.currentTarget.scrollLeft=panStart.left-(event.clientX-panStart.x);event.currentTarget.scrollTop=panStart.top-(event.clientY-panStart.y);}});

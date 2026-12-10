@@ -14,6 +14,8 @@ type AtelierDesign = {
   name: string;
   updatedAt?: string;
   thumbnail?: string | null;
+  width?: number | null;
+  height?: number | null;
 };
 
 type AtelierTemplateObject = {
@@ -179,6 +181,8 @@ export default function AtelierHome() {
   const [templates, setTemplates] = useState<AtelierTemplate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("Tout");
+  const [showAllDesigns, setShowAllDesigns] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -211,28 +215,62 @@ export default function AtelierHome() {
     () => (designs || []).filter((design) => !needle || design.name.toLowerCase().includes(needle)),
     [designs, needle],
   );
+  const shownDesigns = showAllDesigns ? visibleDesigns : visibleDesigns.slice(0, 8);
+  // Categories reelles des modeles, dans leur ordre d'apparition :
+  // rien n'est invente, la liste suit les modeles presents.
+  const categories = useMemo(() => {
+    const seen: string[] = [];
+    for (const template of templates || []) {
+      const value = (template.category || "").trim();
+      if (value && !seen.includes(value)) seen.push(value);
+    }
+    return seen;
+  }, [templates]);
   const visibleTemplates = useMemo(
     () =>
       (templates || []).filter(
         (template) =>
-          !needle ||
-          template.name.toLowerCase().includes(needle) ||
-          (template.category || "").toLowerCase().includes(needle),
+          (!needle ||
+            template.name.toLowerCase().includes(needle) ||
+            (template.category || "").toLowerCase().includes(needle)) &&
+          (category === "Tout" || (template.category || "") === category),
       ),
-    [templates, needle],
+    [templates, needle, category],
   );
 
-  const formatDate = (value?: string) => {
+  const formatRelative = (value?: string) => {
     if (!value) return "";
-    try {
-      return new Date(value).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {
-      return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const diffMs = Date.now() - date.getTime();
+    if (diffMs < 0) return "Modifié à l’instant";
+    const minute = 60_000;
+    const hour = 3_600_000;
+    const day = 86_400_000;
+    if (diffMs < minute) return "Modifié à l’instant";
+    if (diffMs < hour) {
+      const n = Math.floor(diffMs / minute);
+      return `Modifié il y a ${n} min`;
     }
+    if (diffMs < day) {
+      const n = Math.floor(diffMs / hour);
+      return `Modifié il y a ${n} h`;
+    }
+    if (diffMs < 2 * day) return "Modifié hier";
+    if (diffMs < 7 * day) {
+      const n = Math.floor(diffMs / day);
+      return `Modifié il y a ${n} j`;
+    }
+    if (diffMs < 30 * day) {
+      const n = Math.floor(diffMs / (7 * day));
+      return `Modifié il y a ${n} sem`;
+    }
+    if (diffMs < 365 * day) {
+      const n = Math.floor(diffMs / (30 * day));
+      return `Modifié il y a ${n} mois`;
+    }
+    const n = Math.floor(diffMs / (365 * day));
+    return `Modifié il y a ${n} an${n > 1 ? "s" : ""}`;
   };
 
   return (
@@ -269,7 +307,18 @@ export default function AtelierHome() {
         ) : null}
 
         <section className="atelier-home-section" aria-labelledby="atelier-home-designs-title">
-          <h2 id="atelier-home-designs-title">Vos designs</h2>
+          <div className="atelier-home-section-head">
+            <h2 id="atelier-home-designs-title">Continuez à créer</h2>
+            {visibleDesigns.length > 8 ? (
+              <button
+                type="button"
+                className="atelier-home-show-all"
+                onClick={() => setShowAllDesigns((value) => !value)}
+              >
+                {showAllDesigns ? "Afficher moins" : "Afficher tout"}
+              </button>
+            ) : null}
+          </div>
           {designs === null ? (
             <p className="atelier-home-muted">Chargement de vos designs…</p>
           ) : visibleDesigns.length === 0 ? (
@@ -280,7 +329,7 @@ export default function AtelierHome() {
             </p>
           ) : (
             <div className="atelier-home-grid">
-              {visibleDesigns.map((design) => (
+              {shownDesigns.map((design) => (
                 <a
                   key={design.id}
                   className="atelier-home-card"
@@ -297,9 +346,11 @@ export default function AtelierHome() {
                     )}
                   </span>
                   <span className="atelier-home-card-name">{design.name || "Design sans titre"}</span>
-                  {formatDate(design.updatedAt) ? (
-                    <span className="atelier-home-card-meta">Modifié le {formatDate(design.updatedAt)}</span>
-                  ) : null}
+                  <span className="atelier-home-card-meta">
+                    {design.width && design.height ? `${design.width} × ${design.height} px` : ""}
+                    {design.width && design.height && design.updatedAt ? " · " : ""}
+                    {formatRelative(design.updatedAt)}
+                  </span>
                 </a>
               ))}
             </div>
@@ -307,7 +358,23 @@ export default function AtelierHome() {
         </section>
 
         <section className="atelier-home-section" aria-labelledby="atelier-home-templates-title">
-          <h2 id="atelier-home-templates-title">Modèles</h2>
+          <div className="atelier-home-section-head">
+            <h2 id="atelier-home-templates-title">Modèles</h2>
+          </div>
+          {categories.length > 1 ? (
+            <div className="atelier-home-categories" role="group" aria-label="Catégories de modèles">
+              {["Tout", ...categories].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`atelier-home-chip${category === value ? " active" : ""}`}
+                  onClick={() => setCategory(value)}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {templates === null ? (
             <p className="atelier-home-muted">Chargement des modèles…</p>
           ) : visibleTemplates.length === 0 ? (

@@ -39,7 +39,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ detail: "Connectez-vous pour voir vos designs." }, { status: 401 });
   if (!isR2Configured()) return NextResponse.json([]);
   const entries = await r2List(`atelier/projects/${user.id}/`);
-  const projects: { id: string; name: string; updatedAt: string | null; thumbnail: string | null }[] = [];
+  const projects: { id: string; name: string; updatedAt: string | null; thumbnail: string | null; width: number | null; height: number | null }[] = [];
   for (const entry of entries) {
     if (!entry.key.endsWith(".json")) continue;
     const bytes = await r2Get(entry.key);
@@ -54,6 +54,8 @@ export async function GET() {
         name: doc.name || "Design sans titre",
         updatedAt: doc.updatedAt ?? null,
         thumbnail: hasThumb ? atelierFileUrl(thumbKey) : null,
+        width: doc.pages?.[0]?.width ?? null,
+        height: doc.pages?.[0]?.height ?? null,
       });
     } catch {
       // A corrupt project is skipped, not fatal.

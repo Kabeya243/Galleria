@@ -1,20 +1,21 @@
 /* Atelier home (Canva-like): designs + templates, responsive.
-   Same tokens as the editor (--paper, --ink, --muted, --line,
-   --surface-2/3) so the page follows the light/dark toggle. */
+   Toujours sombre, facon Canva, avec ses propres jetons fixes et
+   l'accent terracotta (#c86643). */
 
 .atelier-home-scope {
-  --atelier-gold: #c9a86a;
-  --atelier-gold-ink: #141210;
-  --atelier-gold-soft: rgba(201, 168, 106, 0.16);
+  --paper: #121212;
+  --ink: #f2f0eb;
+  --muted: #a8a49b;
+  --line: #33302c;
+  --surface-2: #1d1c1a;
+  --surface-3: #262422;
+  --atelier-gold: #c86643;
+  --atelier-gold-ink: #ffffff;
+  --atelier-gold-soft: rgba(200, 102, 67, 0.18);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   background: var(--paper);
-}
-
-[data-theme="light"] .atelier-home-scope {
-  --atelier-gold: #8a6d2b;
-  --atelier-gold-soft: rgba(138, 109, 43, 0.12);
 }
 
 .atelier-home {
@@ -78,11 +79,60 @@
 .atelier-home-search:focus { border-color: var(--atelier-gold); }
 
 .atelier-home-section { margin-top: 32px; }
+.atelier-home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.atelier-home-section-head h2 { margin-bottom: 0; }
+.atelier-home-show-all {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+}
+.atelier-home-show-all:hover { color: var(--atelier-gold); }
 .atelier-home-section h2 {
   margin: 0 0 14px;
   font-family: Fraunces, Georgia, serif;
   font-size: 20px;
   font-weight: 600;
+}
+
+/* Rangee de categories (categories reelles des modeles). */
+.atelier-home-categories {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 14px;
+  scrollbar-width: none;
+}
+.atelier-home-categories::-webkit-scrollbar { display: none; }
+.atelier-home-chip {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.atelier-home-chip:hover { border-color: var(--atelier-gold); }
+.atelier-home-chip.active {
+  background: var(--atelier-gold);
+  border-color: var(--atelier-gold);
+  color: var(--atelier-gold-ink);
 }
 .atelier-home-muted { color: var(--muted); font-size: 14px; }
 .atelier-home-error {

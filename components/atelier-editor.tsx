@@ -126,7 +126,9 @@ export default function AtelierEditor({ artworks, standalone }: { artworks: Artw
             <div className="export-wrap">
               <button className="button button-dark" id="export-button">Exporter <span>⌄</span></button>
               <div className="export-menu" id="export-menu">
-                <button data-format="pdf">PDF haute qualité <small>Vectoriel · multi-pages</small></button>
+                <button data-format="pdf">PDF haute qualité <small>Vectoriel · multi-pages · impression</small></button>
+                <button data-format="pdf-balanced">PDF équilibré <small>Plus léger · écran et partage</small></button>
+                <button data-format="pdf-light">PDF léger <small>Très léger · mail et WhatsApp</small></button>
                 <button data-format="jpg">Image JPG <small>Instantané · 300 DPI</small></button>
                 <button data-format="png">Image PNG <small>Instantané · fond transparent possible</small></button>
               </div>

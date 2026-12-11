@@ -1230,7 +1230,36 @@ def _draw_pdf_shape(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
         pdf.roundRect(-w / 2, -h / 2, w, h, float(obj.get("rx", 0)) * unit_x, fill=1, stroke=bool(stroke))
 
 
-def _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
+# Niveaux de compression PDF : (résolution cible des images en ppp,
+# qualité JPEG). Sans compression, les images sont embarquées en
+# 300 ppp sans perte, ce qui donne des portfolios de plusieurs
+# dizaines de Mo, impossibles à envoyer. Les niveaux ci-dessous
+# ré-encodent les photos en JPEG (DCTDecode dans le PDF) à une
+# résolution d'écran : perte presque invisible, poids divisé.
+PDF_COMPRESS_LEVELS = {
+    "balanced": (200, 85),
+    "light": (120, 75),
+}
+
+
+def _jpeg_reader(image, quality):
+    """Encode une image opaque en JPEG et retourne un ImageReader sur
+    les octets, pour un embarquement DCTDecode compact dans le PDF.
+    L'alpha éventuel est aplati sur blanc : à n'utiliser que pour des
+    images opaques sans coins arrondis."""
+    if image.mode == "RGBA":
+        background = Image.new("RGB", image.size, "white")
+        background.paste(image, mask=image.getchannel("A"))
+        image = background
+    elif image.mode != "RGB":
+        image = image.convert("RGB")
+    buffer = BytesIO()
+    image.save(buffer, "JPEG", quality=quality, optimize=True, progressive=True)
+    buffer.seek(0)
+    return ImageReader(buffer)
+
+
+def _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color=None, compress=None):
     if ghost_color:
         # A photo's shadow is a solid rectangle in the shadow colour.
         pdf.setFillColor(HexColor(ghost_color))
@@ -1245,10 +1274,11 @@ def _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
         # ReportLab ne peut pas embarquer le JPEG tel quel : l'image est
         # décodée en entier puis ré-encodée. Une image de 100 Mo en RGBA
         # pèse plusieurs centaines de Mo, on la ramène donc à la
-        # résolution utile de l'export (300 ppp sur sa boîte) avant
-        # composition.
-        target_w = max(1, int(w * 300 / 72))
-        target_h = max(1, int(h * 300 / 72))
+        # résolution utile de l'export (300 ppp sur sa boîte, moins en
+        # mode compressé) avant composition.
+        dpi, jpeg_quality = PDF_COMPRESS_LEVELS.get(compress, (300, None))
+        target_w = max(1, int(w * dpi / 72))
+        target_h = max(1, int(h * dpi / 72))
         if image.width > target_w or image.height > target_h:
             image.thumbnail((target_w, target_h), Image.Resampling.LANCZOS)
         opacity = max(0, min(1, float(obj.get("opacity", 1))))
@@ -1259,7 +1289,16 @@ def _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
             mask = Image.new("L", image.size, 0)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, image.width - 1, image.height - 1), radius, fill=255)
             image.putalpha(mask)
-        pdf.drawImage(ImageReader(image), -w / 2, -h / 2, w, h, mask="auto")
+        # En mode compressé, une photo opaque sans coins arrondis est
+        # ré-encodée en JPEG : c'est là que se gagne l'essentiel du
+        # poids. Une image avec transparence réelle (détourage, coins
+        # arrondis, opacité partielle) garde le chemin RGBA pour ne
+        # pas perdre son alpha.
+        alpha_min, alpha_max = image.getchannel("A").getextrema()
+        if jpeg_quality and opacity >= 1 and not radius and alpha_min == 255:
+            pdf.drawImage(_jpeg_reader(image, jpeg_quality), -w / 2, -h / 2, w, h)
+        else:
+            pdf.drawImage(ImageReader(image), -w / 2, -h / 2, w, h, mask="auto")
         if obj.get("stroke") and float(obj.get("strokeWidth", 0)):
             pdf.setStrokeColor(HexColor(obj["stroke"]))
             pdf.setLineWidth(float(obj["strokeWidth"]) * (unit_x + unit_y) / 2)
@@ -1269,17 +1308,17 @@ def _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
         pdf.rect(-w / 2, -h / 2, w, h, fill=1, stroke=0)
 
 
-def _draw_pdf_object(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
+def _draw_pdf_object(pdf, obj, w, h, unit_x, unit_y, ghost_color=None, compress=None):
     kind = obj.get("type", "").lower()
     if kind in ("i-text", "textbox", "text"):
         _draw_pdf_text(pdf, obj, w, h, unit_x, unit_y, ghost_color)
     elif kind in ("image", "path") and (obj.get("src") or obj.get("data")):
-        _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color)
+        _draw_pdf_image(pdf, obj, w, h, unit_x, unit_y, ghost_color, compress)
     else:
         _draw_pdf_shape(pdf, obj, w, h, unit_x, unit_y, ghost_color)
 
 
-def export_pdf(project):
+def export_pdf(project, compress=None):
     # Les images sont téléchargées en parallèle avant le rendu, pour
     # que le total ne dépasse pas la durée max de la fonction. En cas
     # d'échec du préchargement, le rendu retombe sur le téléchargement
@@ -1293,6 +1332,15 @@ def export_pdf(project):
     except Exception:
         pass
     pages = project.get("pages") or [project]
+    # Sélection de pages (comme Canva) : exportPages est une liste
+    # d'indices 0-based des pages à inclure, dans l'ordre du design.
+    # Absente ou vide = toutes les pages. Les indices invalides sont
+    # ignorés ; si aucun ne survit, on exporte tout plutôt que rien.
+    selected = project.get("exportPages")
+    if isinstance(selected, list) and selected:
+        chosen = [pages[i] for i in selected if isinstance(i, int) and 0 <= i < len(pages)]
+        if chosen:
+            pages = chosen
     output = BytesIO()
     pdf = pdf_canvas.Canvas(output, pageCompression=1)
     for page in pages:
@@ -1355,7 +1403,7 @@ def export_pdf(project):
                     pdf.restoreState()
                 except (ValueError, TypeError):
                     pass
-            _draw_pdf_object(pdf, obj, w, h, unit_x, unit_y)
+            _draw_pdf_object(pdf, obj, w, h, unit_x, unit_y, compress=compress)
             pdf.restoreState()
         pdf.showPage()
     pdf.save()
@@ -1677,7 +1725,10 @@ def _export(format_name: str, project: dict, request: Request):
     if not user_id:
         return JSONResponse({"detail": "Connectez-vous pour exporter."}, status_code=401)
     fmt = format_name.lower()
-    if fmt not in ("pdf", "jpg", "jpeg", "png"):
+    # pdf = haute qualité, pdf-balanced / pdf-light = niveaux de
+    # compression (images ré-encodées en JPEG à résolution d'écran).
+    pdf_compress = {"pdf": None, "pdf-balanced": "balanced", "pdf-light": "light"}
+    if fmt not in pdf_compress and fmt not in ("jpg", "jpeg", "png"):
         return JSONResponse({"detail": "Format d’export non pris en charge."}, status_code=400)
     try:
         validate_document(project)
@@ -1685,8 +1736,8 @@ def _export(format_name: str, project: dict, request: Request):
         return JSONResponse({"detail": str(error)}, status_code=422)
     name = re.sub(r"[^a-zA-Z0-9_-]+", "-", project.get("name", "design")).strip("-") or "design"
     try:
-        if fmt == "pdf":
-            body = export_pdf(project)
+        if fmt in pdf_compress:
+            body = export_pdf(project, compress=pdf_compress[fmt])
             media = "application/pdf"
             extension = "pdf"
         else:

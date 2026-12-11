@@ -1712,6 +1712,10 @@
     } catch(error){ state.thumbnailError=error&&error.message?error.message:String(error); return null; }
   }
   async function saveProject() {
+    if(state.saving)return;
+    state.saving=true;
+    const saveButton=$("#save-project");
+    saveButton.classList.add("saving");saveButton.disabled=true;
     $("#save-status").textContent="Enregistrement…";
     try {
       storeCurrentPage();state.project.name=$("#project-name").value.trim()||"Design sans titre";
@@ -1735,6 +1739,7 @@
       if(state.activeTab==="designs")loadDesigns();
     }
     catch(error){$("#save-status").textContent="Erreur d’enregistrement";toast(error instanceof TypeError?"L’enregistrement a été interrompu (connexion coupée). Réessayez.":(error.message||"Enregistrement impossible."),true);}
+    finally{state.saving=false;saveButton.classList.remove("saving");saveButton.disabled=false;}
   }
   // Export JPG/PNG instantané, dans le navigateur : la page affichée
   // est rendue hors écran en haute résolution au lieu d'attendre le
@@ -1777,22 +1782,81 @@
   }
   async function exportProject(format) {
     if(state.exporting)return;
-    state.exporting=true;
-    const button=$("#export-button");button.disabled=true;button.textContent="Export en cours…";
     $("#export-menu").classList.remove("open");
-    toast("Export en cours, merci de patienter…");
-    try {
-      if(format==="jpg"||format==="jpeg"||format==="png"){
+    if(format==="jpg"||format==="jpeg"||format==="png"){
+      state.exporting=true;
+      const button=$("#export-button");button.disabled=true;button.textContent="Export en cours…";
+      toast("Export en cours, merci de patienter…");
+      try {
         await exportRasterLocal(format);
         toast(`${format.toUpperCase()} prêt à télécharger.`);
-        return;
       }
+      catch(error){toast(exportErrorMessage(error),true);}
+      finally{state.exporting=false;button.disabled=false;button.innerHTML="Exporter <span>⌄</span>";}
+      return;
+    }
+    // PDF (haute qualité, équilibré ou léger) : sur un design
+    // multi-pages, on propose d'abord le choix des pages, comme
+    // Canva. Une seule page = export direct.
+    storeCurrentPage();
+    const pageCount=(state.project.pages||[]).length;
+    if(pageCount>1){
+      const selected=await chooseExportPages(pageCount);
+      if(!selected)return; // annulé
+      runPdfExport(format,selected.length===pageCount?null:selected);
+    } else {
+      runPdfExport(format,null);
+    }
+  }
+  // Boîte de choix des pages à télécharger. Retourne la liste des
+  // indices cochés (0-based, ordre du design), ou null si annulé.
+  function chooseExportPages(pageCount) {
+    return new Promise(resolve=>{
+      const overlay=document.createElement("div");
+      overlay.className="export-pages-overlay";
+      const boxes=Array.from({length:pageCount},(_,i)=>`<label class="export-pages-item"><input type="checkbox" data-page="${i}" checked><span>Page ${i+1}</span></label>`).join("");
+      overlay.innerHTML=`<div class="export-pages-dialog" role="dialog" aria-label="Pages à télécharger">
+        <h3>Pages à télécharger</h3>
+        <label class="export-pages-all"><input type="checkbox" id="export-pages-all" checked><span>Toutes les pages (${pageCount})</span></label>
+        <div class="export-pages-grid">${boxes}</div>
+        <div class="export-pages-actions">
+          <button type="button" class="export-pages-cancel">Annuler</button>
+          <button type="button" class="export-pages-confirm">Télécharger</button>
+        </div>
+      </div>`;
+      (document.querySelector(".atelier-scope")||document.body).appendChild(overlay);
+      const allBox=overlay.querySelector("#export-pages-all");
+      const pageBoxes=[...overlay.querySelectorAll("[data-page]")];
+      const confirmButton=overlay.querySelector(".export-pages-confirm");
+      const sync=()=>{
+        const checked=pageBoxes.filter(box=>box.checked);
+        allBox.checked=checked.length===pageCount;
+        allBox.indeterminate=checked.length>0&&checked.length<pageCount;
+        confirmButton.disabled=checked.length===0;
+        confirmButton.textContent=checked.length===pageCount?"Télécharger":`Télécharger (${checked.length} page${checked.length>1?"s":""})`;
+      };
+      allBox.onchange=()=>{pageBoxes.forEach(box=>box.checked=allBox.checked);sync();};
+      pageBoxes.forEach(box=>box.onchange=sync);
+      const close=value=>{overlay.remove();resolve(value);};
+      overlay.querySelector(".export-pages-cancel").onclick=()=>close(null);
+      overlay.onclick=event=>{if(event.target===overlay)close(null);};
+      confirmButton.onclick=()=>close(pageBoxes.filter(box=>box.checked).map(box=>Number(box.dataset.page)));
+      sync();
+    });
+  }
+  async function runPdfExport(format,selectedPages) {
+    if(state.exporting)return;
+    state.exporting=true;
+    const button=$("#export-button");button.disabled=true;button.textContent="Export en cours…";
+    toast("Export en cours, merci de patienter…");
+    try {
       storeCurrentPage();
-      const body=JSON.stringify(state.project);
+      const payload=selectedPages?{...state.project,exportPages:selectedPages}:state.project;
+      const body=JSON.stringify(payload);
       if(body.length>4400000)throw new Error("Le design est trop lourd pour être exporté. Retirez ou réduisez des images, puis réessayez.");
       const response=await fetch(`/api/atelier/export/${format}`,{method:"POST",headers:{"Content-Type":"application/json"},body});
       if(!response.ok)throw new Error(await readErrorDetail(response,"L’export a échoué.","Le design est trop lourd pour être exporté. Retirez ou réduisez des images, puis réessayez."));
-      const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`${(state.project.name||"design").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-")}.${format}`;link.click();URL.revokeObjectURL(url);toast(`${format.toUpperCase()} prêt à télécharger.`);
+      const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`${(state.project.name||"design").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"-")}.pdf`;link.click();URL.revokeObjectURL(url);toast("PDF prêt à télécharger.");
     }
     catch(error){toast(exportErrorMessage(error),true);}
     finally{state.exporting=false;button.disabled=false;button.innerHTML="Exporter <span>⌄</span>";$("#export-menu").classList.remove("open");}

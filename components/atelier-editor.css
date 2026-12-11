@@ -162,6 +162,33 @@
   font-size: 11px;
 }
 .atelier-scope .button-save:hover { background: var(--atelier-panel-2); }
+.atelier-scope .button-save { position: relative; overflow: hidden; }
+.atelier-scope .button-save.saving { cursor: wait; opacity: 0.85; pointer-events: none; }
+.atelier-scope .button-save.saving::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--atelier-accent);
+  animation: atelier-save-spin 0.7s linear infinite;
+  flex: none;
+}
+.atelier-scope .button-save.saving::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 40%;
+  background: var(--atelier-accent);
+  animation: atelier-save-bar 1.1s ease-in-out infinite;
+}
+@keyframes atelier-save-spin { to { transform: rotate(360deg); } }
+@keyframes atelier-save-bar {
+  0% { left: -40%; }
+  100% { left: 100%; }
+}
 .atelier-scope .editor-topbar .button-dark {
   font-size: 11px;
   padding: 10px 15px;
@@ -382,6 +409,76 @@
 .atelier-scope .size-preset-item strong { font-size: 11px; font-weight: 600; }
 .atelier-scope .size-preset-item small { font-size: 10px; color: var(--muted); }
 .atelier-scope .size-preset-note { margin: 14px 0 0; font-size: 10px; line-height: 1.6; color: var(--muted); }
+
+/* Choix des pages à télécharger (export PDF multi-pages, comme Canva). */
+.atelier-scope .export-pages-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.atelier-scope .export-pages-dialog {
+  width: min(420px, 94vw);
+  max-height: 86vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--atelier-panel);
+  padding: 18px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+.atelier-scope .export-pages-dialog h3 { margin: 0 0 14px; font-size: 15px; color: var(--ink); }
+.atelier-scope .export-pages-all {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+.atelier-scope .export-pages-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.atelier-scope .export-pages-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.atelier-scope .export-pages-item:hover { background: var(--atelier-panel-2); }
+.atelier-scope .export-pages-all input,
+.atelier-scope .export-pages-item input { accent-color: var(--atelier-accent); width: 15px; height: 15px; flex: none; }
+.atelier-scope .export-pages-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.atelier-scope .export-pages-cancel,
+.atelier-scope .export-pages-confirm {
+  border-radius: 6px;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.atelier-scope .export-pages-cancel { border: 1px solid var(--line); background: transparent; color: var(--ink); }
+.atelier-scope .export-pages-cancel:hover { background: var(--atelier-panel-2); }
+.atelier-scope .export-pages-confirm { border: 0; background: var(--atelier-accent); color: var(--atelier-accent-ink); }
+.atelier-scope .export-pages-confirm:hover { filter: brightness(1.08); }
+.atelier-scope .export-pages-confirm:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
 .atelier-scope .element-button {
   min-height: 74px;
   border: 1px solid var(--line);

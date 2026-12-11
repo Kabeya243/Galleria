@@ -1237,8 +1237,10 @@ def _draw_pdf_shape(pdf, obj, w, h, unit_x, unit_y, ghost_color=None):
 # ré-encodent les photos en JPEG (DCTDecode dans le PDF) à une
 # résolution d'écran : perte presque invisible, poids divisé.
 PDF_COMPRESS_LEVELS = {
-    "balanced": (200, 85),
-    "light": (120, 75),
+    "balanced": (200, 82),
+    "light": (150, 72),
+    "xlight": (110, 62),
+    "minimal": (85, 52),
 }
 
 
@@ -1725,9 +1727,16 @@ def _export(format_name: str, project: dict, request: Request):
     if not user_id:
         return JSONResponse({"detail": "Connectez-vous pour exporter."}, status_code=401)
     fmt = format_name.lower()
-    # pdf = haute qualité, pdf-balanced / pdf-light = niveaux de
-    # compression (images ré-encodées en JPEG à résolution d'écran).
-    pdf_compress = {"pdf": None, "pdf-balanced": "balanced", "pdf-light": "light"}
+    # pdf = haute qualité, pdf-balanced / pdf-light / pdf-xlight /
+    # pdf-minimal = niveaux de compression, du plus doux (qualité 82)
+    # au plus fort, comme iLovePDF.
+    pdf_compress = {
+        "pdf": None,
+        "pdf-balanced": "balanced",
+        "pdf-light": "light",
+        "pdf-xlight": "xlight",
+        "pdf-minimal": "minimal",
+    }
     if fmt not in pdf_compress and fmt not in ("jpg", "jpeg", "png"):
         return JSONResponse({"detail": "Format d’export non pris en charge."}, status_code=400)
     try:

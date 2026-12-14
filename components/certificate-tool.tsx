@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import BrandLogo from "@/components/brand-logo";
 import { convert, formatCurrency, formatRateDate } from "@/lib/currency";
 import { archiveToolDocument, deleteToolArchive } from "@/lib/tool-archive";
+import { uploadFileToR2 } from "@/lib/direct-upload";
 import { useExchangeRates, type RatesState } from "@/lib/use-exchange-rates";
 import styles from "./tools.module.css";
 import "./certificate-tool.css";
@@ -164,10 +165,12 @@ function formatIssueDate(iso: string): string {
   return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
-// Fallback place of issue when the browser location is unavailable:
-// the artist's home base. After mount, the live default is replaced by
-// the detected city when geolocation + reverse-geocoding succeed.
-const FALLBACK_PLACE = "Kampala, Uganda";
+// Default place of issue: the user's own location, detected after mount
+// via browser geolocation + reverse-geocoding. Until detection succeeds
+// (or if it is denied or unavailable) the field stays empty with a
+// neutral placeholder, never a hard-coded city; the artist can always
+// type the place by hand.
+const FALLBACK_PLACE = "";
 
 function configForArtwork(artwork: CertificateArtwork, artistName: string): CertificateConfig {
   return {
@@ -447,7 +450,8 @@ function CertificateSheet({
       </dl>
 
       <p className="cert-statement">
-        This document certifies that the work described above is an original work by {cfg.artist}, issued in {cfg.place} on{" "}
+        This document certifies that the work described above is an original work by {cfg.artist}, issued{" "}
+        {cfg.place.trim() ? <>in {cfg.place} on </> : <>on </>}
         {formatIssueDate(cfg.issueDate)}.
       </p>
 
@@ -466,7 +470,8 @@ function CertificateSheet({
             <span className="cert-sig-blank" />
             <span className="cert-sig-line" style={{ background: template.ink }} />
             <p style={{ color: template.muted }}>
-              {cfg.place}, {formatIssueDate(cfg.issueDate)}
+              {cfg.place.trim() ? `${cfg.place}, ` : ""}
+              {formatIssueDate(cfg.issueDate)}
             </p>
           </div>
           {template.ornament === "ruled" && (
@@ -541,6 +546,11 @@ export default function CertificateTool({
   artworks: CertificateArtwork[];
 }) {
   const firstArtwork = artworks[0];
+  // The picker list lives in state: a work added from this form (image
+  // upload + basic details, saved straight into the central library
+  // catalogue) joins the list immediately and is selected, without a
+  // page reload.
+  const [artworkList, setArtworkList] = useState<CertificateArtwork[]>(artworks);
   // The fresh certificate starts with an empty ID: minting a random ID
   // during render would give the server and the client different IDs
   // (Math.random in generateCertificateId), and React would throw a
@@ -588,13 +598,28 @@ export default function CertificateTool({
   // True while the place field shows the auto-detected location (drives
   // the hint under the field; cleared as soon as the artist edits it).
   const [placeDetected, setPlaceDetected] = useState(false);
+  // Add-an-artwork mini form (CHOOSE section): upload the image and the
+  // basic details straight from the certificate form. The work is saved
+  // into the central library catalogue (POST /api/library, the same
+  // route the library page uses, deduplicated by image URL), then
+  // selected here at once.
+  const [addOpen, setAddOpen] = useState(false);
+  const [addFile, setAddFile] = useState<File | null>(null);
+  const [addTitle, setAddTitle] = useState("");
+  const [addYear, setAddYear] = useState(String(new Date().getFullYear()));
+  const [addMedium, setAddMedium] = useState("");
+  const [addDimensions, setAddDimensions] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+  const [addProgress, setAddProgress] = useState<number | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  const addFileRef = useRef<HTMLInputElement | null>(null);
 
   // Default place of issue from the artist's actual location: after
   // mount, ask the browser for the position (one permission prompt),
   // reverse-geocode it to "City, Country" via OpenStreetMap Nominatim,
   // and fill the place field with it, only while the field still holds
-  // the fresh default. Denial, timeout or any failure keeps the fallback
-  // (the artist's home base, "Kampala, Uganda"). The form stays usable
+  // the fresh default. Denial, timeout or any failure leaves the field
+  // empty for the artist to fill in by hand. The form stays usable
   // from the first render; the place updates in place if detection
   // succeeds.
   useEffect(() => {
@@ -627,11 +652,11 @@ export default function CertificateTool({
           });
           setPlaceDetected(true);
         } catch {
-          // Reverse-geocoding failed: keep the fallback place.
+          // Reverse-geocoding failed: leave the place empty.
         }
       },
       () => {
-        // Geolocation denied, unavailable or timed out: keep the fallback.
+        // Geolocation denied, unavailable or timed out: leave empty.
       },
       { timeout: 10000, maximumAge: 600000 },
     );
@@ -639,8 +664,9 @@ export default function CertificateTool({
       cancelled = true;
     };
   }, []);
-  // Sheet fit: the live preview is scaled down (never up) so the whole
-  // studio fits the viewport without scrolling — see the effect below.
+  // Sheet fit: the live preview is scaled so the whole certificate
+  // fits the viewport height inside the sticky workspace — see the
+  // effect below.
   const workspaceRef = useRef<HTMLElement | null>(null);
   const hintRef = useRef<HTMLParagraphElement | null>(null);
   const scalerRef = useRef<HTMLDivElement | null>(null);
@@ -660,9 +686,9 @@ export default function CertificateTool({
   const selectedArtwork = useMemo(
     () =>
       cfg?.artworkId
-        ? (artworks.find((artwork) => artwork.id === cfg.artworkId) ?? firstArtwork)
+        ? (artworkList.find((artwork) => artwork.id === cfg.artworkId) ?? firstArtwork)
         : undefined,
-    [artworks, cfg?.artworkId, firstArtwork],
+    [artworkList, cfg?.artworkId, firstArtwork],
   );
 
   // Load issued certificates + which of them are archived in R2.
@@ -708,15 +734,15 @@ export default function CertificateTool({
     }).catch(() => setQrError(true));
   }, [payload]);
 
-  // Fit the whole sheet inside the workspace on desktop: the sheet is
-  // scaled to fit BOTH the available width AND the available height of
-  // the workspace (the hint line, the workspace padding, the grid gap
-  // and the scaler padding all come off the height first), never above
-  // 1.25x, so the live preview is fully visible at once with no
-  // scrolling in the workspace. The form panel keeps its own internal
-  // scroll. On short screens the sheet shrinks to fit the height
-  // rather than scrolling. Below 900 px the columns stack and the
-  // sheet keeps its natural size (scale 1, no wrapper height).
+  // Fit the whole sheet inside the sticky workspace on desktop: the
+  // sheet is scaled to fit BOTH the available width AND the viewport
+  // height (the app topbar, the sticky offset, the workspace padding,
+  // the grid gap and the scaler padding all come off the height
+  // first), never above 1.25x, so the live preview is fully visible
+  // while the form panel scrolls with the page beside it. On short
+  // screens the sheet shrinks to fit the height. Below 900 px the
+  // columns stack and the sheet keeps its natural size (scale 1, no
+  // wrapper height).
   useEffect(() => {
     const scaler = scalerRef.current;
     const sheet = sheetRef.current;
@@ -732,9 +758,10 @@ export default function CertificateTool({
       const naturalH = sheet.offsetHeight;
       const availW = scaler.clientWidth;
       const hintH = hintRef.current ? hintRef.current.offsetHeight : 0;
-      // Workspace padding (18 top + 18 bottom), the grid gap (14) and
-      // the scaler's bottom padding (24) all come off the height.
-      const availH = workspace.clientHeight - 36 - 14 - hintH - 24;
+      // App topbar (~65), sticky offset (16), workspace padding (18 top
+      // + 18 bottom), the grid gap (14), the scaler's bottom padding
+      // (24) and a bottom margin (16) all come off the viewport height.
+      const availH = window.innerHeight - 180 - hintH;
       if (!naturalW || !naturalH || !availW || availH <= 0) return;
       setSheetHeight(naturalH);
       setSheetScale(Math.min(1.25, availW / naturalW, availH / naturalH));
@@ -744,7 +771,13 @@ export default function CertificateTool({
     observer.observe(scaler);
     observer.observe(sheet);
     observer.observe(workspace);
-    return () => observer.disconnect();
+    // A height-only window resize changes the height budget without
+    // resizing any observed box first.
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, []);
 
   // The form is always visible, even with no artworks: cfg starts as a
@@ -782,7 +815,7 @@ export default function CertificateTool({
       setIssueError(null);
       return;
     }
-    const artwork = artworks.find((item) => item.id === artworkId);
+    const artwork = artworkList.find((item) => item.id === artworkId);
     if (!artwork) return;
     // A fresh certificate starts from the detected location when it is
     // already known, otherwise from the fallback; the detection fills
@@ -800,6 +833,94 @@ export default function CertificateTool({
     setLoadedId(null);
     setIssueMsg(null);
     setIssueError(null);
+  };
+
+  // Add a work from this form: upload the image (direct to R2 when
+  // possible, server proxy fallback, same pattern as the library page),
+  // save it into the central library catalogue, then select it here so
+  // the certificate is built on it right away. The work is then
+  // available everywhere the catalogue is read: Mes œuvres, the editor
+  // picker, this list on the next visit.
+  const addArtworkFromForm = async () => {
+    if (addBusy) return;
+    const title = addTitle.trim();
+    if (!addFile) {
+      setAddError("Choose the artwork image first.");
+      return;
+    }
+    if (!title) {
+      setAddError("Give the artwork a title.");
+      return;
+    }
+    setAddBusy(true);
+    setAddError(null);
+    try {
+      const proxyUpload = async (): Promise<string> => {
+        const body = new FormData();
+        body.set("file", addFile);
+        const response = await fetch("/api/uploads/r2", { method: "POST", body });
+        const text = await response.text();
+        let result: { error?: string; url?: string } = {};
+        try {
+          result = text ? (JSON.parse(text) as typeof result) : {};
+        } catch {
+          result = {};
+        }
+        if (!response.ok || !result.url) throw new Error(result.error ?? "Could not upload the image.");
+        return result.url;
+      };
+      const imageUrl = await uploadFileToR2(addFile, "image", proxyUpload, setAddProgress);
+      const res = await fetch("/api/library", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          artist: artistName,
+          year: addYear.trim(),
+          medium: addMedium.trim(),
+          dimensions: addDimensions.trim(),
+          imageUrl,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        work?: { id: string; title: string; artist: string; year: string; medium: string; dimensions: string; imageUrl: string | null };
+        error?: string;
+      };
+      if (!res.ok || !json.work) throw new Error(json.error ?? "Could not save this artwork to your catalogue.");
+      const work: CertificateArtwork = {
+        id: json.work.id,
+        title: json.work.title,
+        artist: json.work.artist,
+        year: json.work.year,
+        medium: json.work.medium,
+        dimensions: json.work.dimensions,
+        imageUrl: json.work.imageUrl,
+      };
+      setArtworkList((prev) => [work, ...prev.filter((item) => item.id !== work.id)]);
+      // Select it at once, same fresh-certificate logic as pickArtwork.
+      const detected = detectedPlaceRef.current;
+      placeLockedRef.current = false;
+      setPlaceDetected(detected !== null);
+      setCfg((prev) => {
+        if (!prev) return prev;
+        const fresh = configForArtwork(work, artistName);
+        return { ...prev, ...fresh, ...(detected ? { place: detected } : {}), template: prev.template, paperSize: prev.paperSize, orientation: prev.orientation, border: prev.border, blackAccent: prev.blackAccent, showImage: prev.showImage, verificationNote: prev.verificationNote };
+      });
+      setLoadedId(null);
+      setIssueMsg(`“${work.title}” added to your catalogue and selected for this certificate.`);
+      setIssueError(null);
+      setAddFile(null);
+      setAddTitle("");
+      setAddMedium("");
+      setAddDimensions("");
+      if (addFileRef.current) addFileRef.current.value = "";
+      setAddOpen(false);
+    } catch (error) {
+      setAddError(error instanceof Error ? error.message : "Could not add this artwork.");
+    } finally {
+      setAddBusy(false);
+      setAddProgress(null);
+    }
   };
 
   const newCertificate = () => {
@@ -876,7 +997,7 @@ export default function CertificateTool({
   };
 
   const loadSaved = (row: SavedCertificate) => {
-    const found = row.artworkId ? artworks.find((item) => item.id === row.artworkId) : undefined;
+    const found = row.artworkId ? artworkList.find((item) => item.id === row.artworkId) : undefined;
     const fallback = found
       ? configForArtwork(found, artistName)
       : (cfg ?? configForBlank(artistName));
@@ -977,8 +1098,8 @@ export default function CertificateTool({
     max-width: none !important; aspect-ratio: auto !important; margin: 0 !important;
     min-height: 100%; box-shadow: none !important; transform: none !important;
   }
-  /* The screen-only fit (fixed layout height, scaled sheet, scrolling
-     panel) must not constrain the printed page. */
+  /* The screen-only fit (sticky workspace, scaled sheet) must not
+     constrain the printed page. */
   .cert-layout { height: auto !important; min-height: 0 !important; }
   .cert-panel { overflow: visible !important; }
   .cert-workspace { overflow: visible !important; }
@@ -1048,13 +1169,77 @@ export default function CertificateTool({
               <span>Artwork</span>
               <select value={cfg.artworkId} onChange={(event) => pickArtwork(event.target.value)}>
                 <option value="">No artwork (blank certificate)</option>
-                {artworks.map((artwork) => (
+                {artworkList.map((artwork) => (
                   <option key={artwork.id} value={artwork.id}>
                     {artwork.title} ({artwork.year})
                   </option>
                 ))}
               </select>
             </label>
+            {!addOpen ? (
+              <button type="button" className="cert-button cert-add-toggle" onClick={() => setAddOpen(true)}>
+                + Add an artwork
+              </button>
+            ) : (
+              <div className="cert-add-form">
+                <p className="cert-hint">
+                  Add a work here: its image and details go straight into your catalogue (Mes œuvres), and it is
+                  selected for this certificate at once.
+                </p>
+                <label className={styles.field}>
+                  <span>Artwork image</span>
+                  <input
+                    ref={addFileRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/avif,image/heic,image/heif"
+                    onChange={(event) => setAddFile(event.target.files?.[0] ?? null)}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>Title</span>
+                  <input value={addTitle} onChange={(event) => setAddTitle(event.target.value)} placeholder="Title of the work" />
+                </label>
+                <div className="cert-field-row">
+                  <label className={styles.field}>
+                    <span>Year</span>
+                    <input value={addYear} onChange={(event) => setAddYear(event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Dimensions</span>
+                    <input value={addDimensions} onChange={(event) => setAddDimensions(event.target.value)} placeholder="e.g. 130 × 94 cm" />
+                  </label>
+                </div>
+                <label className={styles.field}>
+                  <span>Medium</span>
+                  <input value={addMedium} onChange={(event) => setAddMedium(event.target.value)} placeholder="e.g. Charcoal and acrylic on paper" />
+                </label>
+                {addError && (
+                  <p role="alert" className="cert-msg cert-msg-error">
+                    {addError}
+                  </p>
+                )}
+                <div className="cert-add-actions">
+                  <button type="button" className="cert-button-save" onClick={addArtworkFromForm} disabled={addBusy}>
+                    {addBusy
+                      ? addProgress !== null
+                        ? `Uploading… ${Math.round(addProgress)}%`
+                        : "Adding…"
+                      : "Add to my catalogue"}
+                  </button>
+                  <button
+                    type="button"
+                    className="cert-button"
+                    onClick={() => {
+                      setAddOpen(false);
+                      setAddError(null);
+                    }}
+                    disabled={addBusy}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="cert-panel-section">
@@ -1119,7 +1304,11 @@ export default function CertificateTool({
               </label>
               <label className={styles.field}>
                 <span>Place of issue</span>
-                <input value={cfg.place} onChange={(event) => set("place", event.target.value)} />
+                <input
+                  value={cfg.place}
+                  placeholder="City, Country (detected from your location)"
+                  onChange={(event) => set("place", event.target.value)}
+                />
               </label>
             </div>
             {placeDetected && (

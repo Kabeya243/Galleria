@@ -64,6 +64,9 @@ const NAV_MAIN: NavItem[] = [
   { id: "published", href: "/exhibitions?status=published", label: "exhibitions", icon: Globe },
   { id: "feed", href: "/feed", label: "feed", icon: Newspaper },
   { id: "magazine", href: "/magazine", label: "magazine", icon: BookOpen },
+  // Direct link to the certificate generator, in the main menu (not
+  // buried in the tools list below).
+  { id: "certificates", href: "/tools/documents", label: "generateCertificate", icon: FileText },
 ];
 
 const NAV_MORE: NavItem[] = [
@@ -76,7 +79,6 @@ const NAV_MORE: NavItem[] = [
   { id: "inventory", href: "/tools/inventory", label: "inventory", icon: Archive },
   { id: "contacts", href: "/tools/contacts", label: "contacts", icon: Users },
   { id: "price", href: "/tools/price-your-work", label: "priceYourWork", icon: Calculator },
-  { id: "certificates", href: "/tools/documents", label: "certificates", icon: FileText },
   { id: "insights", href: "/dashboard/analytics", label: "analytics", icon: BarChart3 },
   { id: "orders", href: "/dashboard/orders", label: "myOrders", icon: ShoppingBag },
   { id: "plan", href: "/dashboard/plan", label: "myPlan", icon: CreditCard },

@@ -90,6 +90,8 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "my-artworks", href: "/artworks", label: "myArtworks", icon: Image },
       { id: "tools-hub", href: "/tools", label: "tools", icon: Wrench },
       { id: "price", href: "/tools/price-your-work", label: "price", icon: Calculator },
+      // Direct link to the certificate generator, in the main menu.
+      { id: "certificates", href: "/tools/documents", label: "generateCertificate", icon: FileText },
     ],
   },
   {
@@ -108,7 +110,6 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "inventory", href: "/tools/inventory", label: "inventory", icon: Archive },
       { id: "contacts", href: "/tools/contacts", label: "contacts", icon: Users },
-      { id: "certificates", href: "/tools/documents", label: "certificates", icon: FileText },
       { id: "admin-stats", href: "/admin", label: "adminStats", icon: ShieldCheck, adminOnly: true },
     ],
   },

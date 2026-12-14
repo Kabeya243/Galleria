@@ -151,32 +151,25 @@
   align-items: start;
 }
 
-/* Desktop: the studio fills the viewport (same 100dvh - 300px frame the
-   Atelier editor uses: the app topbar, the page header and this tool's
-   own topbar sit above it). The form panel scrolls inside itself with
-   a hidden scrollbar; the workspace does NOT scroll: the sheet is
-   scaled to fit both the workspace width and its height (see the
-   measuring effect in certificate-tool.tsx), so the whole certificate
-   is visible at once. Below 900 px the two columns stack and
-   everything flows naturally again. */
+/* Desktop: two columns, and the page itself scrolls (dashboard-content),
+   exactly like the stacked mobile flow, so every editing field, place of
+   issue included, is reachable with the normal page scroll. The form
+   panel takes its natural height and never scrolls internally: an
+   earlier fixed-height studio with a hidden-scrollbar panel made the
+   fields below the fold effectively undiscoverable on PC. The preview
+   workspace sticks while the form scrolls past it, and the sheet is
+   scaled to fit the viewport height (see the measuring effect in
+   certificate-tool.tsx), so the whole certificate stays visible.
+   Below 900 px the two columns stack and everything flows naturally. */
 @media (min-width: 901px) {
   .certificate-scope .cert-layout {
-    height: calc(100dvh - 300px);
-    min-height: 560px;
-    align-items: stretch;
-  }
-
-  .certificate-scope .cert-panel {
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-
-  .certificate-scope .cert-panel::-webkit-scrollbar {
-    display: none;
+    align-items: start;
   }
 
   .certificate-scope .cert-workspace {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 32px);
     min-height: 0;
     overflow: hidden;
     display: flex;
@@ -299,6 +292,31 @@
   font-weight: 400;
   font-size: 13px;
   color: var(--ink);
+}
+
+/* -- Add an artwork from the form (into the central catalogue) ------------ */
+.certificate-scope .cert-add-toggle {
+  justify-self: start;
+}
+
+.certificate-scope .cert-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--cert-panel-2);
+}
+
+.certificate-scope .cert-add-form > * {
+  min-width: 0;
+}
+
+.certificate-scope .cert-add-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* -- Template gallery -------------------------------------------------------- */

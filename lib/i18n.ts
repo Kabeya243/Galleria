@@ -12,7 +12,10 @@
 //   const t = useT();            // t("entry.enterRoom") -> "Enter the room"
 //   const { locale } = useLocale();
 // Locale is stored in localStorage ("sanaa-locale") and mirrored into a
-// cookie of the same name, and defaults to English; the visitor switches
+// cookie of the same name. With no stored choice, the default follows
+// the device/browser language (navigator.languages) among the supported
+// locales, English otherwise; an explicit choice always wins and
+// persists. The visitor switches
 // language in Settings, in the footer, or with the language switch on
 // the public exhibition page. The hook is provider-free: a module-level
 // store + useSyncExternalStore, so any client component can use it
@@ -111,7 +114,23 @@ function detectLocale(): Locale {
   }
   const fromCookie = readCookie(STORAGE_KEY);
   if (isLocale(fromCookie)) return fromCookie;
-  // English is the default for every visitor; other languages are opt-in.
+  // No explicit choice yet: follow the device/browser language (the
+  // phone's language), first supported match in the visitor's
+  // preference order. The detected language is NOT persisted, so it
+  // keeps following the device until the visitor picks a language
+  // themselves; that explicit choice (setLocale) is stored and always
+  // wins from then on. English remains the final fallback.
+  try {
+    const preferred = window.navigator.languages?.length
+      ? window.navigator.languages
+      : [window.navigator.language];
+    for (const tag of preferred) {
+      const primary = tag?.toLowerCase().split("-")[0];
+      if (isLocale(primary)) return primary;
+    }
+  } catch {
+    // Navigator unavailable, fall through to English.
+  }
   return "en";
 }
 
@@ -708,6 +727,19 @@ export const DICTIONARY = {
       ko: "증명서",
       sw: "Vyeti",
       ln: "Ba-certificat",
+    },
+    generateCertificate: {
+      fr: "Générer un certificat",
+      en: "Generate a certificate",
+      de: "Zertifikat erstellen",
+      it: "Genera un certificato",
+      es: "Generar un certificado",
+      pt: "Gerar um certificado",
+      zh: "生成证书",
+      ja: "証明書を作成",
+      ko: "증명서 만들기",
+      sw: "Tengeneza cheti",
+      ln: "Kosala certificat",
     },
     adminStats: {
       fr: "Statistiques admin",
@@ -7076,6 +7108,19 @@ export const DICTIONARY = {
       ko: "증명서",
       sw: "Vyeti",
       ln: "Ba-certificat",
+    },
+    generateCertificate: {
+      fr: "Générer un certificat",
+      en: "Generate a certificate",
+      de: "Zertifikat erstellen",
+      it: "Genera un certificato",
+      es: "Generar un certificado",
+      pt: "Gerar um certificado",
+      zh: "生成证书",
+      ja: "証明書を作成",
+      ko: "증명서 만들기",
+      sw: "Tengeneza cheti",
+      ln: "Kosala certificat",
     },
     myOrders: {
       fr: "Mes commandes",

@@ -1971,9 +1971,10 @@ def export_certificate_pdf(cfg):
         pretty = _date(int(parts[0]), int(parts[1]), int(parts[2])).strftime("%d %B %Y") if len(parts) == 3 else issue
     except Exception:
         pretty = issue
+    _place = str(cfg.get("place") or "").strip()
     statement = (
         f"This document certifies that the work described above is an original work by "
-        f"{cfg.get('artist', '')}, issued in {cfg.get('place', '')} on {pretty}."
+        f"{cfg.get('artist', '')}, issued {f'in {_place} ' if _place else ''}on {pretty}."
     )
     for line in _wrap(statement, "Helvetica", 11, inner_w, pdf):
         text_line(line, "Helvetica", 11, y)
@@ -1993,7 +1994,7 @@ def export_certificate_pdf(cfg):
     y -= 16
     text_line(f"{cfg.get('signatureName', '')} — Artist", "Helvetica", 10, y, muted)
     y -= 14
-    text_line(f"{cfg.get('place', '')} — {pretty}", "Helvetica", 10, y, muted)
+    text_line(f"{_place} — {pretty}" if _place else pretty, "Helvetica", 10, y, muted)
     if ornament == "ruled":
         pdf.setStrokeColor(HexColor(ink))
         pdf.setLineWidth(1)

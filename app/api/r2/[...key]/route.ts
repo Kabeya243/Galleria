@@ -64,18 +64,41 @@ export async function GET(_request: Request, { params }: RouteContext) {
   let isPublic = false;
   if (artwork) {
     isPublic = artwork.exhibition.status === "public";
-    if (!isPublic) {
+  }
+  if (!isPublic) {
+    // Magazine images are uploaded through the same presign flow but are
+    // attached to an article, not an artwork: a published article's
+    // cover and body images are public, exactly like a public
+    // exhibition's works. Without this, the editor preview (owner
+    // session) showed them while every visitor got a 404.
+    const article = await db.magazineArticle.findFirst({
+      where: {
+        status: "published",
+        OR: [
+          { coverImageUrl: servingUrl },
+          { coverImageUrl: publicUrl },
+          { coverImageUrl: { endsWith: `/${objectKey}` } },
+          { content: { contains: servingUrl } },
+          { content: { contains: `/${objectKey}` } },
+        ],
+      },
+      select: { id: true },
+    });
+    isPublic = Boolean(article);
+  }
+  if (!isPublic) {
+    if (artwork) {
       const user = await getCurrentUser();
       if (!user || user.id !== artwork.exhibition.ownerId) {
         return NextResponse.json({ error: "Image not found." }, { status: 404 });
       }
-    }
-  } else {
-    // Not attached to a saved artwork yet (just uploaded): only its
-    // owner may see it, so the preview works right after upload.
-    const user = await getCurrentUser();
-    if (!user || user.id !== ownerId) {
-      return NextResponse.json({ error: "Image not found." }, { status: 404 });
+    } else {
+      // Not attached to a saved artwork yet (just uploaded): only its
+      // owner may see it, so the preview works right after upload.
+      const user = await getCurrentUser();
+      if (!user || user.id !== ownerId) {
+        return NextResponse.json({ error: "Image not found." }, { status: 404 });
+      }
     }
   }
 

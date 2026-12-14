@@ -47,24 +47,29 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   const servingUrl = `/api/r2/${objectKey}`;
   const publicUrl = r2PublicUrl(objectKey);
-  const artwork = await db.artwork.findFirst({
-    where: {
-      OR: [
-        { imageUrl: servingUrl },
-        { imageUrl: publicUrl },
-        // A stored public URL from an older R2 host still ends with the
-        // same key, so match the suffix instead of the exact host — a
-        // public exhibition's cover used to 404 here for visitors when
-        // the host had changed, and the card showed a black box.
-        { imageUrl: { endsWith: `/${objectKey}` } },
-      ],
-    },
-    select: { exhibition: { select: { status: true, ownerId: true } } },
+  const imageMatch = {
+    OR: [
+      { imageUrl: servingUrl },
+      { imageUrl: publicUrl },
+      // A stored public URL from an older R2 host still ends with the
+      // same key, so match the suffix instead of the exact host — a
+      // public exhibition's cover used to 404 here for visitors when
+      // the host had changed, and the card showed a black box.
+      { imageUrl: { endsWith: `/${objectKey}` } },
+    ],
+  };
+  // The same image can back several artwork rows (a library copy hung
+  // in a public show and in a draft duplicate of it, for instance).
+  // It is public if ANY of those rows sits in a public exhibition:
+  // a plain findFirst could land on the draft row and 404 every
+  // visitor of the public show, which is what happened to the
+  // Fatoumata Diabaté exhibition (public show + draft duplicate
+  // sharing the same uploads).
+  const publicArtwork = await db.artwork.findFirst({
+    where: { ...imageMatch, exhibition: { status: "public" } },
+    select: { id: true },
   });
-  let isPublic = false;
-  if (artwork) {
-    isPublic = artwork.exhibition.status === "public";
-  }
+  let isPublic = Boolean(publicArtwork);
   if (!isPublic) {
     // Magazine images are uploaded through the same presign flow but are
     // attached to an article, not an artwork: a published article's
@@ -87,6 +92,10 @@ export async function GET(_request: Request, { params }: RouteContext) {
     isPublic = Boolean(article);
   }
   if (!isPublic) {
+    const artwork = await db.artwork.findFirst({
+      where: imageMatch,
+      select: { exhibition: { select: { ownerId: true } } },
+    });
     if (artwork) {
       const user = await getCurrentUser();
       if (!user || user.id !== artwork.exhibition.ownerId) {

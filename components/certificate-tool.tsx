@@ -1327,7 +1327,7 @@ export default function CertificateTool({
               <span>Signature: typed name as it appears above the line</span>
               <input
                 value={cfg.signatureText}
-                placeholder="Type your signature, e.g. Kabeya Ilunga"
+                placeholder={`Type your signature, e.g. ${artistName || "John Doe"}`}
                 onChange={(event) => set("signatureText", event.target.value)}
               />
             </label>

@@ -173,51 +173,157 @@ export const SUNLIGHT_SPOT = {
   target: { x: 0, y: 1.6, z: 3 },
 } as const;
 
-// Build the curatorial-text canvas (the file's mkText): 640 px wide,
-// word-wrapped at W − 60, 48 px lines, 60 px of padding. Returns the
-// canvas and its size; the caller turns it into a texture. Browser
-// only (needs a 2D canvas context).
+// Editable curatorial-text panel style (Dec 2026): title, background
+// colour, title colour and subtitle (body) colour, on top of the
+// typeface. Persisted inside the existing Artwork.textFont column —
+// a plain font key ("d") for legacy/default panels, otherwise a JSON
+// string — so no schema migration is needed, the same trick the
+// custom frame config uses in the `frame` column. Width/height live
+// in the artwork's dimensions + scale, like any artwork, and the
+// panel moves onto any hangable wall like any artwork.
+export type CuratorialTextStyle = {
+  font: SunlightTextFont;
+  title: string;
+  bgColor: string;
+  titleColor: string;
+  subtitleColor: string;
+};
+
+export const CURATORIAL_TEXT_DEFAULTS = {
+  title: "",
+  bgColor: "#f6f6f4",
+  titleColor: "#2a2623",
+  subtitleColor: "#2a2623",
+} as const;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+export function parseCuratorialTextStyle(value: string | null | undefined): CuratorialTextStyle {
+  const base: CuratorialTextStyle = { font: "d", ...CURATORIAL_TEXT_DEFAULTS };
+  if (!value) return base;
+  if (value === "d" || value === "s" || value === "g" || value === "m") return { ...base, font: value };
+  try {
+    const parsed = JSON.parse(value) as Partial<CuratorialTextStyle>;
+    return {
+      font: parsed.font === "s" || parsed.font === "g" || parsed.font === "m" ? parsed.font : "d",
+      title: typeof parsed.title === "string" ? parsed.title.slice(0, 200) : "",
+      bgColor: parsed.bgColor && HEX.test(parsed.bgColor) ? parsed.bgColor : base.bgColor,
+      titleColor: parsed.titleColor && HEX.test(parsed.titleColor) ? parsed.titleColor : base.titleColor,
+      subtitleColor: parsed.subtitleColor && HEX.test(parsed.subtitleColor) ? parsed.subtitleColor : base.subtitleColor,
+    };
+  } catch {
+    return base;
+  }
+}
+
+export function encodeCuratorialTextStyle(style: CuratorialTextStyle): string {
+  const isDefault =
+    !style.title.trim() &&
+    style.bgColor.toLowerCase() === CURATORIAL_TEXT_DEFAULTS.bgColor &&
+    style.titleColor.toLowerCase() === CURATORIAL_TEXT_DEFAULTS.titleColor &&
+    style.subtitleColor.toLowerCase() === CURATORIAL_TEXT_DEFAULTS.subtitleColor;
+  if (isDefault) return style.font;
+  return JSON.stringify({ ...style, title: style.title.slice(0, 200) });
+}
+
+// Build the curatorial-text canvas: 640 px wide, word-wrapped, title
+// (larger, its own colour) above the subtitle/body (its own colour)
+// on the chosen background. When `aspect` (panel width / height in
+// metres) is given, the canvas height follows it exactly so resizing
+// the panel's width or height never stretches the text — the type
+// shrinks to fit instead. Without an aspect the height follows the
+// wrapped text (legacy behaviour). Browser only (2D canvas).
 export function createSunlightTextCanvas(
   text: string,
   font: SunlightTextFont,
+  style?: Partial<CuratorialTextStyle>,
+  aspect?: number,
 ): { canvas: HTMLCanvasElement; width: number; height: number } {
   const W = SUNLIGHT_TEXT_WIDTH_PX;
-  const lh = SUNLIGHT_TEXT_LINE_HEIGHT_PX;
-  const F = SUNLIGHT_TEXT_FONTS[font].font;
+  const title = (style?.title ?? "").trim();
+  const bgColor = style?.bgColor && HEX.test(style.bgColor) ? style.bgColor : CURATORIAL_TEXT_DEFAULTS.bgColor;
+  const titleColor = style?.titleColor && HEX.test(style.titleColor) ? style.titleColor : CURATORIAL_TEXT_DEFAULTS.titleColor;
+  const subtitleColor = style?.subtitleColor && HEX.test(style.subtitleColor) ? style.subtitleColor : CURATORIAL_TEXT_DEFAULTS.subtitleColor;
+  const family = SUNLIGHT_TEXT_FONTS[font].font.replace(/^bold /, "").replace(/^\d+px /, "");
   const canvas = document.createElement("canvas");
   canvas.width = W;
   const g = canvas.getContext("2d");
-  if (!g) return { canvas, width: W, height: lh + 60 };
-  g.font = F;
-  const lines: string[] = [];
-  for (const paragraph of text.split("\n")) {
-    let line = "";
-    for (const word of paragraph.split(" ")) {
-      const test = line ? `${line} ${word}` : word;
-      if (g.measureText(test).width > W - 60 && line) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = test;
+  if (!g) return { canvas, width: W, height: SUNLIGHT_TEXT_LINE_HEIGHT_PX + 60 };
+
+  const wrap = (value: string, fontSpec: string): string[] => {
+    g.font = fontSpec;
+    const lines: string[] = [];
+    for (const paragraph of value.split("\n")) {
+      let line = "";
+      for (const word of paragraph.split(" ")) {
+        const test = line ? `${line} ${word}` : word;
+        if (g.measureText(test).width > W - 60 && line) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
       }
+      lines.push(line);
     }
-    lines.push(line);
+    return lines;
+  };
+
+  // Lay out at a type scale, shrinking until it fits the fixed
+  // canvas height when the panel size dictates one.
+  const fixedHeight = aspect && aspect > 0 ? Math.round(Math.min(2560, Math.max(160, W / aspect))) : null;
+  let scale = 1;
+  let titleLines: string[] = [];
+  let bodyLines: string[] = [];
+  let titlePx = 0;
+  let bodyPx = 0;
+  let needed = 0;
+  for (;;) {
+    titlePx = Math.round(52 * scale);
+    bodyPx = Math.round((font === "d" ? 40 : font === "m" ? 32 : 34) * scale);
+    titleLines = title ? wrap(title, `bold ${titlePx}px ${family}`) : [];
+    bodyLines = wrap(text, `${font === "d" ? "bold " : ""}${bodyPx}px ${family}`);
+    needed =
+      60 +
+      titleLines.length * Math.round(titlePx * 1.2) +
+      (titleLines.length && bodyLines.length ? Math.round(24 * scale) : 0) +
+      bodyLines.length * Math.round(bodyPx * 1.2);
+    if (!fixedHeight || needed <= fixedHeight || scale <= 0.35) break;
+    scale *= 0.9;
   }
-  canvas.height = lines.length * lh + 60;
-  g.fillStyle = "#f6f6f4";
+  canvas.height = fixedHeight ?? needed;
+  g.fillStyle = bgColor;
   g.fillRect(0, 0, W, canvas.height);
-  g.fillStyle = "#2a2623";
-  g.font = F;
-  lines.forEach((line, i) => g.fillText(line, 30, 50 + i * lh));
+  let y = 30;
+  if (titleLines.length) {
+    g.fillStyle = titleColor;
+    g.font = `bold ${titlePx}px ${family}`;
+    g.textBaseline = "top";
+    for (const line of titleLines) {
+      g.fillText(line, 30, y);
+      y += Math.round(titlePx * 1.2);
+    }
+    y += Math.round(24 * scale);
+  }
+  g.fillStyle = subtitleColor;
+  g.font = `${font === "d" ? "bold " : ""}${bodyPx}px ${family}`;
+  g.textBaseline = "top";
+  for (const line of bodyLines) {
+    g.fillText(line, 30, y);
+    y += Math.round(bodyPx * 1.2);
+  }
   return { canvas, width: W, height: canvas.height };
 }
 
-// Size of a curatorial-text artwork in metres (the file's mkText):
-// 1.4 m wide, height following the wrapped text. Used when the text is
-// created or modified, so the artwork's dimensions field matches the
-// panel it renders.
-export function sunlightTextArtworkSize(text: string, font: SunlightTextFont): { width: number; height: number } {
-  const { width, height } = createSunlightTextCanvas(text, font);
+// Size of a curatorial-text artwork in metres: 1.4 m wide by default,
+// height following the wrapped title + text. Used when the panel is
+// created; afterwards width and height are the user's to adjust.
+export function sunlightTextArtworkSize(
+  text: string,
+  font: SunlightTextFont,
+  style?: Partial<CuratorialTextStyle>,
+): { width: number; height: number } {
+  const { width, height } = createSunlightTextCanvas(text, font, style);
   const w = SUNLIGHT_TEXT_WIDTH_M;
   return { width: w, height: (w * height) / width };
 }

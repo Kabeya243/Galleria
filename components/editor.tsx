@@ -82,6 +82,9 @@ import {
   SUNLIGHT_ELEMENT_TYPES,
   SUNLIGHT_MAX_SPOTS,
   SUNLIGHT_TEXT_FONTS,
+  CURATORIAL_TEXT_DEFAULTS,
+  encodeCuratorialTextStyle,
+  parseCuratorialTextStyle,
   sunlightElementCollisionBlocks,
   sunlightHangWalls,
   sunlightTextArtworkSize,
@@ -90,6 +93,7 @@ import {
   type HangWallFace,
   type SunlightElement,
   type SunlightElementType,
+  type CuratorialTextStyle,
   type SunlightTextFont,
 } from "@/lib/sunlight-elements";
 import {
@@ -380,6 +384,17 @@ export default function Editor({
   const [sunlightElementType, setSunlightElementType] = useState<SunlightElementType>("cloison");
   const [curatorialText, setCuratorialText] = useState("");
   const [curatorialTextFont, setCuratorialTextFont] = useState<SunlightTextFont>("d");
+  const [curatorialTitle, setCuratorialTitle] = useState("");
+  const [curatorialBgColor, setCuratorialBgColor] = useState<string>(CURATORIAL_TEXT_DEFAULTS.bgColor);
+  const [curatorialTitleColor, setCuratorialTitleColor] = useState<string>(CURATORIAL_TEXT_DEFAULTS.titleColor);
+  const [curatorialSubtitleColor, setCuratorialSubtitleColor] = useState<string>(CURATORIAL_TEXT_DEFAULTS.subtitleColor);
+  const composerTextStyle = (): CuratorialTextStyle => ({
+    font: curatorialTextFont,
+    title: curatorialTitle.trim(),
+    bgColor: curatorialBgColor,
+    titleColor: curatorialTitleColor,
+    subtitleColor: curatorialSubtitleColor,
+  });
   const [sunlightMessage, setSunlightMessage] = useState<string | null>(null);
   // Automatic wall composition ("Compose wall", see
   // lib/compose-wall.ts): whether the compose panel is open, which
@@ -1118,8 +1133,13 @@ export default function Editor({
     // A text artwork fills the curatorial-text composer (the file's
     // fill()), so "Modify the selected text" edits it.
     if (artwork?.text) {
+      const style = parseCuratorialTextStyle(artwork.textFont);
       setCuratorialText(artwork.text);
-      setCuratorialTextFont(artwork.textFont === "s" || artwork.textFont === "g" || artwork.textFont === "m" ? artwork.textFont : "d");
+      setCuratorialTextFont(style.font);
+      setCuratorialTitle(style.title);
+      setCuratorialBgColor(style.bgColor);
+      setCuratorialTitleColor(style.titleColor);
+      setCuratorialSubtitleColor(style.subtitleColor);
     }
   }
 
@@ -2715,7 +2735,8 @@ export default function Editor({
       return;
     }
     setSunlightMessage(null);
-    const size = sunlightTextArtworkSize(text, curatorialTextFont);
+    const style = composerTextStyle();
+    const size = sunlightTextArtworkSize(text, curatorialTextFont, style);
     const { position, rotation, turnYaw } = placeOnCameraWall(size.width, size.height);
     const artwork: Artwork = {
       id: crypto.randomUUID(),
@@ -2733,7 +2754,7 @@ export default function Editor({
       frame: "none",
       imageUrl: null,
       text,
-      textFont: curatorialTextFont,
+      textFont: encodeCuratorialTextStyle(style),
       roomId: activeRoom.id,
     };
     snapshot();
@@ -2758,12 +2779,38 @@ export default function Editor({
       return;
     }
     setSunlightMessage(null);
-    const size = sunlightTextArtworkSize(text, curatorialTextFont);
     snapshot();
+    // Width and height stay as the user set them (dimensions field);
+    // only the wording, title, typeface and colours change.
     setArtworks((current) => current.map((item) => (item.id === artwork.id
-      ? { ...item, text, textFont: curatorialTextFont, dimensions: `140 × ${Math.round(size.height * 100)} cm` }
+      ? { ...item, text, textFont: encodeCuratorialTextStyle(composerTextStyle()) }
       : item)));
     setSaved(false);
+  }
+
+  // Live-edit the selected curatorial panel's title / colours /
+  // typeface: every change re-encodes the style and re-renders the
+  // panel in place, like the artwork colour controls.
+  function updateSelectedTextStyle(patch: Partial<CuratorialTextStyle>) {
+    if (!selected?.text) return;
+    const style = { ...parseCuratorialTextStyle(selected.textFont), ...patch };
+    setCuratorialTextFont(style.font);
+    setCuratorialTitle(style.title);
+    setCuratorialBgColor(style.bgColor);
+    setCuratorialTitleColor(style.titleColor);
+    setCuratorialSubtitleColor(style.subtitleColor);
+    updateArtwork(selected.id, (artwork) => ({ ...artwork, textFont: encodeCuratorialTextStyle(style) }));
+  }
+
+  // Width / height steppers for the selected panel, the same +/-
+  // buttons artworks use for scale, applied per dimension (10 cm).
+  function stepSelectedPanelSize(axis: "width" | "height", deltaCm: number) {
+    if (!selected) return;
+    const parsed = parseArtworkDimensions(selected.dimensions ?? "") ?? { widthCm: 140, heightCm: 100 };
+    const widthCm = axis === "width" ? Math.max(20, Math.min(800, Math.round(parsed.widthCm + deltaCm))) : parsed.widthCm;
+    const heightCm = axis === "height" ? Math.max(15, Math.min(600, Math.round(parsed.heightCm + deltaCm))) : parsed.heightCm;
+    snapshot();
+    updateArtwork(selected.id, (artwork) => ({ ...artwork, dimensions: `${widthCm} × ${heightCm} cm` }));
   }
 
   function addArtwork(imageUrl: string | null = null, palette: string[] | null = null): string | undefined {
@@ -4002,7 +4049,13 @@ async function compressImage(file: File): Promise<File> {
                   it can be edited and modified in place. */}
               <div className="property-section">
                 <label>CURATORIAL TEXT</label>
-                <textarea className="full-input property-textarea" rows={3} value={curatorialText} onChange={(event) => setCuratorialText(event.target.value)} placeholder="Write a wall text for this room…" maxLength={2000} />
+                <input className="full-input" value={curatorialTitle} onChange={(event) => setCuratorialTitle(event.target.value)} placeholder="Panel title (optional)" maxLength={200} aria-label="Curatorial panel title" style={{ marginBottom: 8 }} />
+                <textarea className="full-input property-textarea" rows={3} value={curatorialText} onChange={(event) => setCuratorialText(event.target.value)} placeholder="Subtitle / wall text for this room…" maxLength={2000} />
+                <div style={{ display: "flex", gap: 12, marginTop: 8, flexWrap: "wrap" }}>
+                  <label style={{ fontSize: 8, color: "var(--muted)" }}>BACKGROUND<input type="color" aria-label="Panel background colour" value={curatorialBgColor} onChange={(event) => setCuratorialBgColor(event.target.value)} style={{ display: "block", marginTop: 4 }} /></label>
+                  <label style={{ fontSize: 8, color: "var(--muted)" }}>TITLE<input type="color" aria-label="Panel title colour" value={curatorialTitleColor} onChange={(event) => setCuratorialTitleColor(event.target.value)} style={{ display: "block", marginTop: 4 }} /></label>
+                  <label style={{ fontSize: 8, color: "var(--muted)" }}>SUBTITLE<input type="color" aria-label="Panel subtitle colour" value={curatorialSubtitleColor} onChange={(event) => setCuratorialSubtitleColor(event.target.value)} style={{ display: "block", marginTop: 4 }} /></label>
+                </div>
                 <select className="full-input" style={{ marginTop: 8 }} value={curatorialTextFont} onChange={(event) => setCuratorialTextFont(event.target.value as SunlightTextFont)} aria-label="Curatorial text typeface">
                   {(Object.keys(SUNLIGHT_TEXT_FONTS) as SunlightTextFont[]).map((key) => (
                     <option key={key} value={key}>{SUNLIGHT_TEXT_FONTS[key].label}</option>
@@ -4012,7 +4065,7 @@ async function compressImage(file: File): Promise<File> {
                   <button className="add-to-room" style={{ flex: 1, marginTop: 0 }} onClick={addCuratorialText}>Add to wall</button>
                   <button className="add-to-room" style={{ flex: 1, marginTop: 0 }} onClick={modifyCuratorialText}>Modify selected text</button>
                 </div>
-                <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: 8, lineHeight: 1.6 }}>The text goes on the wall the camera is looking at, any wall, including a partition you added. Select a text artwork to edit its wording and typeface.</p>
+                <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: 8, lineHeight: 1.6 }}>The text goes on the wall the camera is looking at, any wall, including a partition you added. Select the panel to drag it to another wall, resize its width and height with the + / − buttons, and edit its title, subtitle and colours live.</p>
                 {sunlightMessage && <div className="asset-upload-error" role="alert">{sunlightMessage}</div>}
               </div>
             </>
@@ -4485,13 +4538,33 @@ async function compressImage(file: File): Promise<File> {
                       )}
                     </div>
                   )}
-                  {selected.text && (
+                  {selected.text && (() => {
+                    const style = parseCuratorialTextStyle(selected.textFont);
+                    const dims = parseArtworkDimensions(selected.dimensions ?? "") ?? { widthCm: 140, heightCm: 100 };
+                    return (
                     <>
-                      <div className="property-section"><label>CURATORIAL TEXT</label><textarea className="full-input property-textarea" rows={3} value={curatorialText} onChange={(event) => setCuratorialText(event.target.value)} maxLength={2000} /></div>
-                      <div className="property-section"><label>TYPEFACE</label><select className="full-input" value={curatorialTextFont} onChange={(event) => setCuratorialTextFont(event.target.value as SunlightTextFont)}>{(Object.keys(SUNLIGHT_TEXT_FONTS) as SunlightTextFont[]).map((key) => (<option key={key} value={key}>{SUNLIGHT_TEXT_FONTS[key].label}</option>))}</select></div>
-                      <div className="property-actions"><button onClick={modifyCuratorialText}>Modify text</button></div>
+                      <div className="property-section"><label>PANEL TITLE</label><input className="full-input" {...editSessionProps} value={style.title} onChange={(event) => updateSelectedTextStyle({ title: event.target.value })} placeholder="Panel title (optional)" maxLength={200} /></div>
+                      <div className="property-section"><label>SUBTITLE / TEXT</label><textarea className="full-input property-textarea" rows={4} {...editSessionProps} value={selected.text} onChange={(event) => { setCuratorialText(event.target.value); updateArtwork(selected.id, (artwork) => ({ ...artwork, text: event.target.value })); }} maxLength={2000} /></div>
+                      <div className="property-section"><label>TYPEFACE</label><select className="full-input" value={style.font} onChange={(event) => updateSelectedTextStyle({ font: event.target.value as SunlightTextFont })}>{(Object.keys(SUNLIGHT_TEXT_FONTS) as SunlightTextFont[]).map((key) => (<option key={key} value={key}>{SUNLIGHT_TEXT_FONTS[key].label}</option>))}</select></div>
+                      <div className="property-section"><label>PANEL COLOURS</label><div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                        <label style={{ fontSize: 8, color: "var(--muted)" }}>BACKGROUND<input type="color" aria-label="Panel background colour" value={style.bgColor} onChange={(event) => updateSelectedTextStyle({ bgColor: event.target.value })} style={{ display: "block", marginTop: 4 }} /></label>
+                        <label style={{ fontSize: 8, color: "var(--muted)" }}>TITLE<input type="color" aria-label="Panel title colour" value={style.titleColor} onChange={(event) => updateSelectedTextStyle({ titleColor: event.target.value })} style={{ display: "block", marginTop: 4 }} /></label>
+                        <label style={{ fontSize: 8, color: "var(--muted)" }}>SUBTITLE<input type="color" aria-label="Panel subtitle colour" value={style.subtitleColor} onChange={(event) => updateSelectedTextStyle({ subtitleColor: event.target.value })} style={{ display: "block", marginTop: 4 }} /></label>
+                      </div></div>
+                      <div className="property-section"><label>PANEL SIZE <span>CM</span></label>
+                        {(["width", "height"] as const).map((axis) => (
+                          <div key={axis} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
+                            <span style={{ fontSize: 8, color: "var(--muted)", width: 42 }}>{axis === "width" ? "WIDTH" : "HEIGHT"}</span>
+                            <button type="button" className="tiny-button" aria-label={`Decrease panel ${axis}`} onClick={() => stepSelectedPanelSize(axis, -10)}><Minus size={12} /></button>
+                            <span style={{ fontSize: 10, minWidth: 52, textAlign: "center" }}>{axis === "width" ? dims.widthCm : dims.heightCm} cm</span>
+                            <button type="button" className="tiny-button" aria-label={`Increase panel ${axis}`} onClick={() => stepSelectedPanelSize(axis, 10)}><Plus size={12} /></button>
+                          </div>
+                        ))}
+                        <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: 8, lineHeight: 1.6 }}>Drag the panel onto any wall, including a partition you added. The text reflows to the size you set, it never stretches.</p>
+                      </div>
                     </>
-                  )}
+                    );
+                  })()}
                   <div className="property-section"><label>FRAME</label><div className="frame-options">{(Object.keys(FRAME_VARIANTS) as FrameVariant[]).map((variant) => {
                     const isCurrent = !comparingFrames && (selected.frame ?? "wood") === variant;
                     const inCompare = compareFrames.includes(variant);
@@ -4831,6 +4904,34 @@ async function compressImage(file: File): Promise<File> {
                         <button className="add-partition-wall" type="button" onClick={addPartitionWall} disabled={activeRoom.partitionWalls.length >= 8}><Plus size={12} /> Add a partition wall</button>
                       </div>
                       <div className="property-section"><label>CURATORIAL TEXT ON WALL <span>{activeRoom.curatorialText.length}/300</span></label><textarea className="full-input property-textarea" {...editSessionProps} maxLength={300} placeholder="Write the introduction visitors will read in this room." value={activeRoom.curatorialText} onChange={(event) => updateRoom(activeRoom.id, (room) => ({ ...room, curatorialText: event.target.value }))} /></div>
+                      {(() => {
+                        const style = activeRoom.curatorialTextStyle ?? { title: "", bgColor: "#f6f6f4", titleColor: "#252722", subtitleColor: "#252722", width: 9, wall: "back" as const };
+                        const patchStyle = (patch: Partial<typeof style>) => updateRoom(activeRoom.id, (room) => ({ ...room, curatorialTextStyle: { ...(room.curatorialTextStyle ?? style), ...patch } }));
+                        return (
+                          <>
+                            <div className="property-section"><label>CURATORIAL PANEL TITLE</label><input className="full-input" {...editSessionProps} value={style.title} maxLength={200} placeholder="Panel title (optional)" onChange={(event) => patchStyle({ title: event.target.value })} /></div>
+                            <div className="property-section"><label>CURATORIAL PANEL WALL</label><select className="full-input" {...editSessionProps} value={style.wall} onChange={(event) => patchStyle({ wall: event.target.value as typeof style.wall })}><option value="back">Back wall</option><option value="left">Left wall</option><option value="right">Right wall</option><option value="front">Front wall</option></select></div>
+                            <div className="property-section"><label>CURATORIAL PANEL SIZE <span>METERS</span></label>
+                              {(["width", "height"] as const).map((axis) => {
+                                const value = axis === "width" ? style.width : (style.height ?? 1.2);
+                                return (
+                                  <div key={axis} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
+                                    <span style={{ fontSize: 8, color: "var(--muted)", width: 42 }}>{axis === "width" ? "WIDTH" : "HEIGHT"}</span>
+                                    <button type="button" className="tiny-button" aria-label={`Decrease curatorial panel ${axis}`} onClick={() => patchStyle({ [axis]: Math.max(axis === "width" ? 0.4 : 0.2, Math.round((value - 0.2) * 10) / 10) })}><Minus size={12} /></button>
+                                    <span style={{ fontSize: 10, minWidth: 52, textAlign: "center" }}>{value.toFixed(1)} m</span>
+                                    <button type="button" className="tiny-button" aria-label={`Increase curatorial panel ${axis}`} onClick={() => patchStyle({ [axis]: Math.min(axis === "width" ? 16 : 8, Math.round((value + 0.2) * 10) / 10) })}><Plus size={12} /></button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <div className="property-section"><label>CURATORIAL PANEL COLOURS</label><div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                              <label style={{ fontSize: 8, color: "var(--muted)" }}>BACKGROUND<input type="color" aria-label="Curatorial panel background colour" value={style.bgColor} onChange={(event) => patchStyle({ bgColor: event.target.value })} style={{ display: "block", marginTop: 4 }} /></label>
+                              <label style={{ fontSize: 8, color: "var(--muted)" }}>TITLE<input type="color" aria-label="Curatorial panel title colour" value={style.titleColor} onChange={(event) => patchStyle({ titleColor: event.target.value })} style={{ display: "block", marginTop: 4 }} /></label>
+                              <label style={{ fontSize: 8, color: "var(--muted)" }}>SUBTITLE<input type="color" aria-label="Curatorial panel subtitle colour" value={style.subtitleColor} onChange={(event) => patchStyle({ subtitleColor: event.target.value })} style={{ display: "block", marginTop: 4 }} /></label>
+                            </div></div>
+                          </>
+                        );
+                      })()}
                       <button className={`remove-room-button${confirmingRemoveRoom ? " confirming" : ""}`} onClick={removeRoom} disabled={rooms.length <= 1}><Trash2 size={13} /> {confirmingRemoveRoom ? `Click again to remove "${activeRoom.name}"` : "Remove this room"}</button>
                     </>}
                     <div className="property-section"><label>EXHIBITION DESCRIPTION</label><textarea className="full-input property-textarea" {...editSessionProps} value={description} onChange={(event) => { setDescription(event.target.value); setSaved(false); }} /></div>

@@ -244,7 +244,10 @@ const artworkSchema = z.object({
   // of the four typefaces (d Bold display, s Clean sans, g Serif,
   // m Typewriter). Saved with the exhibition, like any artwork.
   text: z.string().trim().max(2000).nullable().optional(),
-  textFont: z.enum(["d", "s", "g", "m"]).nullable().optional(),
+  // Either a plain typeface key ("d"/"s"/"g"/"m", legacy) or the
+  // encoded curatorial-text style JSON (title + colours) — see
+  // parseCuratorialTextStyle in lib/sunlight-elements.ts.
+  textFont: z.string().trim().max(1200).nullable().optional(),
   roomId: z.string().min(1).max(64),
 });
 

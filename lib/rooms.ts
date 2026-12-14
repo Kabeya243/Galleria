@@ -796,6 +796,22 @@ export const galleryRoomSchema = z.object({
   // wall (x = horizontal, y = height in metres). Absent = the layout's
   // default position from lib/gallery-defs.ts.
   curatorialTextPosition: z.object({ x: z.number(), y: z.number() }).optional(),
+  // Editable room curatorial-text panel style (Dec 2026): title,
+  // background / title / subtitle colours, panel width and height in
+  // metres, and which wall it hangs on. Stored in the rooms JSON, so
+  // no schema migration. Absent = legacy centred text on the back
+  // wall at the layout's default position and size.
+  curatorialTextStyle: z
+    .object({
+      title: z.string().max(200).default(""),
+      bgColor: z.string().regex(/^#[\da-f]{6}$/i).default("#f6f6f4"),
+      titleColor: z.string().regex(/^#[\da-f]{6}$/i).default("#252722"),
+      subtitleColor: z.string().regex(/^#[\da-f]{6}$/i).default("#252722"),
+      width: z.number().min(0.4).max(16).default(9),
+      height: z.number().min(0.2).max(8).optional(),
+      wall: z.enum(["back", "left", "right", "front"]).default("back"),
+    })
+    .optional(),
   // One choice re-floors the room (colour + texture together).
   floorType: z.enum(floorTypeKeys).default("charcoal"),
   // Light mood for the room. Sunlight is the only live value; the

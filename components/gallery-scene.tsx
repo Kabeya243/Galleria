@@ -35,6 +35,8 @@ import {
 } from "@/lib/sunlight";
 import {
   createSunlightTextCanvas,
+  parseCuratorialTextStyle,
+  type CuratorialTextStyle,
   raycastHangWalls,
   SUNLIGHT_ELEMENT_BOUNDS,
   SUNLIGHT_SPOT,
@@ -480,13 +482,13 @@ function useArtworkTexture(imageUrl: string): Texture | null {
 // the note above CuratorialTextPlane). Rebuilt when the text or the
 // typeface changes; the previous texture is disposed when replaced and
 // on unmount; never throws.
-function useSunlightTextTexture(text: string, font: SunlightTextFont): Texture | null {
+function useSunlightTextTexture(text: string, style: CuratorialTextStyle, aspect: number): Texture | null {
   const [texture, setTexture] = useState<Texture | null>(null);
   const currentRef = useRef<Texture | null>(null);
   useEffect(() => {
     let next: CanvasTexture | null = null;
     try {
-      const { canvas } = createSunlightTextCanvas(text, font);
+      const { canvas } = createSunlightTextCanvas(text, style.font, style, aspect);
       next = new CanvasTexture(canvas);
       next.colorSpace = SRGBColorSpace;
       next.anisotropy = 8;
@@ -503,7 +505,7 @@ function useSunlightTextTexture(text: string, font: SunlightTextFont): Texture |
         next?.dispose();
       }
     };
-  }, [text, font]);
+  }, [text, style, aspect]);
   useEffect(
     () => () => {
       currentRef.current?.dispose();
@@ -685,14 +687,14 @@ function usePrintFadeIn() {
 // carry that height, so `width`/`height` here already match the
 // canvas). Before the texture exists (first frame) the panel shows
 // its #f6f6f4 ground, never a blank frame.
-function SunlightTextPrint({ text, font, width, height, z = 0.083 }: { text: string; font: SunlightTextFont; width: number; height: number; z?: number }) {
-  const texture = useSunlightTextTexture(text, font);
+function SunlightTextPrint({ text, style, width, height, z = 0.083 }: { text: string; style: CuratorialTextStyle; width: number; height: number; z?: number }) {
+  const texture = useSunlightTextTexture(text, style, height > 0 ? width / height : 1);
   const fadeMaterial = usePrintFadeIn();
   if (!texture) {
     return (
       <mesh position={[0, 0, z]}>
         <planeGeometry args={[width, height]} />
-        <meshStandardMaterial color="#f6f6f4" />
+        <meshStandardMaterial color={style.bgColor} />
       </mesh>
     );
   }
@@ -1433,8 +1435,7 @@ function ArtworkFrame({
   // artwork renders as a canvas text panel instead of an image. The
   // typeface is one of the four keys (d/s/g/m); anything else falls
   // back to Bold display.
-  const textFont: SunlightTextFont =
-    artwork.textFont === "s" || artwork.textFont === "g" || artwork.textFont === "m" ? artwork.textFont : "d";
+  const textStyle = parseCuratorialTextStyle(artwork.textFont);
   // The frame finish chosen in the inspector (wood, metal, gold, black,
   // white, or none) or a custom Frame Studio configuration encoded in
   // the frame value. "None" hangs the print frameless on the wall.
@@ -1509,7 +1510,7 @@ function ArtworkFrame({
           VideoTexture; an image artwork its image; anything else the
           placeholder print. */}
       {artwork.text ? (
-        <SunlightTextPrint text={artwork.text} font={textFont} width={width} height={height} z={printZ} />
+        <SunlightTextPrint text={artwork.text} style={textStyle} width={width} height={height} z={printZ} />
       ) : artwork.videoUrl ? (
         <VideoArtwork videoUrl={artwork.videoUrl} width={width} height={height} z={printZ} color={artwork.color} accent={artwork.accent} frameless={frameValue === "none"} active={selected} />
       ) : artwork.imageUrl ? (
@@ -1726,8 +1727,28 @@ function WallTextPlane({ element, widthM }: { element: RoomElement; widthM: numb
 }
 
 // The room's curatorial text, drawn the same canvas way (it used the same
-// troika component). Centred, on a backing board in the room's wall colour.
-function CuratorialTextPlane({ text, maxWidthM, wallColor }: { text: string; maxWidthM: number; wallColor: string }) {
+// troika component). Legacy rooms: centred body text on a backing board
+// in the room's wall colour, height following the wrapped text. With a
+// curatorialTextStyle the panel is fully editable: title + subtitle,
+// background / title / subtitle colours, width and height in metres.
+function CuratorialTextPlane({
+  text,
+  maxWidthM,
+  wallColor,
+  style,
+}: {
+  text: string;
+  maxWidthM: number;
+  wallColor: string;
+  style?: {
+    title: string;
+    bgColor: string;
+    titleColor: string;
+    subtitleColor: string;
+    width: number;
+    height?: number;
+  };
+}) {
   const [fontsReady, setFontsReady] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -1735,46 +1756,102 @@ function CuratorialTextPlane({ text, maxWidthM, wallColor }: { text: string; max
     fonts?.ready.then(() => { if (alive) setFontsReady(true); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+  const widthM = style?.width ?? maxWidthM;
   const drawn = useMemo(() => {
     if (typeof document === "undefined") return null;
     const px = WALL_TEXT_PX_PER_M;
-    const fontPx = 0.15 * px;
-    const lineH = 0.15 * 1.5 * px;
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(2, Math.round(maxWidthM * px));
+    canvas.width = Math.max(2, Math.round(widthM * px));
     canvas.height = 8;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.font = `400 ${fontPx}px "DM Sans", sans-serif`;
+    const title = style?.title.trim() ?? "";
+    // Shrink the type until title + body fit the chosen height.
+    let scale = 1;
+    let titleLines: string[] = [];
+    let bodyLines: string[] = [];
+    let titlePx = 0;
+    let bodyPx = 0;
+    let neededPx = 0;
+    for (;;) {
+      titlePx = 0.22 * px * scale;
+      bodyPx = 0.15 * px * scale;
+      ctx.font = `700 ${titlePx}px "DM Sans", sans-serif`;
+      titleLines = title ? wrapCanvasText(ctx, title, widthM * px - 0.3 * px) : [];
+      ctx.font = `400 ${bodyPx}px "DM Sans", sans-serif`;
+      bodyLines = wrapCanvasText(ctx, text, widthM * px - 0.3 * px);
+      neededPx =
+        titleLines.length * titlePx * 1.25 +
+        (titleLines.length ? 0.12 * px * scale : 0) +
+        bodyLines.length * bodyPx * 1.5;
+      if (!style?.height || neededPx <= style.height * px || scale <= 0.35) break;
+      scale *= 0.9;
+    }
+    canvas.height = Math.max(2, Math.round(style?.height ? style.height * px : neededPx));
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    const lines = wrapCanvasText(ctx, text, maxWidthM * px - 0.3 * px);
-    canvas.height = Math.max(2, Math.round(lines.length * lineH));
-    ctx.font = `400 ${fontPx}px "DM Sans", sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.fillStyle = "#252722";
-    lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, i * lineH));
+    let y = style?.height ? Math.max(0, (canvas.height - neededPx) / 2) : 0;
+    if (titleLines.length) {
+      ctx.font = `700 ${titlePx}px "DM Sans", sans-serif`;
+      ctx.fillStyle = style?.titleColor ?? "#252722";
+      for (const line of titleLines) {
+        ctx.fillText(line, canvas.width / 2, y);
+        y += titlePx * 1.25;
+      }
+      y += 0.12 * px * scale;
+    }
+    ctx.font = `400 ${bodyPx}px "DM Sans", sans-serif`;
+    ctx.fillStyle = style?.subtitleColor ?? "#252722";
+    for (const line of bodyLines) {
+      ctx.fillText(line, canvas.width / 2, y);
+      y += bodyPx * 1.5;
+    }
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = 4;
     return { texture, heightM: canvas.height / px };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, maxWidthM, fontsReady]);
+  }, [text, widthM, style?.title, style?.titleColor, style?.subtitleColor, style?.height, fontsReady]);
   useEffect(() => () => { drawn?.texture.dispose(); }, [drawn]);
   if (!drawn) return null;
   return (
     <group>
       <mesh position={[0, 0, -0.015]}>
-        <planeGeometry args={[maxWidthM + 0.6, drawn.heightM + 0.3]} />
-        <meshBasicMaterial color={wallColor} />
+        <planeGeometry args={[widthM + 0.6, drawn.heightM + 0.3]} />
+        <meshBasicMaterial color={style?.bgColor ?? wallColor} />
       </mesh>
       <mesh position={[0, 0, 0.01]}>
-        <planeGeometry args={[maxWidthM, drawn.heightM]} />
+        <planeGeometry args={[widthM, drawn.heightM]} />
         <meshBasicMaterial map={drawn.texture} transparent toneMapped={false} />
       </mesh>
     </group>
   );
+}
+
+// Where the room curatorial-text panel hangs when its style names a
+// wall: centred on that wall, 0.14 m in front of the face, at the
+// position override's height (x = offset along the wall). The back
+// wall keeps the layout's own default spot when no style is set.
+function curatorialPanelPose(
+  wall: "back" | "left" | "right" | "front",
+  roomWidth: number,
+  roomDepth: number,
+  floorCenterZ: number,
+  along: number,
+  y: number,
+): { position: [number, number, number]; rotationY: number } {
+  const backZ = floorCenterZ - roomDepth / 2;
+  const frontZ = floorCenterZ + roomDepth / 2;
+  switch (wall) {
+    case "left":
+      return { position: [-roomWidth / 2 + 0.14, y, floorCenterZ + along], rotationY: Math.PI / 2 };
+    case "right":
+      return { position: [roomWidth / 2 - 0.14, y, floorCenterZ + along], rotationY: -Math.PI / 2 };
+    case "front":
+      return { position: [along, y, frontZ - 0.14], rotationY: Math.PI };
+    default:
+      return { position: [along, y, backZ + 0.14], rotationY: 0 };
+  }
 }
 
 // --- 3D builder: grid overlay + measurement guides --------------------
@@ -3546,11 +3623,17 @@ function SunlightRoom({
       )}
       {/* Curatorial text on the back wall, when set (0.14 m in front
           of the wall face, like the old rooms). */}
-      {room.curatorialText && (
-        <group position={[0, SUNLIGHT_HEIGHT - 0.65, -13.86]}>
-          <CuratorialTextPlane text={room.curatorialText} maxWidthM={9} wallColor={SUNLIGHT_WALL_COLOR} />
-        </group>
-      )}
+      {room.curatorialText && (() => {
+        const style = room.curatorialTextStyle;
+        const pose = style
+          ? curatorialPanelPose(style.wall, SUNLIGHT_WIDTH, SUNLIGHT_DEPTH, SUNLIGHT_FLOOR_CENTER_Z, room.curatorialTextPosition?.x ?? 0, room.curatorialTextPosition?.y ?? SUNLIGHT_HEIGHT - 0.65)
+          : { position: [0, SUNLIGHT_HEIGHT - 0.65, -13.86] as [number, number, number], rotationY: 0 };
+        return (
+          <group position={pose.position} rotation={[0, pose.rotationY, 0]}>
+            <CuratorialTextPlane text={room.curatorialText} maxWidthM={9} wallColor={SUNLIGHT_WALL_COLOR} style={style} />
+          </group>
+        );
+      })()}
       {/* Ceiling spotlights from the Room settings (the Sunlight shell
           brings none of its own) and the partition walls the owner
           added to this room. */}
@@ -3802,15 +3885,17 @@ function GenericRoom({
       {/* Curatorial text on the back wall, when set — at the height
           and z the room's def gives (0.14 m in front of the wall), or
           at the room's own curatorialTextPosition override when set. */}
-      {room.curatorialText && def?.curatorialText && (
-        <group position={[
-          room.curatorialTextPosition?.x ?? 0,
-          room.curatorialTextPosition?.y ?? def.curatorialText.y,
-          def.curatorialText.z,
-        ]}>
-          <CuratorialTextPlane text={room.curatorialText} maxWidthM={9} wallColor={layout.wallColor} />
-        </group>
-      )}
+      {room.curatorialText && (def?.curatorialText || room.curatorialTextStyle) && (() => {
+        const style = room.curatorialTextStyle;
+        const pose = style
+          ? curatorialPanelPose(style.wall, layout.width, layout.depth, floorCenterZ, room.curatorialTextPosition?.x ?? 0, room.curatorialTextPosition?.y ?? def?.curatorialText?.y ?? layout.height - 0.65)
+          : { position: [room.curatorialTextPosition?.x ?? 0, room.curatorialTextPosition?.y ?? def!.curatorialText!.y, def!.curatorialText!.z] as [number, number, number], rotationY: 0 };
+        return (
+          <group position={pose.position} rotation={[0, pose.rotationY, 0]}>
+            <CuratorialTextPlane text={room.curatorialText} maxWidthM={9} wallColor={layout.wallColor} style={style} />
+          </group>
+        );
+      })()}
       {/* Ceiling spotlights from the Room settings, when the shell
           brings none of its own (the shell's own spots follow the same
           switch via the finishes effect) — and the partition walls the

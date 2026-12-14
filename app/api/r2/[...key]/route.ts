@@ -92,6 +92,28 @@ export async function GET(_request: Request, { params }: RouteContext) {
     isPublic = Boolean(article);
   }
   if (!isPublic) {
+    // A creator avatar is public identity, shown next to their name on
+    // public pages (the exhibition header, for one). It is uploaded
+    // through the same flow and stored in the owner's profile row
+    // (SavedWork kind "profile", data = { avatarUrl, bio }), attached
+    // to no artwork, so without this the Lakisa Official avatar 404'd
+    // for every visitor while the owner saw it fine.
+    const profile = await db.savedWork.findFirst({
+      where: { userId: ownerId, kind: "profile", data: { contains: objectKey } },
+      select: { data: true },
+    });
+    if (profile) {
+      try {
+        const parsed = JSON.parse(profile.data) as { avatarUrl?: unknown };
+        isPublic =
+          typeof parsed.avatarUrl === "string" &&
+          (parsed.avatarUrl === servingUrl || parsed.avatarUrl.endsWith(`/${objectKey}`));
+      } catch {
+        isPublic = false;
+      }
+    }
+  }
+  if (!isPublic) {
     const artwork = await db.artwork.findFirst({
       where: imageMatch,
       select: { exhibition: { select: { ownerId: true } } },

@@ -705,7 +705,7 @@ function CertificateSheet({
   if (NEW_TEMPLATE_IDS.includes(template.id)) {
     return (
       <div
-        className={mini ? "cert-mini-sheet" : "cert-print-sheet"}
+        className={`${mini ? "cert-mini-sheet" : "cert-print-sheet"}${isLandscape ? " cert-landscape" : ""}`}
         ref={sheetRef}
         style={
           mini
@@ -719,7 +719,7 @@ function CertificateSheet({
   }
   return (
     <div
-      className={mini ? "cert-mini-sheet" : "cert-print-sheet"}
+      className={`${mini ? "cert-mini-sheet" : "cert-print-sheet"}${isLandscape ? " cert-landscape" : ""}`}
       ref={sheetRef}
       style={
         mini

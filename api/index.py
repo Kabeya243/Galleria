@@ -1908,7 +1908,7 @@ def _export_certificate_reference(cfg, template):
     ink = "#17352c" if template == "split" else "#22252b" if template == "dechire" else "#2b2620"
     muted = "#6b6558"
     gold = "#b08d3e"
-    margin = 46.0
+    margin = 38.0 if landscape else 46.0
     inner_w = page_w - margin * 2
 
     def txt(key, default=""):
@@ -2091,34 +2091,35 @@ def _export_certificate_reference(cfg, template):
             pdf.rect(page_w - panel_w, 0, panel_w, page_h, fill=1, stroke=0)
             pdf.restoreState()
         last_word = heading.split(" ")[-1].upper()
-        draw(last_word, playfair, 40, page_w - panel_w + 26, top - 40, "#ffffff")
-        y = top - 70
-        for line in _wrap(heading.upper(), playfair, 44, page_w - panel_w - margin + 120, pdf):
-            draw(line, playfair, 44, margin, y, "#17352c")
-            y -= 50
-        y -= 12
-        y = wrapped(statement, serif, 15, margin, y, page_w - panel_w - margin * 1.6, 21)
-        y -= 18
-        y = field_rows(margin, y, page_w - panel_w - margin * 1.6, fields)
-        sign_block(margin, 186, 170)
-        date_block(margin + 200, 186, 170)
-        verify_foot(98)
+        draw(last_word, playfair, 34 if landscape else 40, page_w - panel_w + 26, top - 40, "#ffffff")
+        y = top - (56 if landscape else 70)
+        title_size = 36 if landscape else 44
+        for line in _wrap(heading.upper(), playfair, title_size, page_w - panel_w - margin + (30 if landscape else 120), pdf):
+            draw(line, playfair, title_size, margin, y, "#17352c")
+            y -= title_size + 6
+        y -= 8 if landscape else 12
+        y = wrapped(statement, serif, 14 if landscape else 15, margin, y, page_w - panel_w - margin * 1.6, 19 if landscape else 21)
+        y -= 12 if landscape else 18
+        y = field_rows(margin, y, page_w - panel_w - margin * 1.6, fields, size=12.5 if landscape else 13.5)
+        sign_block(margin, 164 if landscape else 186, 170)
+        date_block(margin + 200, 164 if landscape else 186, 170)
+        verify_foot(86 if landscape else 98)
 
     elif template == "papier":
         draw(heading, serif_i, 38, page_w - margin, top - 30, ink, "right")
-        y = top - 96
+        y = top - (78 if landscape else 96)
         if img:
-            draw_image_fit(img, margin, y, inner_w * 0.42, 215)
-        wrapped(statement, serif, 13.5, margin, y - 238, inner_w * 0.42, 19)
+            draw_image_fit(img, margin, y, inner_w * 0.42, 185 if landscape else 215)
+        wrapped(statement, serif, 13.5, margin, y - (205 if landscape else 238), inner_w * 0.42, 19)
         fy = field_rows(margin + inner_w * 0.5, y - 6, inner_w * 0.5, fields, ruled=True)
         cx, cy = page_w - margin - 44, fy - 58
         pdf.setStrokeColor(HexColor(ink))
         pdf.setLineWidth(1.2)
         pdf.circle(cx, cy, 38, fill=0, stroke=1)
         draw(f"{edition_n} / {edition_size}", serif_i, 22, cx, cy - 8, ink, "center")
-        sign_block(margin, 138, 190)
-        date_block(margin + 230, 138, 190)
-        qr_block(page_w - margin - 76, 88)
+        sign_block(margin, 128 if landscape else 138, 190)
+        date_block(margin + 230, 128 if landscape else 138, 190)
+        qr_block(page_w - margin - 76, 80 if landscape else 88)
         copyright_line(52)
 
     elif template == "edition":
@@ -2129,9 +2130,9 @@ def _export_certificate_reference(cfg, template):
         draw(heading, playfair, 36, page_w - margin, top - 26, ink, "right")
         y = top - 84
         if img:
-            draw_image_fit(img, margin, y, inner_w * 0.42, 235)
-        sign_block(margin, 208, 190)
-        date_block(margin, 138, 190)
+            draw_image_fit(img, margin, y, inner_w * 0.42, 195 if landscape else 235)
+        sign_block(margin, 196 if landscape else 208, 190)
+        date_block(margin, 128 if landscape else 138, 190)
         x = margin + inner_w * 0.5
         draw(f"“{title}”", script, 44, x, y - 30)
         draw(f"by {artist}", serif_i, 17, x, y - 62)
@@ -2157,10 +2158,10 @@ def _export_certificate_reference(cfg, template):
         draw(heading.upper(), cinzel_b, 32, margin, top - 62, blue, spacing=1.6)
         y = top - 104
         if img:
-            ih = draw_image_fit(img, margin, y, inner_w * 0.44, 290)
+            ih = draw_image_fit(img, margin, y, inner_w * 0.44, 195 if landscape else 290)
         else:
             ih = 0
-        _cert_gold_text(pdf, title, "Great Vibes", 42, margin + inner_w * 0.22, y - ih - 44, "center")
+        _cert_gold_text(pdf, title, "Great Vibes", 36 if landscape else 42, margin + inner_w * 0.22, y - ih - (34 if landscape else 44), "center")
         field_rows(margin + inner_w * 0.52, y - 8, inner_w * 0.48, [
             (txt("labelArtist", "Artist"), artist),
             ("Location", place or "—"),
@@ -2169,10 +2170,10 @@ def _export_certificate_reference(cfg, template):
             (txt("labelDimensions", "Dimensions"), txt("dimensions", "—")),
             (txt("labelEdition", "Edition"), edition),
         ])
-        wrapped(statement, serif, 14.5, margin, 238, inner_w, 20)
-        sign_block(margin, 176, 190)
-        date_block(margin + 230, 176, 190)
-        qr_block(page_w - margin - 76, 122)
+        wrapped(statement, serif, 13.5 if landscape else 14.5, margin, 198 if landscape else 238, inner_w, 19 if landscape else 20)
+        sign_block(margin, 156 if landscape else 176, 190)
+        date_block(margin + 230, 156 if landscape else 176, 190)
+        qr_block(page_w - margin - 76, 102 if landscape else 122)
         copyright_line(52)
 
     else:
@@ -2211,56 +2212,64 @@ def _export_certificate_reference(cfg, template):
 
         y = top - 26
         if template in ("creme", "beige"):
+            caps_size = 33 if landscape else 40
             if template == "creme":
-                _cert_gold_text(pdf, "CERTIFICATE", "Cinzel", 40, page_w / 2, y - 18, "center")
+                _cert_gold_text(pdf, "CERTIFICATE", "Cinzel", caps_size, page_w / 2, y - 16, "center")
             else:
-                draw("CERTIFICATE", cinzel, 40, page_w / 2, y - 18, ink, "center", spacing=7)
-            draw("of Authenticity", script, 50, page_w / 2, y - 72, ink, "center")
-            y -= 104
+                draw("CERTIFICATE", cinzel, caps_size, page_w / 2, y - 16, ink, "center", spacing=7)
+            draw("of Authenticity", script, 42 if landscape else 50, page_w / 2, y - (60 if landscape else 72), ink, "center")
+            y -= 86 if landscape else 104
         elif template in ("ornate", "floral"):
-            draw(heading, script, 56, page_w / 2, y - 34, ink, "center")
-            y -= 76
+            draw(heading, script, 46 if landscape else 56, page_w / 2, y - 30, ink, "center")
+            y -= 62 if landscape else 76
         elif template == "vintage":
-            _cert_gold_text(pdf, heading, "Great Vibes", 54, page_w / 2, y - 34, "center")
-            y -= 76
+            _cert_gold_text(pdf, heading, "Great Vibes", 44 if landscape else 54, page_w / 2, y - 30, "center")
+            y -= 62 if landscape else 76
         else:  # baroque, cadre
+            head_size = 29 if landscape else 34
             if template == "baroque":
-                _cert_gold_text(pdf, heading.upper(), "Cinzel", 34, page_w / 2, y - 26, "center")
+                _cert_gold_text(pdf, heading.upper(), "Cinzel", head_size, page_w / 2, y - 24, "center")
             else:
-                draw(heading, playfair, 34, page_w / 2, y - 26, ink, "center")
-            y -= 58
+                draw(heading, playfair, head_size, page_w / 2, y - 24, ink, "center")
+            y -= 48 if landscape else 58
         if subheading:
             draw(subheading, sans, 11, page_w / 2, y, gold if template == "baroque" else muted, "center", spacing=4.2)
             y -= 26
-        y = wrapped(statement, serif, 14.5, page_w / 2, y - 4, inner_w * 0.92, 20, ink, "center")
-        y -= 22
+        y = wrapped(statement, serif, 13.5 if landscape else 14.5, page_w / 2, y - 4, inner_w * 0.92, 18 if landscape else 20, ink, "center")
+        y -= 16 if landscape else 22
         grid_top = y
+        img_h = 0
         if img:
             if template == "floral":
-                draw_image_fit(img, margin + inner_w * 0.62, grid_top, inner_w * 0.38, min(280, page_h * 0.30))
-                fy = field_rows(margin, grid_top - 8, inner_w * 0.56, fields, underlined=True)
+                img_h = draw_image_fit(img, margin + inner_w * 0.62, grid_top, inner_w * 0.38, min(280, page_h * (0.26 if landscape else 0.30)))
+                fy = field_rows(margin, grid_top - 8, inner_w * 0.56, fields, underlined=True, size=12.5 if landscape else 13.5)
             else:
-                draw_image_fit(img, margin, grid_top, inner_w * 0.34, min(280, page_h * 0.30))
-                fy = field_rows(margin + inner_w * 0.4, grid_top - 8, inner_w * 0.6, fields, underlined=True)
+                img_h = draw_image_fit(img, margin, grid_top, inner_w * 0.34, min(280, page_h * (0.26 if landscape else 0.30)))
+                fy = field_rows(margin + inner_w * 0.4, grid_top - 8, inner_w * 0.6, fields, underlined=True, size=12.5 if landscape else 13.5)
         else:
-            fy = field_rows(margin + inner_w * 0.14, grid_top - 8, inner_w * 0.72, fields, underlined=True)
-        y = 224
+            fy = field_rows(margin + inner_w * 0.14, grid_top - 8, inner_w * 0.72, fields, underlined=True, size=12.5 if landscape else 13.5)
+        # Special instructions sit below BOTH the image and the fields,
+        # never at a fixed height that overlaps them in landscape.
+        y = min(fy, grid_top - img_h) - 16 if landscape else 224
         special = txt("specialInstructions")
         if special:
-            y = wrapped(f"Special Instructions: {special}", serif_i, 13, margin, y, inner_w, 18)
-            y -= 10
+            y = wrapped(f"Special Instructions: {special}", serif_i, 12 if landscape else 13, margin, y, inner_w, 16 if landscape else 18)
+            y -= 8 if landscape else 10
         if template == "beige":
+            foot_y = 156 if landscape else 178
             draw(f"Certified this {pretty.split(' ')[0]} Day of {' '.join(pretty.split(' ')[1:])}" + (f", in {place}" if place else ""),
-                 serif, 14.5, margin, 178)
-            sign_block(page_w - margin - 300, 178, 190)
-            qr_block(page_w - margin - 76, 122)
+                 serif, 14.5, margin, foot_y)
+            sign_block(page_w - margin - 300, foot_y, 190)
+            qr_block(page_w - margin - 76, 100 if landscape else 122)
         else:
-            sign_block(margin, 168, 190)
+            foot_y = 148 if landscape else 168
+            sign_block(margin, foot_y, 190)
+            date_block(margin + 220, foot_y, 170)
             if txt("studioName"):
-                draw(txt("studioName"), script, 30, page_w / 2, 172, ink, "center")
-            date_block(margin + 230, 168, 170)
-            qr_block(page_w - margin - 76, 114)
-        copyright_line(56)
+                # Right of the date block, clear of it and of the QR.
+                draw(txt("studioName"), script, 26 if landscape else 30, page_w * 0.63, foot_y + 4, ink, "center")
+            qr_block(page_w - margin - 76, 94 if landscape else 114)
+        copyright_line(48 if landscape else 56)
 
     pdf.showPage()
     pdf.save()
@@ -2282,7 +2291,7 @@ def export_certificate_pdf(cfg):
     gold = accent if cfg.get("blackAccent", True) else ink
     dark = template == "noir"
     border = str(cfg.get("border", "double"))
-    margin = 54.0
+    margin = 44.0 if landscape else 54.0
     inner_w = page_w - margin * 2
 
     output = BytesIO()
@@ -2326,7 +2335,7 @@ def export_certificate_pdf(cfg):
             path.close()
             pdf.drawPath(path, fill=1, stroke=0)
 
-    y = page_h - margin - 34
+    y = page_h - margin - (26 if landscape else 34)
     if ornament == "band":
         y = page_h - 92
     x0 = margin if align == "left" else 0
@@ -2367,7 +2376,7 @@ def export_certificate_pdf(cfg):
     # -- kicker ------------------------------------------------------------
     kicker_color = "#f5f2eb" if ornament == "band" else gold
     text_line(str(cfg.get("headingText") or "Certificate of Authenticity").upper(), "Helvetica-Bold", 11, y, kicker_color, kicker_spacing)
-    y -= 26
+    y -= 20 if landscape else 26
 
     # -- artwork image ------------------------------------------------------
     image_url = str(cfg.get("imageUrl") or "")
@@ -2376,22 +2385,23 @@ def export_certificate_pdf(cfg):
         try:
             image = fetch_image(image_url).convert("RGB")
             max_w = inner_w if template == "gallery" else min(inner_w, 340)
-            max_h = 210 if template == "gallery" else 150
+            max_h = (130 if landscape else 210) if template == "gallery" else (102 if landscape else 150)
             scale = min(max_w / image.width, max_h / image.height, 1)
             iw, ih = image.width * scale, image.height * scale
             ix = (page_w - iw) / 2 if align == "center" else x0
             pdf.drawImage(ImageReader(image), ix, y - ih, iw, ih, mask="auto")
-            y -= ih + 22
+            y -= ih + (16 if landscape else 22)
         except Exception:
             pass
 
     # -- title + artist ------------------------------------------------------
+    title_size = 25 if landscape else title_size
     for line in _wrap(cfg.get("title") or "Untitled", "Times-Bold", title_size, inner_w, pdf):
         text_line(line, "Times-Bold", title_size, y)
         y -= title_size + 6
     y -= 2
     text_line(str(cfg.get("artist", "")), "Helvetica", 13, y, muted)
-    y -= 34
+    y -= 26 if landscape else 34
 
     # -- details --------------------------------------------------------------
     edition_n = str(cfg.get("editionNumber", "1") or "1").strip()
@@ -2408,6 +2418,21 @@ def export_certificate_pdf(cfg):
     pdf.setLineWidth(0.7)
     if align == "center":
         pdf.line(page_w / 2 - 60, y + 12, page_w / 2 + 60, y + 12)
+    if landscape:
+        # Two columns: a single stacked column overflows the short
+        # landscape page and collides with the signature block.
+        col_w = inner_w / 2
+        for i, (label, value) in enumerate(rows):
+            cx = margin + (i % 2) * col_w + col_w / 2
+            ry = y - (i // 2) * 30
+            pdf.setFont("Helvetica-Bold", 9)
+            pdf.setFillColor(HexColor(muted))
+            pdf.drawCentredString(cx, ry, label.upper())
+            pdf.setFont("Helvetica", 11)
+            pdf.setFillColor(HexColor(ink))
+            pdf.drawCentredString(cx, ry - 15, value)
+        y -= ((len(rows) + 1) // 2) * 30
+        rows = []
     for label, value in rows:
         pdf.setFont("Helvetica-Bold", 9)
         pdf.setFillColor(HexColor(muted))
@@ -2431,7 +2456,7 @@ def export_certificate_pdf(cfg):
             pdf.line(x0, y + 6, x0 + inner_w, y + 6)
 
     # -- certification paragraph ----------------------------------------------
-    y -= 8
+    y -= 4 if landscape else 8
     issue = str(cfg.get("issueDate") or "")
     try:
         from datetime import date as _date
@@ -2447,10 +2472,10 @@ def export_certificate_pdf(cfg):
     )
     for line in _wrap(statement, "Helvetica", 11, inner_w, pdf):
         text_line(line, "Helvetica", 11, y)
-        y -= 17
+        y -= 15 if landscape else 17
 
     # -- signature + stamp -----------------------------------------------------
-    y = max(y - 14, 150)
+    y = max(y - (10 if landscape else 14), 158 if landscape else 150)
     sig = str(cfg.get("signatureText") or "")
     if sig:
         text_line(sig, "Times-Italic", 22, y)
@@ -2476,13 +2501,13 @@ def export_certificate_pdf(cfg):
     # The note always starts at the page margin (never at x = 0, which
     # clipped it on centred templates) and wraps inside the space left
     # of the QR code, so no line runs under the code or past the edge.
-    qr_size = 84
+    qr_size = 76 if landscape else 84
     qr_gap = 16
     note_x = margin
     note_w = inner_w - qr_size - qr_gap
     note = str(cfg.get("verificationNote") or "")
     note_lines = _wrap(note, "Helvetica", 8.5, note_w, pdf)
-    ny = 108
+    ny = 100 if landscape else 108
     for line in note_lines[:4]:
         pdf.setFont("Helvetica", 8.5)
         pdf.setFillColor(HexColor(muted))
@@ -2514,10 +2539,11 @@ def export_certificate_pdf(cfg):
         # margin - 18): code from y 60, caption baseline at 52, so the
         # caption is never cut off at the bottom of the page.
         qr_x = page_w - margin - qr_size
-        pdf.drawImage(ImageReader(qr_img), qr_x, 60, qr_size, qr_size, mask="auto")
+        qr_y = 54 if landscape else 60
+        pdf.drawImage(ImageReader(qr_img), qr_x, qr_y, qr_size, qr_size, mask="auto")
         pdf.setFont("Helvetica", 8)
         pdf.setFillColor(HexColor(muted))
-        pdf.drawCentredString(qr_x + qr_size / 2, 52, str(cfg.get("qrCaption") or "Scan to verify"))
+        pdf.drawCentredString(qr_x + qr_size / 2, qr_y - 8, str(cfg.get("qrCaption") or "Scan to verify"))
     except Exception:
         pass
 

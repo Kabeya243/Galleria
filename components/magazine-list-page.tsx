@@ -65,10 +65,17 @@ function Meta({
   );
 }
 
+export type MagazineViewer = {
+  signedIn: boolean;
+  canManageMagazine: boolean;
+};
+
 export default function MagazineListPage({
   articles,
+  viewer,
 }: {
   articles: SerializedMagazineArticle[];
+  viewer: MagazineViewer;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -86,7 +93,12 @@ export default function MagazineListPage({
             { href: "/feed", label: t("nav", "feed") },
             { href: "/magazine", label: t("nav", "magazine") },
             { href: "/open-call", label: t("openCall", "heroTitle") },
-            { href: "/login", label: t("explore", "signIn"), primary: true },
+            ...(viewer.canManageMagazine
+              ? [{ href: "/admin/magazine", label: "Write / Edit articles" }]
+              : []),
+            viewer.signedIn
+              ? { href: "/", label: t("nav", "dashboard"), primary: true }
+              : { href: "/login", label: t("explore", "signIn"), primary: true },
           ]}
         />
       </header>

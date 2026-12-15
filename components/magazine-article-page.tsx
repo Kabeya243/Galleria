@@ -31,10 +31,12 @@ export default function MagazineArticlePage({
   article,
   bodyHtml,
   more,
+  viewer,
 }: {
   article: SerializedMagazineArticle;
   bodyHtml: string;
   more: SerializedMagazineArticle[];
+  viewer: { signedIn: boolean; canManageMagazine: boolean };
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -68,7 +70,12 @@ export default function MagazineArticlePage({
             { href: "/feed", label: t("nav", "feed") },
             { href: "/magazine", label: t("nav", "magazine") },
             { href: "/open-call", label: t("openCall", "heroTitle") },
-            { href: "/login", label: t("explore", "signIn"), primary: true },
+            ...(viewer.canManageMagazine
+              ? [{ href: "/admin/magazine", label: "Write / Edit articles" }]
+              : []),
+            viewer.signedIn
+              ? { href: "/", label: t("nav", "dashboard"), primary: true }
+              : { href: "/login", label: t("explore", "signIn"), primary: true },
           ]}
         />
       </header>
@@ -77,6 +84,11 @@ export default function MagazineArticlePage({
         <Link href="/magazine" className={styles.backLink}>
           <ArrowLeft size={14} /> {t("magazine", "backToMagazine")}
         </Link>
+        {viewer.canManageMagazine && (
+          <Link href={`/admin/magazine/${article.id}`} className={styles.backLink}>
+            Edit this article
+          </Link>
+        )}
 
         <header className={styles.articleHeader}>
           <p className={styles.articleEyebrow}>{t("magazine", "eyebrow")}</p>

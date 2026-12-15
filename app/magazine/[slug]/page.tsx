@@ -10,6 +10,8 @@ import {
   serializeMagazineArticle,
 } from "@/lib/magazine";
 import { readVisitContext } from "@/lib/visits";
+import { getCurrentUser } from "@/lib/auth";
+import { getAdminAccess, hasAdminPermission } from "@/lib/admin";
 
 // Public magazine article: /magazine/[slug]. No sign-in. Reading it
 // counts one view for this visitor for today (anonymous visitorKey
@@ -50,6 +52,8 @@ export default async function MagazineArticleRoute({
   const ctx = await readVisitContext();
   await recordMagazineView(article.id, ctx.visitorKey);
   const fresh = await getPublishedArticleBySlug(slug);
+  const user = await getCurrentUser();
+  const access = await getAdminAccess(user);
   const bodyHtml = renderMarkdown(article.content);
   const more = await getMorePublishedArticles(article.id, 3);
   return (
@@ -59,6 +63,10 @@ export default async function MagazineArticleRoute({
         article={serializeMagazineArticle(fresh ?? article)}
         bodyHtml={bodyHtml}
         more={more}
+        viewer={{
+          signedIn: Boolean(user),
+          canManageMagazine: hasAdminPermission(access, "magazine.manage"),
+        }}
       />
     </>
   );

@@ -1903,7 +1903,7 @@ def _cert_gold_frame(pdf, x, y, w, h, width=7):
 def _export_certificate_reference(cfg, template):
     _register_fonts()
     paper = str(cfg.get("paperSize", "A4")).upper()
-    landscape = str(cfg.get("orientation", "portrait")) == "landscape"
+    landscape = str(cfg.get("orientation", "landscape")) == "landscape"
     page_w, page_h = (841.89, 595.27) if paper == "A4" and landscape else (595.27, 841.89) if paper == "A4" else (792.0, 612.0) if landscape else (612.0, 792.0)
     ink = "#17352c" if template == "split" else "#22252b" if template == "dechire" else "#2b2620"
     muted = "#6b6558"
@@ -2281,7 +2281,7 @@ def export_certificate_pdf(cfg):
         return _export_certificate_reference(cfg, str(cfg.get("template")))
     _register_fonts()
     paper = str(cfg.get("paperSize", "A4")).upper()
-    landscape = str(cfg.get("orientation", "portrait")) == "landscape"
+    landscape = str(cfg.get("orientation", "landscape")) == "landscape"
     page_w, page_h = (841.89, 595.27) if paper == "A4" and landscape else (595.27, 841.89) if paper == "A4" else (792.0, 612.0) if landscape else (612.0, 792.0)
     template = str(cfg.get("template", "classic"))
     align, kicker_spacing, title_size, ornament, paper_bg, ink, muted, accent = _CERT_TEMPLATES.get(template, _CERT_TEMPLATES["classic"])

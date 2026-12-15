@@ -244,7 +244,7 @@ function configForArtwork(artwork: CertificateArtwork, artistName: string): Cert
     certificateId: generateCertificateId(),
     template: "classic",
     paperSize: "A4",
-    orientation: "portrait",
+    orientation: "landscape",
     border: "double",
     blackAccent: true,
     showImage: true,
@@ -276,7 +276,7 @@ function configForBlank(artistName: string): CertificateConfig {
     certificateId: generateCertificateId(),
     template: "classic",
     paperSize: "A4",
-    orientation: "portrait",
+    orientation: "landscape",
     border: "double",
     blackAccent: true,
     showImage: true,
@@ -290,7 +290,7 @@ function configFromSaved(data: Record<string, unknown>, fallback: CertificateCon
   // Guard the enums against stale / hand-edited rows.
   if (!TEMPLATE_IDS.includes(merged.template)) merged.template = "classic";
   if (!["A4", "Letter"].includes(merged.paperSize)) merged.paperSize = "A4";
-  if (!["portrait", "landscape"].includes(merged.orientation)) merged.orientation = "portrait";
+  if (!["portrait", "landscape"].includes(merged.orientation)) merged.orientation = "landscape";
   if (!["none", "single", "double", "black"].includes(merged.border)) merged.border = "double";
   if (typeof merged.priceUsd !== "string") merged.priceUsd = "";
   // Certificates issued before the online verification service carry

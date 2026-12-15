@@ -339,25 +339,47 @@ class GeminiProvider implements AiProvider {
         parts.push({ inlineData: { mimeType: options.image.mimeType, data: options.image.base64 } });
       }
       parts.push({ text: userText });
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": key,
-          },
-          body: JSON.stringify({
-            ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
-            contents: [{ role: "user", parts }],
-            generationConfig: {
-              temperature: options?.temperature ?? 0.7,
-              maxOutputTokens: options?.maxTokens ?? 800,
+      // Gemini 3.x thinks by default and the thinking tokens are billed
+      // against maxOutputTokens: with the tools' 400-800 token budgets
+      // the model spent ~760 tokens thinking and returned truncated
+      // JSON (finishReason MAX_TOKENS), so every text tool failed.
+      // Minimal thinking plus a floor on the output budget fixes it
+      // (verified 15 Dec 2026: complete JSON in ~14s instead of a
+      // truncated answer in ~29s).
+      const maxOutputTokens = Math.min(4096, Math.max(options?.maxTokens ?? 800, 1600));
+      const callGemini = (withThinkingConfig: boolean) =>
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": key,
             },
-          }),
-          signal,
-        },
-      );
+            body: JSON.stringify({
+              ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+              contents: [{ role: "user", parts }],
+              generationConfig: {
+                temperature: options?.temperature ?? 0.7,
+                maxOutputTokens,
+                ...(withThinkingConfig
+                  ? { thinkingConfig: { thinkingLevel: "minimal" } }
+                  : {}),
+              },
+            }),
+            signal,
+          },
+        );
+      let res = await callGemini(true);
+      // A model that rejects thinkingConfig (older GEMINI_MODEL) gets
+      // one retry without it; a transient 503 (free tier deprioritised
+      // under load) gets one retry after a short pause.
+      if (res.status === 400) {
+        res = await callGemini(false);
+      } else if (res.status === 503) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        res = await callGemini(true);
+      }
       if (!res.ok) {
         const detail = await res.text().catch(() => "");
         throw new Error(`Provider request failed (${res.status}). ${detail.slice(0, 200)}`);

@@ -54,6 +54,27 @@ const playfair = localFont({
 // Manrope (redesign shell + dashboard, Phase 1): the UI sans of the
 // new design, self-hosted like the other fonts. Only the redesign
 // components use this variable, so the rest of the site is untouched.
+// Certificate Studio reference designs (15 Dec 2026): script, capital
+// serif and old-style serif for the certificate sheets, self-hosted
+// like the other fonts. The Google Fonts @import first used for these
+// was dropped by the CSS bundler, so the designs fell back to serif.
+const greatVibes = localFont({
+  src: "./fonts/great-vibes.woff2",
+  variable: "--font-script",
+  weight: "400",
+});
+const cinzel = localFont({
+  src: "./fonts/cinzel-variable.woff2",
+  variable: "--font-cinzel",
+  weight: "400 700",
+});
+const cormorant = localFont({
+  src: [
+    { path: "./fonts/cormorant-garamond-variable.woff2", weight: "400 700", style: "normal" },
+    { path: "./fonts/cormorant-garamond-italic-variable.woff2", weight: "400 700", style: "italic" },
+  ],
+  variable: "--font-cormorant",
+});
 const manrope = localFont({
   src: "./fonts/manrope-variable.woff2",
   variable: "--font-redesign",
@@ -130,7 +151,7 @@ export default async function RootLayout({
     signedIn = false;
   }
   return (
-    <html lang="en" translate="no" className={`${fraunces.variable} ${dmSans.variable} ${playfair.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html lang="en" translate="no" className={`${fraunces.variable} ${dmSans.variable} ${playfair.variable} ${manrope.variable} ${greatVibes.variable} ${cinzel.variable} ${cormorant.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <SiteWatermark />

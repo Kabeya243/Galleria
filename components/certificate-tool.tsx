@@ -686,8 +686,9 @@ function CertificateSheet({
           ? `4px double ${frameColor}`
           : `1px solid ${frameColor}`;
   const sheetStyle: React.CSSProperties = {
-    maxWidth: isLandscape ? 960 : 720,
-    width: "100%",
+    maxWidth: "none",
+    flex: "none",
+    width: isLandscape ? 960 : 720,
     margin: "0 auto",
     padding: "clamp(22px, 5vw, 52px) clamp(20px, 6vw, 56px)",
     border: borderStyle,
@@ -1121,7 +1122,9 @@ export default function CertificateTool({
       margin: 1,
       color: { dark: INK, light: "#ffffff" },
     }).catch(() => setQrError(true));
-  }, [payload]);
+    // cfg.template: switching design remounts the canvas node, so the
+    // QR must be redrawn even though the payload is unchanged.
+  }, [payload, cfg?.template]);
 
   // Fit the whole sheet inside the sticky workspace on desktop: the
   // sheet is scaled to fit BOTH the available width AND the viewport
@@ -1138,14 +1141,17 @@ export default function CertificateTool({
     const workspace = workspaceRef.current;
     if (!scaler || !sheet || !workspace) return;
     const measure = () => {
-      if (!window.matchMedia("(min-width: 901px)").matches) {
-        setSheetScale(1);
-        setSheetHeight(0);
-        return;
-      }
       const naturalW = sheet.offsetWidth;
       const naturalH = sheet.offsetHeight;
       const availW = scaler.clientWidth;
+      if (!window.matchMedia("(min-width: 901px)").matches) {
+        // Mobile: shrink the fixed-width sheet to the column width so
+        // the whole certificate is visible instead of clipped.
+        if (!naturalW || !naturalH || !availW) return;
+        setSheetHeight(naturalH);
+        setSheetScale(Math.min(1, availW / naturalW));
+        return;
+      }
       const hintH = hintRef.current ? hintRef.current.offsetHeight : 0;
       // App topbar (~65), sticky offset (16), workspace padding (18 top
       // + 18 bottom), the grid gap (14), the scaler's bottom padding

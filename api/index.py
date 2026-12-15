@@ -1800,7 +1800,476 @@ def _wrap(text, font, size, max_width, pdf):
     return lines or [""]
 
 
+# ---------------------------------------------------------------- reference designs PDF
+# Eleven layouts reproduced from Kabeya's references (15 Dec 2026), every
+# text editable in the studio, QR code in each, gold foil effect on the
+# ornamental frames / cream minimal / vintage (metallic gradient text and
+# frames, not flat yellow). Classic Gold and Atelier Noir keep the
+# original renderer below, untouched.
+
+_CERT_NEW_TEMPLATES = {
+    "split", "ornate", "floral", "baroque", "creme", "beige",
+    "papier", "vintage", "cadre", "edition", "dechire",
+}
+
+_CERT_BG = {
+    "split": "#ffffff", "ornate": "#fdfcf8", "floral": "#fefefb",
+    "baroque": "#fffdf6", "creme": "#fbf8f1", "beige": "#f6f1e7",
+    "papier": "#f7f4ec", "vintage": "#f3ead8", "cadre": "#f8f3e9",
+    "edition": "#ffffff", "dechire": "#ffffff",
+}
+
+
+def _cert_font(family, bold=False, italic=False):
+    """ReportLab font name for a Google family, Times/Helvetica fallback."""
+    _register_fonts()
+    path = None
+    try:
+        path = _download_google_font(family, bold, italic)
+    except Exception:
+        path = None
+    if path:
+        name = f"Cert-{family}-{'B' if bold else ''}{'I' if italic else ''}".replace(" ", "")
+        try:
+            pdfmetrics.getFont(name)
+            return name
+        except KeyError:
+            pass
+        try:
+            pdfmetrics.registerFont(TTFont(name, str(path)))
+            return name
+        except Exception:
+            pass
+    return _fallback_pdf_font(family.strip().lower(), bold, italic)
+
+
+def _cert_gold_text(pdf, text, family, size, x, y, align="left"):
+    """Metallic gold foil text: gradient clipped through the glyphs."""
+    try:
+        from PIL import Image as PILImage, ImageDraw as PILDraw, ImageFont as PILFont
+
+        path = _download_google_font(family, False, False)
+        if not path:
+            raise ValueError("no font file")
+        scale = 4
+        font = PILFont.truetype(str(path), int(size * scale))
+        probe = PILDraw.Draw(PILImage.new("RGBA", (10, 10)))
+        bbox = probe.textbbox((0, 0), text, font=font)
+        w = max(1, bbox[2] - bbox[0])
+        h = max(1, bbox[3] - bbox[1])
+        mask = PILImage.new("L", (w, h), 0)
+        PILDraw.Draw(mask).text((-bbox[0], -bbox[1]), text, font=font, fill=255)
+        stops = [(0.0, (138, 106, 42)), (0.25, (201, 162, 39)), (0.45, (243, 221, 143)),
+                 (0.62, (176, 141, 62)), (0.8, (232, 201, 106)), (1.0, (138, 106, 42))]
+        grad = PILImage.new("RGB", (w, h))
+        px = grad.load()
+        for ix in range(w):
+            t = ix / max(1, w - 1)
+            for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+                if t0 <= t <= t1:
+                    f = (t - t0) / max(1e-6, t1 - t0)
+                    col = tuple(int(c0[i] + (c1[i] - c0[i]) * f) for i in range(3))
+                    break
+            for iy in range(h):
+                px[ix, iy] = col
+        img = PILImage.new("RGBA", (w, h), (0, 0, 0, 0))
+        img.paste(grad, (0, 0), mask)
+        dw, dh = w / scale, h / scale
+        dx = x - dw / 2 if align == "center" else x - dw if align == "right" else x
+        pdf.drawImage(ImageReader(img), dx, y - dh * 0.22, dw, dh, mask="auto")
+        return dw
+    except Exception:
+        font = _cert_font(family)
+        pdf.setFont(font, size)
+        pdf.setFillColor(HexColor("#b08d3e"))
+        if align == "center":
+            pdf.drawCentredString(x, y, text)
+        elif align == "right":
+            pdf.drawRightString(x, y, text)
+        else:
+            pdf.drawString(x, y, text)
+        return pdf.stringWidth(text, font, size)
+
+
+def _cert_gold_frame(pdf, x, y, w, h, width=7):
+    """Gold foil frame: layered metallic strokes."""
+    for i, col in enumerate(("#8a6a2a", "#e8c96a", "#b08d3e", "#f3dd8f", "#8a6a2a")):
+        pdf.setStrokeColor(HexColor(col))
+        pdf.setLineWidth(width / 5)
+        inset = i * (width / 5)
+        pdf.rect(x + inset, y + inset, w - inset * 2, h - inset * 2, fill=0, stroke=1)
+
+
+def _export_certificate_reference(cfg, template):
+    _register_fonts()
+    paper = str(cfg.get("paperSize", "A4")).upper()
+    landscape = str(cfg.get("orientation", "portrait")) == "landscape"
+    page_w, page_h = (841.89, 595.27) if paper == "A4" and landscape else (595.27, 841.89) if paper == "A4" else (792.0, 612.0) if landscape else (612.0, 792.0)
+    ink = "#17352c" if template == "split" else "#22252b" if template == "dechire" else "#2b2620"
+    muted = "#6b6558"
+    gold = "#b08d3e"
+    margin = 46.0
+    inner_w = page_w - margin * 2
+
+    def txt(key, default=""):
+        value = str(cfg.get(key) or "").strip()
+        return value or default
+
+    heading = txt("headingText", "Certificate of Authenticity")
+    subheading = txt("subheadingText")
+    title = txt("title", "Untitled")
+    artist = txt("artist")
+    issue = str(cfg.get("issueDate") or "")
+    try:
+        from datetime import date as _date
+
+        parts = issue.split("-")
+        pretty = _date(int(parts[0]), int(parts[1]), int(parts[2])).strftime("%d %B %Y") if len(parts) == 3 else issue
+    except Exception:
+        pretty = issue
+    place = txt("place")
+    edition_n = txt("editionNumber", "1")
+    edition_size = txt("editionSize", "1")
+    edition = txt("editionText") or (f"{edition_n} / 1: unique work" if edition_size == "1" else f"No. {edition_n} of {edition_size}")
+    statement = txt("statementText") or (
+        f"This document certifies that the work described above is an original work by {artist}, "
+        f"issued {f'in {place} ' if place else ''}on {pretty}."
+    )
+    fields = [
+        (txt("labelTitle", "Title of the Artwork"), title),
+        (txt("labelArtist", "Artist"), artist),
+        (txt("labelMedium", "Medium / Materials"), txt("medium", "—")),
+        (txt("labelDimensions", "Dimensions"), txt("dimensions", "—")),
+        (txt("labelYear", "Year Created"), txt("year", "—")),
+        (txt("labelEdition", "Edition"), edition),
+    ]
+    try:
+        price = float(cfg.get("priceUsd") or 0)
+    except (TypeError, ValueError):
+        price = 0
+    if price > 0:
+        fields.append((txt("labelPrice", "Price"), f"${price:,.0f}"))
+
+    serif = _cert_font("Cormorant Garamond")
+    serif_b = _cert_font("Cormorant Garamond", bold=True)
+    serif_i = _cert_font("Cormorant Garamond", italic=True)
+    script = _cert_font("Great Vibes")
+    cinzel = _cert_font("Cinzel")
+    cinzel_b = _cert_font("Cinzel", bold=True)
+    playfair = _cert_font("Playfair Display")
+    sans = _cert_font("DM Sans")
+
+    output = BytesIO()
+    pdf = pdf_canvas.Canvas(output, pageCompression=1)
+    pdf.setPageSize((page_w, page_h))
+    pdf.setFillColor(HexColor(_CERT_BG.get(template, "#ffffff")))
+    pdf.rect(0, 0, page_w, page_h, fill=1, stroke=0)
+
+    def draw(text, font, size, x, y, color=ink, align="left", spacing=0.0):
+        pdf.setFont(font, size)
+        pdf.setFillColor(HexColor(color))
+        if spacing:
+            width = pdf.stringWidth(text, font, size) + spacing * max(0, len(text) - 1)
+            start = x - width / 2 if align == "center" else x - width if align == "right" else x
+            obj = pdf.beginText()
+            obj.setFont(font, size)
+            obj.setFillColor(HexColor(color))
+            obj.setCharSpace(spacing)
+            obj.setTextOrigin(start, y)
+            obj.textOut(text)
+            obj.setCharSpace(0)
+            pdf.drawText(obj)
+        elif align == "center":
+            pdf.drawCentredString(x, y, text)
+        elif align == "right":
+            pdf.drawRightString(x, y, text)
+        else:
+            pdf.drawString(x, y, text)
+
+    def wrapped(text, font, size, x, y, max_w, leading, color=ink, align="left"):
+        for line in _wrap(text, font, size, max_w, pdf):
+            draw(line, font, size, x, y, color, align)
+            y -= leading
+        return y
+
+    def image():
+        url = str(cfg.get("imageUrl") or "")
+        if not (cfg.get("showImage", True) and url):
+            return None
+        try:
+            return fetch_image(url).convert("RGB")
+        except Exception:
+            return None
+
+    img = image()
+
+    def draw_image_cover(im, x, y, w, h):
+        scale = max(w / im.width, h / im.height)
+        cw, ch = int(w / scale), int(h / scale)
+        left, top = (im.width - cw) // 2, (im.height - ch) // 2
+        pdf.drawImage(ImageReader(im.crop((left, top, left + cw, top + ch))), x, y, w, h, mask="auto")
+
+    def draw_image_fit(im, x, y_top, max_w, max_h, align="left"):
+        scale = min(max_w / im.width, max_h / im.height)
+        iw, ih = im.width * scale, im.height * scale
+        ix = x + (max_w - iw) / 2 if align == "center" else x
+        pdf.drawImage(ImageReader(im), ix, y_top - ih, iw, ih, mask="auto")
+        return ih
+
+    def field_rows(x, y, w, rows, underlined=False, ruled=False, size=13.5):
+        for label, value in rows:
+            draw(f"{label}:", serif_b, size, x, y)
+            label_w = pdf.stringWidth(f"{label}: ", serif_b, size)
+            lines = _wrap(value, serif, size, w - label_w, pdf)
+            draw(lines[0], serif, size, x + label_w, y)
+            y -= size + 7
+            for extra in lines[1:]:
+                draw(extra, serif, size, x + label_w, y)
+                y -= size + 7
+            if underlined or ruled:
+                pdf.setStrokeColor(HexColor("#b8ab8e" if underlined else "#c9c2b2"))
+                pdf.setLineWidth(0.6)
+                pdf.line(x + (label_w if underlined else 0), y + size + 2, x + w, y + size + 2)
+        return y
+
+    def sign_block(x, y, w):
+        sig = txt("signatureText")
+        if sig:
+            draw(sig, script, 30, x, y + 8)
+        pdf.setStrokeColor(HexColor(ink))
+        pdf.setLineWidth(0.7)
+        pdf.line(x, y, x + w, y)
+        draw(txt("signatureName"), serif_b, 13, x, y - 17)
+        draw(txt("signatureLabel", "Artist's Signature"), serif, 11.5, x, y - 32, muted)
+
+    def date_block(x, y, w):
+        draw(f"{place}, {pretty}" if place else pretty, serif, 13.5, x, y + 8)
+        pdf.setStrokeColor(HexColor(ink))
+        pdf.setLineWidth(0.7)
+        pdf.line(x, y, x + w, y)
+        draw(txt("dateLabel", "Date"), serif, 11.5, x, y - 17, muted)
+
+    def qr_block(x, y, size=76):
+        verify_url = str(cfg.get("verifyUrl") or "").strip()
+        payload = verify_url or f"Certificate of Authenticity {cfg.get('certificateId', '')}\n\"{title}\" by {artist}"
+        try:
+            import qrcode as qr_lib
+
+            qr = qr_lib.QRCode(border=1)
+            qr.add_data(payload)
+            qr.make()
+            qr_img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+            pdf.drawImage(ImageReader(qr_img), x, y, size, size, mask="auto")
+            draw(txt("qrCaption", "Scan to verify"), sans, 8.5, x + size / 2, y - 13, muted, "center")
+        except Exception:
+            pass
+
+    def verify_foot(y=118):
+        note_w = inner_w - 76 - 18
+        ny = y + 52
+        for line in _wrap(txt("verificationNote"), sans, 8.5, note_w, pdf)[:4]:
+            draw(line, sans, 8.5, margin, ny, muted)
+            ny -= 12
+        draw(f"{txt('labelCertId', 'Certificate ID')}: {cfg.get('certificateId', '')}", sans, 8.5, margin, ny)
+        qr_block(page_w - margin - 76, y - 24)
+
+    def copyright_line(y=44):
+        draw(f"{txt('copyrightText')} · {txt('labelCertId', 'Certificate ID')}: {cfg.get('certificateId', '')}",
+             serif_i, 11, page_w / 2, y, muted, "center")
+
+    top = page_h - margin
+
+    if template == "split":
+        panel_w = page_w * 0.42
+        pdf.setFillColor(HexColor("#17352c"))
+        pdf.rect(page_w - panel_w, 0, panel_w, page_h, fill=1, stroke=0)
+        if img:
+            draw_image_cover(img, page_w - panel_w, 0, panel_w, page_h)
+            pdf.saveState()
+            pdf.setFillColor(HexColor("#17352c"))
+            pdf.setFillAlpha(0.18)
+            pdf.rect(page_w - panel_w, 0, panel_w, page_h, fill=1, stroke=0)
+            pdf.restoreState()
+        last_word = heading.split(" ")[-1].upper()
+        draw(last_word, playfair, 40, page_w - panel_w + 26, top - 40, "#ffffff")
+        y = top - 70
+        for line in _wrap(heading.upper(), playfair, 44, page_w - panel_w - margin + 120, pdf):
+            draw(line, playfair, 44, margin, y, "#17352c")
+            y -= 50
+        y -= 12
+        y = wrapped(statement, serif, 15, margin, y, page_w - panel_w - margin * 1.6, 21)
+        y -= 18
+        y = field_rows(margin, y, page_w - panel_w - margin * 1.6, fields)
+        sign_block(margin, 186, 170)
+        date_block(margin + 200, 186, 170)
+        verify_foot(98)
+
+    elif template == "papier":
+        draw(heading, serif_i, 38, page_w - margin, top - 30, ink, "right")
+        y = top - 96
+        if img:
+            draw_image_fit(img, margin, y, inner_w * 0.42, 215)
+        wrapped(statement, serif, 13.5, margin, y - 238, inner_w * 0.42, 19)
+        fy = field_rows(margin + inner_w * 0.5, y - 6, inner_w * 0.5, fields, ruled=True)
+        cx, cy = page_w - margin - 44, fy - 58
+        pdf.setStrokeColor(HexColor(ink))
+        pdf.setLineWidth(1.2)
+        pdf.circle(cx, cy, 38, fill=0, stroke=1)
+        draw(f"{edition_n} / {edition_size}", serif_i, 22, cx, cy - 8, ink, "center")
+        sign_block(margin, 138, 190)
+        date_block(margin + 230, 138, 190)
+        qr_block(page_w - margin - 76, 88)
+        copyright_line(52)
+
+    elif template == "edition":
+        pdf.setStrokeColor(HexColor("#111111"))
+        pdf.setLineWidth(14)
+        pdf.rect(7, 7, page_w - 14, page_h - 14, fill=0, stroke=1)
+        draw(txt("studioName") or artist.upper(), cinzel, 13, margin, top - 16, ink, spacing=2.2)
+        draw(heading, playfair, 36, page_w - margin, top - 26, ink, "right")
+        y = top - 84
+        if img:
+            draw_image_fit(img, margin, y, inner_w * 0.42, 235)
+        sign_block(margin, 208, 190)
+        date_block(margin, 138, 190)
+        x = margin + inner_w * 0.5
+        draw(f"“{title}”", script, 44, x, y - 30)
+        draw(f"by {artist}", serif_i, 17, x, y - 62)
+        draw(f"{txt('labelEdition', 'Edition')} No. {edition_n} of {edition_size}", serif, 16, x, y - 94)
+        fy = field_rows(x, y - 132, inner_w * 0.5, [
+            (txt("labelMedium", "Medium / Materials"), txt("medium", "—")),
+            (txt("labelDimensions", "Dimensions"), txt("dimensions", "—")),
+            (txt("labelYear", "Year Created"), txt("year", "—")),
+            (txt("labelDetails", "Artwork Details"), statement),
+        ])
+        ny = 150
+        for line in _wrap(txt("verificationNote"), sans, 8.5, inner_w * 0.5 - 96, pdf)[:4]:
+            draw(line, sans, 8.5, x, ny, muted)
+            ny -= 12
+        draw(f"{txt('labelCertId', 'Certificate ID')}: {cfg.get('certificateId', '')}", sans, 8.5, x, ny)
+        qr_block(page_w - margin - 76, 96)
+        copyright_line(52)
+
+    elif template == "dechire":
+        blue = "#2456a6"
+        draw("◆", sans, 18, margin, top - 14, blue)
+        draw((txt("studioName") or artist).upper(), cinzel, 14, margin + 30, top - 14, ink, spacing=2.0)
+        draw(heading.upper(), cinzel_b, 32, margin, top - 62, blue, spacing=1.6)
+        y = top - 104
+        if img:
+            ih = draw_image_fit(img, margin, y, inner_w * 0.44, 290)
+        else:
+            ih = 0
+        _cert_gold_text(pdf, title, "Great Vibes", 42, margin + inner_w * 0.22, y - ih - 44, "center")
+        field_rows(margin + inner_w * 0.52, y - 8, inner_w * 0.48, [
+            (txt("labelArtist", "Artist"), artist),
+            ("Location", place or "—"),
+            (txt("labelYear", "Year Created"), txt("year", "—")),
+            (txt("labelMedium", "Medium / Materials"), txt("medium", "—")),
+            (txt("labelDimensions", "Dimensions"), txt("dimensions", "—")),
+            (txt("labelEdition", "Edition"), edition),
+        ])
+        wrapped(statement, serif, 14.5, margin, 238, inner_w, 20)
+        sign_block(margin, 176, 190)
+        date_block(margin + 230, 176, 190)
+        qr_block(page_w - margin - 76, 122)
+        copyright_line(52)
+
+    else:
+        # Framed family: ornate, floral, baroque, creme, beige, vintage, cadre.
+        if template in ("baroque", "vintage"):
+            _cert_gold_frame(pdf, 18, 18, page_w - 36, page_h - 36, width=9)
+        elif template == "floral":
+            pdf.setStrokeColor(HexColor("#a9b79b"))
+            pdf.setLineWidth(5)
+            pdf.rect(20, 20, page_w - 40, page_h - 40, fill=0, stroke=1)
+            pdf.setLineWidth(0.8)
+            pdf.rect(32, 32, page_w - 64, page_h - 64, fill=0, stroke=1)
+        elif template == "ornate":
+            pdf.setStrokeColor(HexColor("#9a8a6a"))
+            pdf.setLineWidth(2.4)
+            pdf.rect(20, 20, page_w - 40, page_h - 40, fill=0, stroke=1)
+            pdf.setLineWidth(0.7)
+            pdf.rect(30, 30, page_w - 60, page_h - 60, fill=0, stroke=1)
+        elif template == "creme":
+            pdf.setStrokeColor(HexColor("#d8c9a3"))
+            pdf.setLineWidth(0.9)
+            pdf.rect(22, 22, page_w - 44, page_h - 44, fill=0, stroke=1)
+            for cx, cy, sx, sy in ((22, page_h - 22, 1, -1), (page_w - 22, page_h - 22, -1, -1), (22, 22, 1, 1), (page_w - 22, 22, -1, 1)):
+                pdf.setStrokeColor(HexColor("#c2a15c"))
+                pdf.setLineWidth(2)
+                pdf.line(cx, cy, cx + 44 * sx, cy)
+                pdf.line(cx, cy, cx, cy + 44 * sy)
+                pdf.line(cx + 10 * sx, cy + 10 * sy, cx + 34 * sx, cy + 10 * sy)
+                pdf.line(cx + 10 * sx, cy + 10 * sy, cx + 10 * sx, cy + 34 * sy)
+        else:  # beige, cadre
+            pdf.setStrokeColor(HexColor("#b39b6d" if template == "beige" else "#9a8a6a"))
+            pdf.setLineWidth(0.9)
+            pdf.rect(22, 22, page_w - 44, page_h - 44, fill=0, stroke=1)
+            pdf.setLineWidth(0.5)
+            pdf.rect(30, 30, page_w - 60, page_h - 60, fill=0, stroke=1)
+
+        y = top - 26
+        if template in ("creme", "beige"):
+            if template == "creme":
+                _cert_gold_text(pdf, "CERTIFICATE", "Cinzel", 40, page_w / 2, y - 18, "center")
+            else:
+                draw("CERTIFICATE", cinzel, 40, page_w / 2, y - 18, ink, "center", spacing=7)
+            draw("of Authenticity", script, 50, page_w / 2, y - 72, ink, "center")
+            y -= 104
+        elif template in ("ornate", "floral"):
+            draw(heading, script, 56, page_w / 2, y - 34, ink, "center")
+            y -= 76
+        elif template == "vintage":
+            _cert_gold_text(pdf, heading, "Great Vibes", 54, page_w / 2, y - 34, "center")
+            y -= 76
+        else:  # baroque, cadre
+            if template == "baroque":
+                _cert_gold_text(pdf, heading.upper(), "Cinzel", 34, page_w / 2, y - 26, "center")
+            else:
+                draw(heading, playfair, 34, page_w / 2, y - 26, ink, "center")
+            y -= 58
+        if subheading:
+            draw(subheading, sans, 11, page_w / 2, y, gold if template == "baroque" else muted, "center", spacing=4.2)
+            y -= 26
+        y = wrapped(statement, serif, 14.5, page_w / 2, y - 4, inner_w * 0.92, 20, ink, "center")
+        y -= 22
+        grid_top = y
+        if img:
+            if template == "floral":
+                draw_image_fit(img, margin + inner_w * 0.62, grid_top, inner_w * 0.38, min(280, page_h * 0.30))
+                fy = field_rows(margin, grid_top - 8, inner_w * 0.56, fields, underlined=True)
+            else:
+                draw_image_fit(img, margin, grid_top, inner_w * 0.34, min(280, page_h * 0.30))
+                fy = field_rows(margin + inner_w * 0.4, grid_top - 8, inner_w * 0.6, fields, underlined=True)
+        else:
+            fy = field_rows(margin + inner_w * 0.14, grid_top - 8, inner_w * 0.72, fields, underlined=True)
+        y = 224
+        special = txt("specialInstructions")
+        if special:
+            y = wrapped(f"Special Instructions: {special}", serif_i, 13, margin, y, inner_w, 18)
+            y -= 10
+        if template == "beige":
+            draw(f"Certified this {pretty.split(' ')[0]} Day of {' '.join(pretty.split(' ')[1:])}" + (f", in {place}" if place else ""),
+                 serif, 14.5, margin, 178)
+            sign_block(page_w - margin - 300, 178, 190)
+            qr_block(page_w - margin - 76, 122)
+        else:
+            sign_block(margin, 168, 190)
+            if txt("studioName"):
+                draw(txt("studioName"), script, 30, page_w / 2, 172, ink, "center")
+            date_block(margin + 230, 168, 170)
+            qr_block(page_w - margin - 76, 114)
+        copyright_line(56)
+
+    pdf.showPage()
+    pdf.save()
+    return output.getvalue()
+
+
 def export_certificate_pdf(cfg):
+    if str(cfg.get("template", "classic")) in _CERT_NEW_TEMPLATES:
+        return _export_certificate_reference(cfg, str(cfg.get("template")))
     _register_fonts()
     paper = str(cfg.get("paperSize", "A4")).upper()
     landscape = str(cfg.get("orientation", "portrait")) == "landscape"
@@ -1897,7 +2366,7 @@ def export_certificate_pdf(cfg):
 
     # -- kicker ------------------------------------------------------------
     kicker_color = "#f5f2eb" if ornament == "band" else gold
-    text_line("CERTIFICATE OF AUTHENTICITY", "Helvetica-Bold", 11, y, kicker_color, kicker_spacing)
+    text_line(str(cfg.get("headingText") or "Certificate of Authenticity").upper(), "Helvetica-Bold", 11, y, kicker_color, kicker_spacing)
     y -= 26
 
     # -- artwork image ------------------------------------------------------
@@ -1929,11 +2398,11 @@ def export_certificate_pdf(cfg):
     edition_size = str(cfg.get("editionSize", "1") or "1").strip()
     edition = f"{edition_n} / 1 — unique work" if edition_size == "1" else f"No. {edition_n} of {edition_size}"
     rows = [
-        ("Medium", str(cfg.get("medium") or "—")),
-        ("Dimensions", str(cfg.get("dimensions") or "—")),
-        ("Year", str(cfg.get("year") or "—")),
-        ("Edition", edition),
-        ("Certificate ID", str(cfg.get("certificateId") or "—")),
+        (str(cfg.get("labelMedium") or "Medium"), str(cfg.get("medium") or "—")),
+        (str(cfg.get("labelDimensions") or "Dimensions"), str(cfg.get("dimensions") or "—")),
+        (str(cfg.get("labelYear") or "Year"), str(cfg.get("year") or "—")),
+        (str(cfg.get("labelEdition") or "Edition"), str(cfg.get("editionText") or edition)),
+        (str(cfg.get("labelCertId") or "Certificate ID"), str(cfg.get("certificateId") or "—")),
     ]
     pdf.setStrokeColor(HexColor(gold if ornament != "thin-rule" else ink))
     pdf.setLineWidth(0.7)
@@ -1972,7 +2441,7 @@ def export_certificate_pdf(cfg):
     except Exception:
         pretty = issue
     _place = str(cfg.get("place") or "").strip()
-    statement = (
+    statement = str(cfg.get("statementText") or "").strip() or (
         f"This document certifies that the work described above is an original work by "
         f"{cfg.get('artist', '')}, issued {f'in {_place} ' if _place else ''}on {pretty}."
     )
@@ -2021,7 +2490,7 @@ def export_certificate_pdf(cfg):
         ny -= 12
     pdf.setFont("Helvetica-Bold", 8.5)
     pdf.setFillColor(HexColor(ink))
-    pdf.drawString(note_x, ny, f"Certificate ID: {cfg.get('certificateId', '')}")
+    pdf.drawString(note_x, ny, f"{cfg.get('labelCertId') or 'Certificate ID'}: {cfg.get('certificateId', '')}")
 
     # QR code: it points to the public verification page for this
     # certificate (/verify?id=…), when the client sends its verifyUrl
@@ -2048,7 +2517,7 @@ def export_certificate_pdf(cfg):
         pdf.drawImage(ImageReader(qr_img), qr_x, 60, qr_size, qr_size, mask="auto")
         pdf.setFont("Helvetica", 8)
         pdf.setFillColor(HexColor(muted))
-        pdf.drawCentredString(qr_x + qr_size / 2, 52, "Scan to verify")
+        pdf.drawCentredString(qr_x + qr_size / 2, 52, str(cfg.get("qrCaption") or "Scan to verify"))
     except Exception:
         pass
 

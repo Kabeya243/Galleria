@@ -44,15 +44,18 @@ export type CertificateArtwork = {
 
 type TemplateId =
   | "classic"
-  | "minimal"
-  | "gallery"
-  | "heritage"
-  | "modern"
   | "noir"
-  | "deco"
-  | "monogram"
-  | "ledger"
-  | "ribbon";
+  | "split"
+  | "ornate"
+  | "floral"
+  | "baroque"
+  | "creme"
+  | "beige"
+  | "papier"
+  | "vintage"
+  | "cadre"
+  | "edition"
+  | "dechire";
 type PaperSize = "A4" | "Letter";
 type Orientation = "portrait" | "landscape";
 type BorderStyle = "none" | "single" | "double" | "black";
@@ -83,6 +86,29 @@ type CertificateConfig = {
   blackAccent: boolean;
   showImage: boolean;
   verificationNote: string;
+  // Every printed text is editable (Kabeya, 15 Dec 2026): heading,
+  // sub-heading, certification statement, field labels, special
+  // instructions, copyright line, signature/date labels, QR caption.
+  // Empty statement / edition text means the composed default is used.
+  headingText: string;
+  subheadingText: string;
+  statementText: string;
+  labelTitle: string;
+  labelArtist: string;
+  labelMedium: string;
+  labelDimensions: string;
+  labelYear: string;
+  labelEdition: string;
+  labelPrice: string;
+  labelCertId: string;
+  labelDetails: string;
+  specialInstructions: string;
+  copyrightText: string;
+  signatureLabel: string;
+  dateLabel: string;
+  qrCaption: string;
+  editionText: string;
+  studioName: string;
 };
 
 type SavedCertificate = {
@@ -114,15 +140,18 @@ type TemplateMeta = {
 
 const TEMPLATES: TemplateMeta[] = [
   { id: "classic", name: "Classic Gold", blurb: "Ivory paper, gold rules, centred and formal: the classic certificate, dressed for a gallery wall.", align: "center", bg: "#fbf7ee", ink: "#231f18", muted: "#8a7a55", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
-  { id: "minimal", name: "Minimal Ivory", blurb: "Quiet luxury: wide margins, small type, one gold hairline.", align: "left", bg: "#fdfbf6", ink: "#1f1d1a", muted: "#8a8172", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 26 },
-  { id: "gallery", name: "Gallery Ivory", blurb: "The work leads: large image, generous title, gallery label details on ivory.", align: "center", bg: "#fbf9f4", ink: "#1c1a17", muted: "#7a7264", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
-  { id: "heritage", name: "Heritage Gold", blurb: "Warm champagne paper, gold corner flourishes and a wax seal.", align: "center", bg: "#f7efdc", ink: "#2b2416", muted: "#7a6a45", accent: "#b08d3e", ornament: "corners", details: "stack", kickerSpacing: "0.3em", titleSize: 30 },
-  { id: "modern", name: "Modern Graphite", blurb: "Left aligned, black top bar, gold details in two columns: graphite and gold.", align: "left", bg: "#f6f3ec", ink: "#111111", muted: "#5c5648", accent: "#b08d3e", ornament: "topbar", details: "grid", kickerSpacing: "0.22em", titleSize: 32 },
   { id: "noir", name: "Atelier Noir", blurb: "Charcoal sheet, ivory type, gold rules: the certificate as a dark gallery wall.", align: "center", bg: "#141210", ink: "#f5f2eb", muted: "#c9b896", accent: "#c9a227", ornament: "none", details: "stack", kickerSpacing: "0.32em", titleSize: 30 },
-  { id: "deco", name: "Deco Gold", blurb: "Gold diamonds, wide letterspacing, double gold rule: geometry, not clutter.", align: "center", bg: "#fbf6ea", ink: "#221d12", muted: "#8a7a55", accent: "#b08d3e", ornament: "diamonds", details: "stack", kickerSpacing: "0.34em", titleSize: 30 },
-  { id: "monogram", name: "Monogram", blurb: "The artist's initial as a pale watermark behind the title, gold hairline frame.", align: "center", bg: "#fbf9f2", ink: "#1f1c16", muted: "#7a7264", accent: "#b08d3e", ornament: "watermark", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
-  { id: "ledger", name: "Ledger", blurb: "An archival ledger on cream paper: ruled lines, typewriter details, an ORIGINAL stamp.", align: "left", bg: "#f8f5ec", ink: "#2a261d", muted: "#6b6558", accent: "#b08d3e", ornament: "ruled", details: "stack", kickerSpacing: "0.12em", titleSize: 26 },
-  { id: "ribbon", name: "Ribbon Royal", blurb: "A gold band across the top and a seal: the certificate as an award.", align: "center", bg: "#fdfaf3", ink: "#1e1a14", muted: "#7a7264", accent: "#b08d3e", ornament: "band", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
+  { id: "split", name: "Atelier Split", blurb: "The artwork fills the right half, the great serif title overlaps it, the text lives on the left.", align: "left", bg: "#ffffff", ink: "#17352c", muted: "#5c6b64", accent: "#17352c", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "ornate", name: "Ornate Classic", blurb: "Ornamental frame, script title, the work and its details like a framed certificate.", align: "center", bg: "#fdfcf8", ink: "#2a2620", muted: "#7a7264", accent: "#9a8a6a", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "floral", name: "Floral Border", blurb: "Pale floral border, script title, fields on the left, the artwork on the right.", align: "left", bg: "#fefefb", ink: "#26241f", muted: "#7d8471", accent: "#a9b79b", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "baroque", name: "Baroque Gold", blurb: "Thick gold baroque border, capital serif title, image left and underlined fields right.", align: "center", bg: "#fffdf6", ink: "#2b2416", muted: "#8a7a55", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "creme", name: "Crème Minimal", blurb: "Cream paper, geometric gold corners, capitals and script, underlined fields.", align: "center", bg: "#fbf8f1", ink: "#33302a", muted: "#8a8172", accent: "#c2a15c", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
+  { id: "beige", name: "Beige Minimal", blurb: "Beige sheet, fine frame, small image, Certified this day of, signature.", align: "center", bg: "#f6f1e7", ink: "#2e2a24", muted: "#8a8172", accent: "#b39b6d", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
+  { id: "papier", name: "Papier Minimal", blurb: "Textured paper, italic title, fine ruled fields, edition number in a circle.", align: "left", bg: "#f7f4ec", ink: "#2a2620", muted: "#7a7264", accent: "#2a2620", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "vintage", name: "Vintage Parchment", blurb: "Parchment and brown ornate frame, old-style title, image and details.", align: "center", bg: "#f3ead8", ink: "#3a2c1c", muted: "#7a6a52", accent: "#8a6a3e", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "cadre", name: "Cadre Classique", blurb: "Beige classic, fine border with ornamental corners, image left, title and details right.", align: "center", bg: "#f8f3e9", ink: "#2e2a24", muted: "#7a7264", accent: "#9a8a6a", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "edition", name: "Édition Limitée", blurb: "Thick black border, serif title top right, script artwork title, edition number.", align: "left", bg: "#ffffff", ink: "#161616", muted: "#5c5648", accent: "#161616", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "dechire", name: "Papier Déchiré", blurb: "White torn-edge paper, blue capitals, gold script title, fields on the right.", align: "left", bg: "#ffffff", ink: "#22252b", muted: "#6b7280", accent: "#2456a6", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
 ];
 
 const TEMPLATE_IDS = TEMPLATES.map((item) => item.id) as TemplateId[];
@@ -172,6 +201,30 @@ function formatIssueDate(iso: string): string {
 // type the place by hand.
 const FALLBACK_PLACE = "";
 
+
+const TEXT_DEFAULTS = {
+  headingText: "Certificate of Authenticity",
+  subheadingText: "OF ORIGINAL ARTWORK",
+  statementText: "",
+  labelTitle: "Title of the Artwork",
+  labelArtist: "Artist",
+  labelMedium: "Medium / Materials",
+  labelDimensions: "Dimensions",
+  labelYear: "Year Created",
+  labelEdition: "Edition",
+  labelPrice: "Price",
+  labelCertId: "Certificate ID",
+  labelDetails: "Artwork Details",
+  specialInstructions:
+    "To preserve the artwork, avoid direct sunlight, high humidity and extreme temperatures. Clean gently with a dry, soft cloth if necessary. Handle with care.",
+  copyrightText: "All copyright and reproduction rights are reserved by the artist.",
+  signatureLabel: "Artist's Signature",
+  dateLabel: "Date",
+  qrCaption: "Scan to verify",
+  editionText: "",
+  studioName: "",
+};
+
 function configForArtwork(artwork: CertificateArtwork, artistName: string): CertificateConfig {
   return {
     artworkId: artwork.id,
@@ -196,6 +249,7 @@ function configForArtwork(artwork: CertificateArtwork, artistName: string): Cert
     blackAccent: true,
     showImage: true,
     verificationNote: DEFAULT_VERIFICATION_NOTE,
+    ...TEXT_DEFAULTS,
   };
 }
 
@@ -227,11 +281,12 @@ function configForBlank(artistName: string): CertificateConfig {
     blackAccent: true,
     showImage: true,
     verificationNote: DEFAULT_VERIFICATION_NOTE,
+    ...TEXT_DEFAULTS,
   };
 }
 
 function configFromSaved(data: Record<string, unknown>, fallback: CertificateConfig): CertificateConfig {
-  const merged = { ...fallback, ...(data as Partial<CertificateConfig>) };
+  const merged = { ...fallback, ...TEXT_DEFAULTS, ...(data as Partial<CertificateConfig>) };
   // Guard the enums against stale / hand-edited rows.
   if (!TEMPLATE_IDS.includes(merged.template)) merged.template = "classic";
   if (!["A4", "Letter"].includes(merged.paperSize)) merged.paperSize = "A4";
@@ -274,6 +329,329 @@ function paperRatioOf(cfg: CertificateConfig): number {
 // shows in USD only, so ten thumbnails stay light and never draw ten
 // QR codes. Mini sheets use the "cert-mini-sheet" class, never
 // "cert-print-sheet", so they never print.
+// ---------------------------------------------------------------------------
+// Reference designs (Kabeya, 15 Dec 2026): eleven certificate layouts
+// reproduced from the references he supplied, every printed text editable
+// in the form, QR code integrated in each. Classic Gold and Atelier Noir
+// keep the original sheet above, untouched.
+// ---------------------------------------------------------------------------
+
+const NEW_TEMPLATE_IDS: TemplateId[] = [
+  "split", "ornate", "floral", "baroque", "creme", "beige",
+  "papier", "vintage", "cadre", "edition", "dechire",
+];
+
+function statementOf(cfg: CertificateConfig): string {
+  if (cfg.statementText.trim()) return cfg.statementText.trim();
+  return `This document certifies that the work described above is an original work by ${cfg.artist}, issued ${
+    cfg.place.trim() ? `in ${cfg.place} on ` : "on "
+  }${formatIssueDate(cfg.issueDate)}.`;
+}
+
+function editionOf(cfg: CertificateConfig): string {
+  return cfg.editionText.trim() || editionLabel(cfg);
+}
+
+function CertQr({
+  cfg, mini, qrRef, qrError, dark = false,
+}: {
+  cfg: CertificateConfig;
+  mini?: boolean;
+  qrRef?: React.RefObject<HTMLCanvasElement | null>;
+  qrError?: boolean;
+  dark?: boolean;
+}) {
+  return (
+    <div className="cert-qr cert-qr-new" style={dark ? { color: "#f5f2eb" } : undefined}>
+      {mini ? (
+        <span className="cert-qr-mini" />
+      ) : qrError ? (
+        <p className="cert-qr-fallback">QR unavailable, verify with the certificate ID.</p>
+      ) : (
+        <canvas ref={qrRef} width={132} height={132} aria-label={`QR code for certificate ${cfg.certificateId}`} />
+      )}
+      <p>{cfg.qrCaption}</p>
+    </div>
+  );
+}
+
+function FieldRows({
+  cfg, priceNumber, rows, className = "",
+}: {
+  cfg: CertificateConfig;
+  priceNumber: number | null;
+  rows: Array<[string, string]>;
+  className?: string;
+}) {
+  return (
+    <dl className={`cert-fields ${className}`}>
+      {rows.map(([label, value]) => (
+        <div key={label} className="cert-field-row-line">
+          <dt>{label}:</dt>
+          <dd>{value || "—"}</dd>
+        </div>
+      ))}
+      {priceNumber !== null && (
+        <div className="cert-field-row-line">
+          <dt>{cfg.labelPrice}:</dt>
+          <dd>{formatCurrency(priceNumber, "USD")}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
+function SignBlock({ cfg, align = "left" }: { cfg: CertificateConfig; align?: "left" | "center" | "right" }) {
+  return (
+    <div className="cert-signblock" style={{ textAlign: align }}>
+      {cfg.signatureText ? <span className="cert-sig-script2">{cfg.signatureText}</span> : <span className="cert-sig-blank" />}
+      <span className="cert-sig-rule" />
+      <p className="cert-sign-name">{cfg.signatureName}</p>
+      <p className="cert-sign-label">{cfg.signatureLabel}</p>
+    </div>
+  );
+}
+
+function DateBlock({ cfg, align = "left" }: { cfg: CertificateConfig; align?: "left" | "center" | "right" }) {
+  return (
+    <div className="cert-signblock" style={{ textAlign: align }}>
+      <span className="cert-date-value">
+        {cfg.place.trim() ? `${cfg.place}, ` : ""}
+        {formatIssueDate(cfg.issueDate)}
+      </span>
+      <span className="cert-sig-rule" />
+      <p className="cert-sign-label">{cfg.dateLabel}</p>
+    </div>
+  );
+}
+
+function VerifyFoot({
+  cfg, mini, qrRef, qrError,
+}: {
+  cfg: CertificateConfig;
+  mini?: boolean;
+  qrRef?: React.RefObject<HTMLCanvasElement | null>;
+  qrError?: boolean;
+}) {
+  return (
+    <div className="cert-verify-foot">
+      <p>
+        {cfg.verificationNote}
+        <br />
+        <strong>
+          {cfg.labelCertId}: {cfg.certificateId}
+        </strong>
+      </p>
+      <CertQr cfg={cfg} mini={mini} qrRef={qrRef} qrError={qrError} />
+    </div>
+  );
+}
+
+function NewDesignSheet({
+  cfg, template, priceNumber, mini, qrRef, qrError,
+}: {
+  cfg: CertificateConfig;
+  template: TemplateMeta;
+  priceNumber: number | null;
+  mini?: boolean;
+  qrRef?: React.RefObject<HTMLCanvasElement | null>;
+  qrError?: boolean;
+}) {
+  const img = cfg.showImage && cfg.imageUrl ? cfg.imageUrl : null;
+  const heading = cfg.headingText || "Certificate of Authenticity";
+  const fields: Array<[string, string]> = [
+    [cfg.labelTitle, cfg.title || "Untitled"],
+    [cfg.labelArtist, cfg.artist],
+    [cfg.labelMedium, cfg.medium],
+    [cfg.labelDimensions, cfg.dimensions],
+    [cfg.labelYear, cfg.year],
+    [cfg.labelEdition, editionOf(cfg)],
+  ];
+  const id = template.id;
+
+  if (id === "split") {
+    return (
+      <div className="cert-new cert-split">
+        <div className="cert-split-text">
+          <h2 className="cert-split-title">{heading.toUpperCase()}</h2>
+          <p className="cert-split-statement">{statementOf(cfg)}</p>
+          <FieldRows cfg={cfg} priceNumber={priceNumber} rows={fields} className="cert-fields-plain" />
+          <div className="cert-split-foot">
+            <SignBlock cfg={cfg} />
+            <DateBlock cfg={cfg} />
+          </div>
+          <VerifyFoot cfg={cfg} mini={mini} qrRef={qrRef} qrError={qrError} />
+        </div>
+        <div className="cert-split-panel">
+          {img && <img src={img} alt={cfg.title} />}
+          <span className="cert-split-panel-word">{heading.split(" ").slice(-1)[0]?.toUpperCase()}</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (id === "papier") {
+    return (
+      <div className="cert-new cert-papier">
+        <h2 className="cert-papier-title">{heading}</h2>
+        <div className="cert-papier-grid">
+          <div className="cert-papier-left">
+            {img && <img src={img} alt={cfg.title} className="cert-papier-img" />}
+            <p className="cert-papier-statement">{statementOf(cfg)}</p>
+          </div>
+          <div className="cert-papier-right">
+            <FieldRows cfg={cfg} priceNumber={priceNumber} rows={fields} className="cert-fields-ruled2" />
+            <div className="cert-papier-edition">
+              <span className="cert-edition-circle">
+                {cfg.editionNumber.trim() || "1"}<small>/ {cfg.editionSize.trim() || "1"}</small>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="cert-papier-foot">
+          <SignBlock cfg={cfg} />
+          <DateBlock cfg={cfg} />
+          <CertQr cfg={cfg} mini={mini} qrRef={qrRef} qrError={qrError} />
+        </div>
+        <p className="cert-copyright">{cfg.copyrightText}</p>
+      </div>
+    );
+  }
+
+  if (id === "edition") {
+    return (
+      <div className="cert-new cert-edition">
+        <div className="cert-edition-head">
+          <span className="cert-edition-studio">{cfg.studioName || cfg.artist}</span>
+          <h2 className="cert-edition-title">{heading}</h2>
+        </div>
+        <div className="cert-edition-grid">
+          <div className="cert-edition-left">
+            {img && <img src={img} alt={cfg.title} className="cert-edition-img" />}
+            <div className="cert-edition-sign">
+              <SignBlock cfg={cfg} />
+              <DateBlock cfg={cfg} />
+            </div>
+          </div>
+          <div className="cert-edition-right">
+            <p className="cert-edition-worktitle">“{cfg.title || "Untitled"}”</p>
+            <p className="cert-edition-by">by {cfg.artist}</p>
+            <p className="cert-edition-no">
+              {cfg.labelEdition} No. {cfg.editionNumber.trim() || "1"} of {cfg.editionSize.trim() || "1"}
+            </p>
+            <FieldRows
+              cfg={cfg}
+              priceNumber={priceNumber}
+              rows={[
+                [cfg.labelMedium, cfg.medium],
+                [cfg.labelDimensions, cfg.dimensions],
+                [cfg.labelYear, cfg.year],
+                [cfg.labelDetails, statementOf(cfg)],
+              ]}
+              className="cert-fields-plain"
+            />
+            <VerifyFoot cfg={cfg} mini={mini} qrRef={qrRef} qrError={qrError} />
+          </div>
+        </div>
+        <p className="cert-copyright">{cfg.copyrightText}</p>
+      </div>
+    );
+  }
+
+  if (id === "dechire") {
+    return (
+      <div className="cert-new cert-dechire">
+        <div className="cert-dechire-head">
+          <span className="cert-dechire-logo">◆</span>
+          <span className="cert-dechire-studio">{cfg.studioName || cfg.artist}</span>
+        </div>
+        <h2 className="cert-dechire-title">{heading.toUpperCase()}</h2>
+        <div className="cert-dechire-grid">
+          <div className="cert-dechire-left">
+            {img && <img src={img} alt={cfg.title} className="cert-dechire-img" />}
+            <p className="cert-dechire-worktitle">{cfg.title || "Untitled"}</p>
+          </div>
+          <FieldRows
+            cfg={cfg}
+            priceNumber={priceNumber}
+            rows={[
+              [cfg.labelArtist, cfg.artist],
+              ["Location", cfg.place],
+              [cfg.labelYear, cfg.year],
+              [cfg.labelMedium, cfg.medium],
+              [cfg.labelDimensions, cfg.dimensions],
+              [cfg.labelEdition, editionOf(cfg)],
+            ]}
+            className="cert-fields-plain"
+          />
+        </div>
+        <p className="cert-dechire-statement">{statementOf(cfg)}</p>
+        <div className="cert-dechire-foot">
+          <SignBlock cfg={cfg} />
+          <DateBlock cfg={cfg} />
+          <CertQr cfg={cfg} mini={mini} qrRef={qrRef} qrError={qrError} />
+        </div>
+        <p className="cert-copyright">
+          {cfg.labelCertId}: {cfg.certificateId} · {cfg.copyrightText}
+        </p>
+      </div>
+    );
+  }
+
+  // Framed family: ornate, floral, baroque, creme, beige, vintage, cadre.
+  const scriptTitle = id === "ornate" || id === "floral" || id === "vintage";
+  const capsScript = id === "creme" || id === "beige";
+  const imageRight = id === "floral";
+  return (
+    <div className={`cert-new cert-framed cert-${id}`}>
+      <span className="cert-frame-corner tl" aria-hidden="true" />
+      <span className="cert-frame-corner tr" aria-hidden="true" />
+      <span className="cert-frame-corner bl" aria-hidden="true" />
+      <span className="cert-frame-corner br" aria-hidden="true" />
+      {capsScript ? (
+        <h2 className="cert-caps-script">
+          <span className="cert-caps">CERTIFICATE</span>
+          <span className="cert-script-word">of Authenticity</span>
+        </h2>
+      ) : (
+        <h2 className={scriptTitle ? "cert-script-title" : "cert-serif-title"}>{heading}</h2>
+      )}
+      {cfg.subheadingText.trim() && <p className="cert-subheading">{cfg.subheadingText}</p>}
+      <p className="cert-framed-statement">{statementOf(cfg)}</p>
+      <div className={`cert-framed-grid ${imageRight ? "img-right" : ""}`}>
+        {img && <img src={img} alt={cfg.title} className="cert-framed-img" />}
+        <FieldRows cfg={cfg} priceNumber={priceNumber} rows={fields} className="cert-fields-underlined" />
+      </div>
+      {cfg.specialInstructions.trim() && (
+        <p className="cert-special">
+          <em>Special Instructions:</em> {cfg.specialInstructions}
+        </p>
+      )}
+      {id === "beige" ? (
+        <div className="cert-beige-foot">
+          <p className="cert-certified">
+            Certified this <u>{formatIssueDate(cfg.issueDate).split(" ")[0]}</u> Day of{" "}
+            <u>{formatIssueDate(cfg.issueDate).split(" ").slice(1).join(" ")}</u>
+            {cfg.place.trim() ? <>, in {cfg.place}</> : null}
+          </p>
+          <SignBlock cfg={cfg} align="right" />
+          <CertQr cfg={cfg} mini={mini} qrRef={qrRef} qrError={qrError} />
+        </div>
+      ) : (
+        <div className="cert-framed-foot">
+          <SignBlock cfg={cfg} />
+          {cfg.studioName.trim() && <p className="cert-studio-name">{cfg.studioName}</p>}
+          <DateBlock cfg={cfg} align="right" />
+          <CertQr cfg={cfg} mini={mini} qrRef={qrRef} qrError={qrError} />
+        </div>
+      )}
+      <p className="cert-copyright">
+        {cfg.copyrightText} · {cfg.labelCertId}: {cfg.certificateId}
+      </p>
+    </div>
+  );
+}
+
 function CertificateSheet({
   cfg,
   template,
@@ -323,6 +701,21 @@ function CertificateSheet({
     position: "relative",
   };
   const watermarkInitial = (cfg.artist.trim() || "A").charAt(0).toUpperCase();
+  if (NEW_TEMPLATE_IDS.includes(template.id)) {
+    return (
+      <div
+        className={mini ? "cert-mini-sheet" : "cert-print-sheet"}
+        ref={sheetRef}
+        style={
+          mini
+            ? { ...sheetStyle, width: "250cqw", maxWidth: "none", margin: 0, padding: 0, transform: "scale(0.4)", transformOrigin: "top left" }
+            : { ...sheetStyle, padding: 0, transform: sheetScale === 1 ? undefined : `scale(${sheetScale})`, transformOrigin: "top center" }
+        }
+      >
+        <NewDesignSheet cfg={cfg} template={template} priceNumber={priceNumber} mini={mini} qrRef={qrRef} qrError={qrError} />
+      </div>
+    );
+  }
   return (
     <div
       className={mini ? "cert-mini-sheet" : "cert-print-sheet"}
@@ -373,16 +766,16 @@ function CertificateSheet({
         className="cert-kicker"
         style={{ color: template.ornament === "band" ? "#fdfdfc" : accent, letterSpacing: template.kickerSpacing }}
       >
-        CERTIFICATE OF AUTHENTICITY
+        {(cfg.headingText || "Certificate of Authenticity").toUpperCase()}
       </p>
 
-      {template.id === "gallery" && cfg.showImage && cfg.imageUrl && (
-        <img src={cfg.imageUrl} alt={cfg.title} className="cert-img-large" />
+      {false && cfg.showImage && cfg.imageUrl && (
+        <img src={cfg.imageUrl ?? undefined} alt={cfg.title} className="cert-img-large" />
       )}
 
       <h2
         className="cert-title"
-        style={{ fontSize: template.titleSize, fontFamily: template.id === "ledger" ? MONO : SERIF }}
+        style={{ fontSize: template.titleSize, fontFamily: SERIF }}
       >
         {cfg.title || "Untitled"}
       </h2>
@@ -390,33 +783,33 @@ function CertificateSheet({
         {cfg.artist}
       </p>
 
-      {template.id !== "gallery" && cfg.showImage && cfg.imageUrl && (
-        <img src={cfg.imageUrl} alt={cfg.title} className="cert-img" />
+      {cfg.showImage && cfg.imageUrl && (
+        <img src={cfg.imageUrl ?? undefined} alt={cfg.title} className="cert-img" />
       )}
 
       <dl
         className={`cert-details ${template.details === "grid" ? "cert-details-grid" : ""} ${template.ornament === "ruled" ? "cert-details-ruled" : ""}`}
-        style={template.id === "minimal" ? { borderTop: `1px solid ${accent}` } : undefined}
+        
       >
         <div>
-          <dt style={{ color: template.muted }}>Medium</dt>
-          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.medium || "N/A"}</dd>
+          <dt style={{ color: template.muted }}>{cfg.labelMedium}</dt>
+          <dd >{cfg.medium || "N/A"}</dd>
         </div>
         <div>
-          <dt style={{ color: template.muted }}>Dimensions</dt>
-          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.dimensions || "N/A"}</dd>
+          <dt style={{ color: template.muted }}>{cfg.labelDimensions}</dt>
+          <dd >{cfg.dimensions || "N/A"}</dd>
         </div>
         <div>
-          <dt style={{ color: template.muted }}>Year</dt>
-          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.year || "N/A"}</dd>
+          <dt style={{ color: template.muted }}>{cfg.labelYear}</dt>
+          <dd >{cfg.year || "N/A"}</dd>
         </div>
         <div>
-          <dt style={{ color: template.muted }}>Edition</dt>
-          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{editionLabel(cfg)}</dd>
+          <dt style={{ color: template.muted }}>{cfg.labelEdition}</dt>
+          <dd >{editionOf(cfg)}</dd>
         </div>
         {priceNumber !== null && (
           <div>
-            <dt style={{ color: template.muted }}>Price</dt>
+            <dt style={{ color: template.muted }}>{cfg.labelPrice}</dt>
             <dd>
               {formatCurrency(priceNumber, "USD")}
               {!mini && rates.status === "ready" && (
@@ -444,16 +837,12 @@ function CertificateSheet({
           </div>
         )}
         <div>
-          <dt style={{ color: template.muted }}>Certificate ID</dt>
-          <dd style={{ fontFamily: template.id === "ledger" ? MONO : undefined }}>{cfg.certificateId}</dd>
+          <dt style={{ color: template.muted }}>{cfg.labelCertId}</dt>
+          <dd >{cfg.certificateId}</dd>
         </div>
       </dl>
 
-      <p className="cert-statement">
-        This document certifies that the work described above is an original work by {cfg.artist}, issued{" "}
-        {cfg.place.trim() ? <>in {cfg.place} on </> : <>on </>}
-        {formatIssueDate(cfg.issueDate)}.
-      </p>
+      <p className="cert-statement">{statementOf(cfg)}</p>
 
       <div className="cert-foot">
         <div className="cert-sign">
@@ -464,7 +853,7 @@ function CertificateSheet({
               <span className="cert-sig-blank" />
             )}
             <span className="cert-sig-line" style={{ background: template.ink }} />
-            <p style={{ color: template.muted }}>{cfg.signatureName}, Artist</p>
+            <p style={{ color: template.muted }}>{cfg.signatureName}, {cfg.signatureLabel === TEXT_DEFAULTS.signatureLabel ? "Artist" : cfg.signatureLabel}</p>
           </div>
           <div className="cert-sign-col">
             <span className="cert-sig-blank" />
@@ -482,7 +871,7 @@ function CertificateSheet({
         </div>
 
         <div className="cert-verify-row">
-          {template.id === "heritage" && (
+          {false && (
             <div className="cert-seal" style={{ background: accent }}>
               {watermarkInitial}
             </div>
@@ -490,20 +879,20 @@ function CertificateSheet({
           <p style={{ color: template.muted }}>
             {cfg.verificationNote}
             <br />
-            <strong style={{ color: template.ink }}>Certificate ID: {cfg.certificateId}</strong>
+            <strong style={{ color: template.ink }}>{cfg.labelCertId}: {cfg.certificateId}</strong>
           </p>
           <div className="cert-qr">
             {mini ? (
               <>
                 <span className="cert-qr-mini" style={{ borderColor: `${template.ink}55` }} />
-                <p style={{ color: template.muted }}>Scan to verify</p>
+                <p style={{ color: template.muted }}>{cfg.qrCaption}</p>
               </>
             ) : qrError ? (
               <p className="cert-qr-fallback">QR unavailable, verify with the certificate ID above.</p>
             ) : (
               <>
                 <canvas ref={qrRef} width={132} height={132} aria-label={`QR code for certificate ${cfg.certificateId}`} />
-                <p style={{ color: template.muted }}>Scan to verify</p>
+                <p style={{ color: template.muted }}>{cfg.qrCaption}</p>
               </>
             )}
           </div>
@@ -828,7 +1217,7 @@ export default function CertificateTool({
       // A new artwork starts a fresh certificate: prefill from its record
       // and mint a new ID; the design choices stay as the artist set them.
       const fresh = configForArtwork(artwork, artistName);
-      return { ...prev, ...fresh, ...(detected ? { place: detected } : {}), template: prev.template, paperSize: prev.paperSize, orientation: prev.orientation, border: prev.border, blackAccent: prev.blackAccent, showImage: prev.showImage, verificationNote: prev.verificationNote };
+      return { ...prev, ...fresh, ...(detected ? { place: detected } : {}), template: prev.template, paperSize: prev.paperSize, orientation: prev.orientation, border: prev.border, blackAccent: prev.blackAccent, showImage: prev.showImage, verificationNote: prev.verificationNote, headingText: prev.headingText, subheadingText: prev.subheadingText, statementText: prev.statementText, labelTitle: prev.labelTitle, labelArtist: prev.labelArtist, labelMedium: prev.labelMedium, labelDimensions: prev.labelDimensions, labelYear: prev.labelYear, labelEdition: prev.labelEdition, labelPrice: prev.labelPrice, labelCertId: prev.labelCertId, labelDetails: prev.labelDetails, specialInstructions: prev.specialInstructions, copyrightText: prev.copyrightText, signatureLabel: prev.signatureLabel, dateLabel: prev.dateLabel, qrCaption: prev.qrCaption, editionText: prev.editionText, studioName: prev.studioName };
     });
     setLoadedId(null);
     setIssueMsg(null);
@@ -904,7 +1293,7 @@ export default function CertificateTool({
       setCfg((prev) => {
         if (!prev) return prev;
         const fresh = configForArtwork(work, artistName);
-        return { ...prev, ...fresh, ...(detected ? { place: detected } : {}), template: prev.template, paperSize: prev.paperSize, orientation: prev.orientation, border: prev.border, blackAccent: prev.blackAccent, showImage: prev.showImage, verificationNote: prev.verificationNote };
+        return { ...prev, ...fresh, ...(detected ? { place: detected } : {}), template: prev.template, paperSize: prev.paperSize, orientation: prev.orientation, border: prev.border, blackAccent: prev.blackAccent, showImage: prev.showImage, verificationNote: prev.verificationNote, headingText: prev.headingText, subheadingText: prev.subheadingText, statementText: prev.statementText, labelTitle: prev.labelTitle, labelArtist: prev.labelArtist, labelMedium: prev.labelMedium, labelDimensions: prev.labelDimensions, labelYear: prev.labelYear, labelEdition: prev.labelEdition, labelPrice: prev.labelPrice, labelCertId: prev.labelCertId, labelDetails: prev.labelDetails, specialInstructions: prev.specialInstructions, copyrightText: prev.copyrightText, signatureLabel: prev.signatureLabel, dateLabel: prev.dateLabel, qrCaption: prev.qrCaption, editionText: prev.editionText, studioName: prev.studioName };
       });
       setLoadedId(null);
       setIssueMsg(`“${work.title}” added to your catalogue and selected for this certificate.`);
@@ -1347,8 +1736,66 @@ export default function CertificateTool({
           </div>
 
           <div className="cert-panel-section">
+            <p className="cert-eyebrow">TEXTS</p>
+            <h3>Every printed text, editable</h3>
+            <p className="cert-hint">All the words on the certificate can be changed here: title, statement, field labels, instructions, signature and QR caption.</p>
+            <label className={styles.field}>
+              <span>Certificate title</span>
+              <input value={cfg.headingText} onChange={(event) => set("headingText", event.target.value)} />
+            </label>
+            <label className={styles.field}>
+              <span>Sub-title</span>
+              <input value={cfg.subheadingText} onChange={(event) => set("subheadingText", event.target.value)} />
+            </label>
+            <label className={styles.field}>
+              <span>Certification statement (empty = automatic)</span>
+              <textarea value={cfg.statementText} rows={3} placeholder={statementOf({ ...cfg, statementText: "" })} onChange={(event) => set("statementText", event.target.value)} className="cert-textarea" />
+            </label>
+            <div className="cert-field-row">
+              <label className={styles.field}><span>Label: title</span><input value={cfg.labelTitle} onChange={(e) => set("labelTitle", e.target.value)} /></label>
+              <label className={styles.field}><span>Label: artist</span><input value={cfg.labelArtist} onChange={(e) => set("labelArtist", e.target.value)} /></label>
+            </div>
+            <div className="cert-field-row">
+              <label className={styles.field}><span>Label: medium</span><input value={cfg.labelMedium} onChange={(e) => set("labelMedium", e.target.value)} /></label>
+              <label className={styles.field}><span>Label: dimensions</span><input value={cfg.labelDimensions} onChange={(e) => set("labelDimensions", e.target.value)} /></label>
+            </div>
+            <div className="cert-field-row">
+              <label className={styles.field}><span>Label: year</span><input value={cfg.labelYear} onChange={(e) => set("labelYear", e.target.value)} /></label>
+              <label className={styles.field}><span>Label: edition</span><input value={cfg.labelEdition} onChange={(e) => set("labelEdition", e.target.value)} /></label>
+            </div>
+            <div className="cert-field-row">
+              <label className={styles.field}><span>Label: price</span><input value={cfg.labelPrice} onChange={(e) => set("labelPrice", e.target.value)} /></label>
+              <label className={styles.field}><span>Label: certificate ID</span><input value={cfg.labelCertId} onChange={(e) => set("labelCertId", e.target.value)} /></label>
+            </div>
+            <label className={styles.field}>
+              <span>Label: artwork details</span>
+              <input value={cfg.labelDetails} onChange={(event) => set("labelDetails", event.target.value)} />
+            </label>
+            <label className={styles.field}>
+              <span>Edition text (empty = automatic from number / size)</span>
+              <input value={cfg.editionText} placeholder={editionLabel(cfg)} onChange={(event) => set("editionText", event.target.value)} />
+            </label>
+            <label className={styles.field}>
+              <span>Special instructions</span>
+              <textarea value={cfg.specialInstructions} rows={3} onChange={(event) => set("specialInstructions", event.target.value)} className="cert-textarea" />
+            </label>
+            <label className={styles.field}>
+              <span>Copyright line</span>
+              <input value={cfg.copyrightText} onChange={(event) => set("copyrightText", event.target.value)} />
+            </label>
+            <div className="cert-field-row">
+              <label className={styles.field}><span>Signature label</span><input value={cfg.signatureLabel} onChange={(e) => set("signatureLabel", e.target.value)} /></label>
+              <label className={styles.field}><span>Date label</span><input value={cfg.dateLabel} onChange={(e) => set("dateLabel", e.target.value)} /></label>
+            </div>
+            <div className="cert-field-row">
+              <label className={styles.field}><span>QR caption</span><input value={cfg.qrCaption} onChange={(e) => set("qrCaption", e.target.value)} /></label>
+              <label className={styles.field}><span>Studio / gallery name</span><input value={cfg.studioName} placeholder="Optional" onChange={(e) => set("studioName", e.target.value)} /></label>
+            </div>
+          </div>
+
+          <div className="cert-panel-section">
             <p className="cert-eyebrow">DESIGN</p>
-            <h3>Template: 10 original designs</h3>
+            <h3>Template designs</h3>
             <div className="cert-tpl-grid">
               {TEMPLATES.map((item) => (
                 <button

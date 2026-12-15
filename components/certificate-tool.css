@@ -778,3 +778,114 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* -- Reference designs (15 Dec 2026) -------------------------------------- */
+@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Great+Vibes&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap");
+.certificate-scope .cert-new { position: relative; flex: 1; display: flex; flex-direction: column; padding: clamp(20px, 4.5vw, 44px); font-family: "Cormorant Garamond", Georgia, serif; overflow: hidden; }
+.certificate-scope .cert-fields { margin: 0; display: grid; gap: 9px; font-size: 14.5px; }
+.certificate-scope .cert-field-row-line { display: flex; gap: 8px; align-items: baseline; }
+.certificate-scope .cert-field-row-line dt { font-weight: 700; white-space: nowrap; }
+.certificate-scope .cert-field-row-line dd { margin: 0; flex: 1; }
+.certificate-scope .cert-fields-underlined dd { border-bottom: 1px solid rgba(0,0,0,0.35); padding-bottom: 2px; }
+.certificate-scope .cert-fields-ruled2 .cert-field-row-line { border-bottom: 1px solid rgba(0,0,0,0.28); padding-bottom: 5px; justify-content: space-between; }
+.certificate-scope .cert-fields-ruled2 dt { font-weight: 400; font-size: 12.5px; }
+.certificate-scope .cert-signblock { min-width: 130px; }
+.certificate-scope .cert-sig-script2 { display: block; font-family: "Great Vibes", cursive; font-size: 30px; line-height: 1.1; min-height: 34px; }
+.certificate-scope .cert-sig-rule { display: block; height: 1px; background: currentColor; opacity: 0.65; margin-top: 2px; }
+.certificate-scope .cert-sign-name { margin: 5px 0 0; font-size: 14px; font-weight: 600; }
+.certificate-scope .cert-sign-label { margin: 1px 0 0; font-size: 11.5px; opacity: 0.75; }
+.certificate-scope .cert-date-value { display: block; min-height: 34px; font-size: 15px; padding-top: 12px; }
+.certificate-scope .cert-copyright { margin: 14px 0 0; font-size: 11.5px; text-align: center; opacity: 0.8; }
+.certificate-scope .cert-verify-foot { margin-top: auto; display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; text-align: left; padding-top: 16px; }
+.certificate-scope .cert-verify-foot > p { margin: 0; font-size: 11.5px; line-height: 1.5; flex: 1; font-family: "DM Sans", sans-serif; }
+.certificate-scope .cert-qr-new canvas { width: 76px; height: 76px; background: #fff; padding: 3px; }
+.certificate-scope .cert-qr-new .cert-qr-mini { display: block; width: 76px; height: 76px; border: 1px solid rgba(0,0,0,0.35); background: repeating-conic-gradient(#222 0 25%, #fff 0 50%) 0 0/14px 14px; opacity: 0.55; }
+.certificate-scope .cert-special { font-size: 13px; line-height: 1.5; margin: 16px 0 0; }
+
+/* Gold foil effect: metallic gradient on titles, rules and frames */
+.certificate-scope .cert-gold-text, .certificate-scope .cert-baroque .cert-serif-title, .certificate-scope .cert-creme .cert-caps, .certificate-scope .cert-vintage .cert-script-title, .certificate-scope .cert-dechire-worktitle {
+  background: linear-gradient(100deg, #8a6a2a 0%, #c9a227 22%, #f3dd8f 42%, #b08d3e 58%, #e8c96a 78%, #8a6a2a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.certificate-scope .cert-baroque, .certificate-scope .cert-vintage { border: 10px solid transparent; border-image: linear-gradient(135deg, #8a6a2a, #e8c96a 30%, #b08d3e 55%, #f3dd8f 75%, #8a6a2a) 1; }
+.certificate-scope .cert-creme .cert-frame-corner, .certificate-scope .cert-cadre .cert-frame-corner { border-color: #c2a15c; }
+
+/* Split */
+.certificate-scope .cert-split { flex-direction: row; padding: 0; background: #fff; }
+.certificate-scope .cert-split-text { flex: 1.25; padding: clamp(20px,4.5vw,44px); display: flex; flex-direction: column; }
+.certificate-scope .cert-split-title { font-family: "Playfair Display", Georgia, serif; font-weight: 400; font-size: clamp(30px, 6vw, 54px); letter-spacing: 0.04em; margin: 6% -38% 18px 0; position: relative; z-index: 2; color: #17352c; line-height: 1.05; }
+.certificate-scope .cert-split-panel { flex: 1; position: relative; background: #17352c; min-height: 100%; }
+.certificate-scope .cert-split-panel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.92; }
+.certificate-scope .cert-split-panel-word { position: absolute; top: 6%; left: 8%; color: #fff; font-family: "Playfair Display", Georgia, serif; font-size: clamp(24px,4.5vw,44px); letter-spacing: 0.06em; z-index: 2; text-shadow: 0 1px 10px rgba(0,0,0,0.45); }
+.certificate-scope .cert-split-statement { font-size: 15px; line-height: 1.55; margin: 0 0 20px; }
+.certificate-scope .cert-split-foot { display: flex; gap: 32px; margin-top: 24px; }
+
+/* Framed family */
+.certificate-scope .cert-framed { text-align: center; }
+.certificate-scope .cert-frame-corner { position: absolute; width: 44px; height: 44px; border: 0 solid currentColor; opacity: 0.85; pointer-events: none; }
+.certificate-scope .cert-frame-corner.tl { top: 12px; left: 12px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 18px; }
+.certificate-scope .cert-frame-corner.tr { top: 12px; right: 12px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 18px; }
+.certificate-scope .cert-frame-corner.bl { bottom: 12px; left: 12px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 18px; }
+.certificate-scope .cert-frame-corner.br { bottom: 12px; right: 12px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 18px; }
+.certificate-scope .cert-script-title { font-family: "Great Vibes", cursive; font-weight: 400; font-size: clamp(38px, 6.5vw, 58px); margin: 8px 0 2px; line-height: 1.15; }
+.certificate-scope .cert-serif-title { font-family: "Cinzel", Georgia, serif; font-weight: 700; font-size: clamp(24px, 4.5vw, 38px); letter-spacing: 0.08em; margin: 10px 0 2px; text-transform: uppercase; }
+.certificate-scope .cert-caps-script { margin: 8px 0 2px; line-height: 1.05; }
+.certificate-scope .cert-caps { display: block; font-family: "Cinzel", Georgia, serif; font-size: clamp(26px,5vw,42px); letter-spacing: 0.3em; font-weight: 400; }
+.certificate-scope .cert-script-word { display: block; font-family: "Great Vibes", cursive; font-size: clamp(34px,6vw,52px); font-weight: 400; }
+.certificate-scope .cert-subheading { letter-spacing: 0.34em; font-size: 12px; margin: 4px 0 12px; opacity: 0.85; font-family: "DM Sans", sans-serif; }
+.certificate-scope .cert-framed-statement { font-size: 14.5px; line-height: 1.55; margin: 0 auto 20px; max-width: 92%; }
+.certificate-scope .cert-framed-grid { display: flex; gap: 28px; align-items: flex-start; text-align: left; }
+.certificate-scope .cert-framed-grid.img-right { flex-direction: row-reverse; }
+.certificate-scope .cert-framed-grid .cert-fields { flex: 1; }
+.certificate-scope .cert-framed-img { width: 34%; max-height: 300px; object-fit: contain; }
+.certificate-scope .cert-framed-foot, .certificate-scope .cert-beige-foot { margin-top: auto; display: flex; gap: 28px; align-items: flex-end; justify-content: space-between; padding-top: 22px; text-align: left; }
+.certificate-scope .cert-studio-name { font-family: "Great Vibes", cursive; font-size: 30px; margin: 0; }
+.certificate-scope .cert-certified { font-size: 14.5px; margin: 0; }
+.certificate-scope .cert-ornate { border: 3px double #9a8a6a; outline: 1px solid #9a8a6a; outline-offset: -14px; }
+.certificate-scope .cert-floral { border: 6px double #a9b79b; outline: 1px solid #c8d2ba; outline-offset: -16px; }
+.certificate-scope .cert-floral .cert-frame-corner { color: #a9b79b; }
+.certificate-scope .cert-creme { border: 1px solid #d8c9a3; }
+.certificate-scope .cert-beige { border: 1px solid #b39b6d; outline: 1px solid rgba(179,155,109,0.5); outline-offset: -10px; }
+.certificate-scope .cert-cadre { border: 1px solid #9a8a6a; outline: 3px double rgba(154,138,106,0.65); outline-offset: -12px; }
+.certificate-scope .cert-vintage { background: radial-gradient(ellipse at center, #f7efdc 0%, #eadfc6 78%, #ddcba6 100%); }
+
+/* Papier */
+.certificate-scope .cert-papier { background: repeating-linear-gradient(0deg, #f7f4ec 0 3px, #f4f0e6 3px 4px); }
+.certificate-scope .cert-papier-title { font-style: italic; font-weight: 600; font-size: clamp(26px,4.5vw,40px); text-align: right; margin: 4px 0 26px; }
+.certificate-scope .cert-papier-grid { display: flex; gap: 36px; }
+.certificate-scope .cert-papier-left { flex: 1; }
+.certificate-scope .cert-papier-right { flex: 1.15; }
+.certificate-scope .cert-papier-img { width: 100%; max-height: 260px; object-fit: contain; }
+.certificate-scope .cert-papier-statement { font-size: 13.5px; line-height: 1.55; margin-top: 18px; }
+.certificate-scope .cert-papier-edition { display: flex; justify-content: flex-end; margin-top: 22px; }
+.certificate-scope .cert-edition-circle { width: 74px; height: 74px; border: 1.5px solid currentColor; border-radius: 50%; display: grid; place-items: center; font-size: 24px; font-style: italic; }
+.certificate-scope .cert-edition-circle small { font-size: 14px; margin-left: 2px; }
+.certificate-scope .cert-papier-foot { margin-top: auto; display: flex; gap: 32px; align-items: flex-end; justify-content: space-between; padding-top: 22px; }
+
+/* Édition limitée */
+.certificate-scope .cert-edition { border: 14px solid #111; }
+.certificate-scope .cert-edition-head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin-bottom: 22px; }
+.certificate-scope .cert-edition-studio { font-family: "Cinzel", Georgia, serif; letter-spacing: 0.18em; font-size: 13px; }
+.certificate-scope .cert-edition-title { font-family: "Playfair Display", Georgia, serif; font-weight: 400; font-size: clamp(26px,4.5vw,40px); margin: 0; text-align: right; }
+.certificate-scope .cert-edition-grid { display: flex; gap: 36px; }
+.certificate-scope .cert-edition-left { flex: 1; display: flex; flex-direction: column; }
+.certificate-scope .cert-edition-right { flex: 1.15; }
+.certificate-scope .cert-edition-img { width: 100%; max-height: 320px; object-fit: contain; }
+.certificate-scope .cert-edition-sign { margin-top: auto; display: grid; gap: 18px; padding-top: 22px; }
+.certificate-scope .cert-edition-worktitle { font-family: "Great Vibes", cursive; font-size: clamp(32px,5.5vw,48px); margin: 0; }
+.certificate-scope .cert-edition-by { font-style: italic; font-size: 17px; margin: 2px 0 14px; }
+.certificate-scope .cert-edition-no { font-size: 16px; margin: 0 0 18px; }
+
+/* Papier déchiré */
+.certificate-scope .cert-dechire { background: #fff; clip-path: polygon(0.6% 1.2%, 12% 0.3%, 30% 1%, 52% 0.2%, 74% 0.9%, 92% 0.3%, 99.4% 1.4%, 99.8% 18%, 99.2% 42%, 99.9% 66%, 99.3% 88%, 99.6% 98.8%, 84% 99.6%, 60% 99%, 38% 99.7%, 16% 99.1%, 0.4% 98.6%, 0.1% 76%, 0.7% 50%, 0.2% 26%); }
+.certificate-scope .cert-dechire-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.certificate-scope .cert-dechire-logo { color: #2456a6; font-size: 22px; }
+.certificate-scope .cert-dechire-studio { font-family: "Cinzel", Georgia, serif; letter-spacing: 0.16em; font-size: 14px; }
+.certificate-scope .cert-dechire-title { color: #2456a6; font-family: "Cinzel", Georgia, serif; letter-spacing: 0.14em; font-size: clamp(22px,4.2vw,36px); margin: 6px 0 22px; }
+.certificate-scope .cert-dechire-grid { display: flex; gap: 36px; }
+.certificate-scope .cert-dechire-left { flex: 1; }
+.certificate-scope .cert-dechire-grid .cert-fields { flex: 1.1; }
+.certificate-scope .cert-dechire-img { width: 100%; max-height: 300px; object-fit: contain; }
+.certificate-scope .cert-dechire-worktitle { font-family: "Great Vibes", cursive; font-size: clamp(30px,5vw,44px); text-align: center; margin: 10px 0 0; }
+.certificate-scope .cert-dechire-statement { font-size: 14.5px; line-height: 1.55; margin: 22px 0 0; }
+.certificate-scope .cert-dechire-foot { margin-top: auto; display: flex; gap: 32px; align-items: flex-end; justify-content: space-between; padding-top: 22px; }

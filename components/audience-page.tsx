@@ -17,6 +17,7 @@ export default function AudiencePage({
   eyebrow,
   description,
   points,
+  links = [],
 }: {
   user: { id: string; name: string; email: string; isAdmin?: boolean };
   exhibitionCount: number;
@@ -24,6 +25,9 @@ export default function AudiencePage({
   eyebrow: DictionarySection<"toolpages">;
   description: DictionarySection<"toolpages">;
   points: { heading: DictionarySection<"toolpages">; text: DictionarySection<"toolpages"> }[];
+  // Direct links to the live tools this audience uses most, so the
+  // page is not a dead end that only points at the full hub.
+  links?: { href: string; label: DictionarySection<"tools"> }[];
 }) {
   const t = useT();
   return (
@@ -42,9 +46,16 @@ export default function AudiencePage({
           </div>
         ))}
       </div>
-      <Link href="/tools" className="galleries-open-button">
-        {t("toolpages", "seeAllTools")}
-      </Link>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+        {links.map((link) => (
+          <Link key={link.href} href={link.href} className="galleries-open-button">
+            {t("tools", link.label)}
+          </Link>
+        ))}
+        <Link href="/tools" className="galleries-open-button">
+          {t("toolpages", "seeAllTools")}
+        </Link>
+      </div>
     </ToolsShell>
   );
 }

@@ -184,7 +184,11 @@ const SAVED_WORK_KIND_LABELS: Record<string, string> = {
   "exhibition-plan": "Exhibition plans",
   "marketing-asset": "Marketing assets",
   "print-job": "Print jobs",
-  "context-project": "Art in context",
+  // Legacy rows from the removed guided-journey tool; label kept so
+  // old saved projects stay readable in admin.
+  "context-project": "Saved projects (old tool)",
+  "caption-pack": "Caption packs",
+  "price-estimate": "Price estimates",
   mockup: "Mockups",
   palette: "Palettes",
   "photo-edit": "Photo edits",

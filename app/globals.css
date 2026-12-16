@@ -526,8 +526,11 @@ button { color: inherit; }
    as before, and the hamburger button does not exist visually. On
    phones (<=620px block below) the wrapper becomes the menu panel and
    only the walk pad + hamburger stay on screen. */
-.public-chrome, .public-chrome-row { display: contents; }
+.public-chrome, .public-chrome-row, .public-chrome-actions { display: contents; }
 .public-menu-button { display: none; }
+/* Text labels for the icon-only viewer buttons, shown only inside the
+   mobile menu's action grid (see the <=620px block below). */
+.public-action-label { display: none; }
 .public-topbar { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 67px; display: flex; align-items: center; justify-content: space-between; padding: 0 29px; border-bottom: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(8px); }
 .public-topbar-actions { display: flex; align-items: center; gap: 8px; }
 .public-back { display: flex; align-items: center; gap: 8px; color: #66675f; font: 600 10px "DM Sans", sans-serif; letter-spacing: .04em; }
@@ -1169,15 +1172,21 @@ button { color: inherit; }
   .public-fullscreen-note { right: 12px; left: 12px; bottom: calc(122px + env(safe-area-inset-bottom, 0px)); }
 }
 
-/* Mobile hamburger menu (Dec 2026, Kabeya's request): on phones the
-   ONLY chrome on screen is the navigation walk pad and the hamburger
-   button. Everything else — top bar (back, title, language, tour,
-   list, share, info), viewpoints EYE/WIDE/HIGH/PLAN, room label and
-   room navigation, floor plan, Entrance, music, VR, fullscreen,
-   footer — lives inside the hamburger panel, fully functional, same
-   handlers. Desktop is untouched (.public-chrome is display:contents
-   above 620px). This block comes after the earlier phone layout and
-   overrides its floating positions inside the panel. */
+/* Mobile hamburger menu (Dec 2026, Kabeya's request; redesigned as a
+   proper mobile sheet after his phone screenshot showed the desktop
+   chrome dumped into a panel: title wrapping one word per line, logo
+   and language selector colliding, action buttons stacked with random
+   gaps). On phones the ONLY chrome on screen is the navigation walk
+   pad and the hamburger button. The menu is a designed hierarchy:
+   header (back, owner eyebrow, full-width title), language row, equal
+   icon-action row, EYE/WIDE/HIGH/PLAN segmented control, room line,
+   room navigation, 2-column action grid (floor plan / Entrance /
+   fullscreen / music / VR), footer credit. Panels opened from inside
+   (share, floor plan, music) flow in the sheet, never float over it.
+   Every control keeps its handler; desktop is untouched (.public-chrome
+   and friends are display:contents above 620px). This block comes
+   after the earlier phone layout and overrides its floating positions
+   inside the panel. */
 @media (max-width: 620px) {
   .public-menu-button {
     position: absolute; z-index: 9;
@@ -1195,38 +1204,167 @@ button { color: inherit; }
     top: calc(64px + env(safe-area-inset-top, 0px)); right: 12px; left: 12px;
     max-height: calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow-y: auto; overscroll-behavior: contain;
-    display: flex; flex-direction: column; gap: 14px;
-    padding: 16px;
-    border: 1px solid var(--line); border-radius: 12px;
+    display: flex; flex-direction: column; gap: 16px;
+    padding: 18px;
+    border: 1px solid var(--line); border-radius: 16px;
     background: color-mix(in srgb, var(--surface) 88%, transparent);
     backdrop-filter: blur(14px);
     box-shadow: 0 12px 35px rgba(0, 0, 0, .25);
+    color: var(--ink);
+    color-scheme: dark;
   }
-  /* Every control flows in the panel instead of floating. */
-  .public-chrome > *, .public-chrome-row > * { position: static; transform: none; }
-  .public-chrome-row { display: flex; align-items: center; gap: 8px; }
+  /* Every control flows in the sheet instead of floating. */
+  .public-chrome > *, .public-chrome-actions > *, .public-chrome-row > * { position: static; transform: none; }
+  /* Section order: header, viewpoints, room line, room nav, actions, footer. */
+  .public-chrome .public-topbar { order: 1; }
+  .public-chrome .public-pov { order: 2; }
+  .public-chrome .public-room-label { order: 3; }
+  .public-chrome .public-room-nav { order: 4; }
+  .public-chrome .public-chrome-actions { order: 5; }
+  .public-chrome .public-footer { order: 6; }
+
+  /* Header: back row, then eyebrow + full-width title, then actions. */
   .public-chrome .public-topbar {
-    height: auto; padding: 0 0 12px; gap: 10px; flex-wrap: wrap;
+    height: auto; padding: 0 0 16px; gap: 12px;
+    display: flex; flex-direction: column; align-items: stretch;
     border-bottom: 1px solid var(--line);
     background: transparent; backdrop-filter: none;
   }
-  .public-chrome .public-back { font-size: 11px; gap: 6px; }
-  .public-chrome .public-title { align-items: flex-start; }
-  .public-chrome .public-title span { display: block; }
-  .public-chrome .public-title strong { max-width: none; white-space: normal; font-size: 14px; }
-  .public-chrome .public-topbar-actions { flex-wrap: wrap; gap: 6px; }
-  .public-chrome .public-topbar-actions .public-info-button { width: 36px; height: 36px; }
-  .public-chrome .public-topbar-actions select { max-width: none; padding: 7px 10px; font-size: 11px; }
-  /* Share panel opens inside the menu flow, not floating over it. */
-  .public-chrome .share-panel { position: static; width: auto; margin-top: 10px; box-shadow: none; }
-  .public-chrome .public-pov { width: 100%; }
-  .public-chrome .public-room-nav { max-width: none; justify-content: flex-start; }
-  .public-chrome .minimap-panel { width: auto; }
-  .public-chrome .public-reset-view { min-height: 40px; }
-  .public-chrome .public-fullscreen { width: 40px; height: 40px; flex: none; }
-  .public-chrome .music-toggle { align-self: flex-start; }
-  .public-chrome .music-control { max-width: none; align-self: flex-start; }
-  .public-chrome .public-footer { display: flex; pointer-events: auto; }
+  .public-chrome .public-back {
+    align-self: flex-start; min-height: 44px; margin: -8px 0 -4px;
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ink);
+  }
+  .public-chrome .public-title { align-items: flex-start; gap: 0; width: 100%; min-width: 0; }
+  /* The owner avatar is a span inside .public-title; keep it hidden
+     here (the eyebrow already names the owner) instead of letting the
+     eyebrow rule below resurrect it as a tiny cramped logo. */
+  .public-chrome .public-title .public-creator-avatar { display: none; }
+  .public-chrome .public-title span {
+    display: block; margin-bottom: 5px;
+    color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .18em;
+  }
+  .public-chrome .public-title strong {
+    display: block; max-width: none; white-space: normal; overflow: visible;
+    font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em;
+    text-wrap: balance;
+  }
+  /* Language on its own full-width row; icon actions share the next
+     row as equal cells, whatever combination is present. */
+  .public-chrome .public-topbar-actions {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch;
+  }
+  .public-chrome .public-topbar-actions select {
+    flex: 1 1 100%; width: 100%; max-width: none; height: 44px;
+    /* !important: the switcher carries inline padding/radius/font. */
+    padding: 0 14px !important; border-radius: 12px !important; font-size: 12px !important;
+    border: 1px solid var(--line); background: var(--accent-soft); color: var(--ink);
+  }
+  .public-chrome .public-topbar-actions .public-info-button {
+    flex: 1 1 52px; width: auto; height: 48px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--accent-soft); color: var(--ink);
+  }
+  /* Share wrapper dissolves so its button joins the icon row and its
+     panel opens full-width in the flow below it. */
+  .public-chrome .exhibition-share { display: contents; }
+  .public-chrome .share-panel {
+    position: relative; flex: 1 1 100%; width: auto; margin: 0;
+    padding: 16px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--accent-soft); box-shadow: none;
+  }
+  .public-chrome .share-panel .info-close {
+    top: 6px; right: 6px; width: 44px; height: 44px;
+    display: grid; place-items: center; color: var(--muted);
+  }
+
+  /* Viewpoints: full-width segmented control, equal segments. */
+  .public-chrome .public-pov {
+    width: 100%; padding: 4px; gap: 4px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--accent-soft);
+    backdrop-filter: none; box-shadow: none;
+  }
+  .public-chrome .public-pov button {
+    flex: 1; min-height: 44px; padding: 0 4px; border-radius: 8px;
+    font-size: 11px; color: var(--muted);
+  }
+  .public-chrome .public-pov button.active { background: var(--ink); color: var(--paper); }
+
+  /* Room line: small, muted, directly under the viewpoints. */
+  .public-chrome .public-room-label {
+    margin-top: -6px; gap: 8px;
+    color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .14em;
+  }
+  .public-chrome .public-room-label span { color: var(--ink); font-weight: 700; }
+
+  /* Room navigation: one scrollable strip, 44px targets. */
+  .public-chrome .public-room-nav {
+    width: 100%; max-width: none; justify-content: flex-start;
+    padding: 4px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--accent-soft);
+    backdrop-filter: none; box-shadow: none;
+  }
+  .public-chrome .public-room-nav button {
+    min-height: 44px; padding: 0 12px; border-radius: 8px; font-size: 11px;
+  }
+  .public-chrome .public-room-nav .public-room-message { min-height: 44px; font-size: 11px; }
+
+  /* Action grid: floor plan / Entrance / fullscreen / music (+ VR),
+     two aligned columns, one consistent button treatment. */
+  .public-chrome .public-chrome-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch;
+  }
+  .public-chrome .public-chrome-row { display: contents; }
+  .public-chrome .exhibition-minimap { order: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .public-chrome .public-reset-view { order: 2; }
+  .public-chrome .public-fullscreen:not(.public-vr-button) { order: 3; }
+  .public-chrome .music-toggle { order: 4; }
+  .public-chrome .public-vr-button { order: 5; }
+  .public-chrome .music-control { order: 6; }
+  .public-chrome .minimap-toggle,
+  .public-chrome .public-reset-view,
+  .public-chrome .public-fullscreen,
+  .public-chrome .music-toggle {
+    width: 100%; height: auto; min-height: 52px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--accent-soft); backdrop-filter: none; box-shadow: none;
+    color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .public-chrome .public-reset-view { font-size: 11px; letter-spacing: .1em; }
+  .public-chrome .public-action-label { display: inline; }
+  .public-chrome .music-toggle.playing { background: var(--ink); color: var(--paper); }
+  /* Entry screen (not walking yet): fullscreen is the only action,
+     so it takes the full row instead of a lonely half cell. */
+  .public-chrome .public-chrome-actions:not(:has(.public-reset-view)) .public-fullscreen { grid-column: 1 / -1; }
+  /* Floor-plan panel opens in-flow under its toggle, full width. */
+  .public-chrome .exhibition-minimap:has(.minimap-panel) { grid-column: 1 / -1; }
+  .public-chrome .minimap-toggle { order: 1; justify-content: center; }
+  .public-chrome .minimap-panel {
+    order: 2; width: auto; margin: 0; padding: 14px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--accent-soft); box-shadow: none;
+  }
+  .public-chrome .minimap-list > li > button { min-height: 36px; }
+  .public-chrome .minimap-list ul button { min-height: 36px; padding: 4px 0; }
+  /* Music player opens in-flow as a full-width row under the grid. */
+  .public-chrome .music-control {
+    grid-column: 1 / -1; width: auto; max-width: none; min-height: 52px;
+    padding: 6px 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--accent-soft);
+    backdrop-filter: none; box-shadow: none;
+  }
+  .public-chrome .music-control button { width: 40px; height: 40px; }
+  .public-chrome .music-control .music-title { flex: 1; min-width: 0; max-width: none; }
+  .public-chrome .music-control input[type="range"] { flex: 1; width: auto; min-width: 56px; }
+
+  /* Footer credit closes the sheet. */
+  .public-chrome .public-footer {
+    display: flex; flex-wrap: wrap; gap: 4px 16px; pointer-events: auto;
+    padding-top: 12px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: 9px; letter-spacing: .1em;
+  }
+  .public-chrome .public-footer a { color: var(--ink); min-height: 24px; align-items: center; }
+
   /* The room strip no longer sits at the bottom: the walk pad drops
      to the bottom corner, clear of everything. */
   .walk-pad { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }

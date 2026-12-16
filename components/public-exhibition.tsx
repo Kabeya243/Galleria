@@ -579,6 +579,10 @@ export default function PublicExhibition({
           </Link>
         )}
       </nav>}
+      {/* Action group: display:contents on desktop (each control keeps
+          its floating place); on phones it becomes the menu's 2-column
+          action grid (floor plan / Entrance / fullscreen / music). */}
+      <div className="public-chrome-actions">
       {walking && !showListView && (
         <ExhibitionMinimap
           rooms={exhibition.rooms}
@@ -600,9 +604,9 @@ export default function PublicExhibition({
           aria-pressed={vrInSession}
           title={vrInSession ? t("vr", "exitVR") : t("vr", "enterVR")}
           onClick={() => { setShowMobileMenu(false); void (vrInSession ? exitVR() : enterVR()); }}
-        ><Headset size={17} /></button>
+        ><Headset size={17} /><span className="public-action-label">{vrInSession ? t("vr", "exitVR") : t("vr", "enterVR")}</span></button>
       )}
-      <button className="public-fullscreen" aria-label={isFullscreen ? t("exhibition", "ariaExitFullscreen") : t("exhibition", "ariaFullscreen")} onClick={() => { setShowMobileMenu(false); void toggleFullscreen(); }}>{isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>
+      <button className="public-fullscreen" aria-label={isFullscreen ? t("exhibition", "ariaExitFullscreen") : t("exhibition", "ariaFullscreen")} onClick={() => { setShowMobileMenu(false); void toggleFullscreen(); }}>{isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span className="public-action-label">{isFullscreen ? t("exhibition", "ariaExitFullscreen") : t("exhibition", "ariaFullscreen")}</span></button>
         </div>
       {walking && (
         <ExhibitionAudioPlayer
@@ -612,6 +616,7 @@ export default function PublicExhibition({
           startSignal={enterSignal}
         />
       )}
+      </div>
       <footer className="public-footer"><span>AN EXHIBITION BY {exhibition.ownerName.toUpperCase()}</span><span>MADE WITH <Link href="/">LAKISA <ArrowUpRight size={12} /></Link></span></footer>
       </div>
       {!walking && !showListView && (

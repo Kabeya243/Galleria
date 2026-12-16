@@ -112,6 +112,9 @@ export default function ExhibitionAudioPlayer({
         onClick={() => setOpen((value) => !value)}
       >
         <Music size={17} />
+        {/* Visible label only inside the mobile menu's action grid
+            (.public-action-label is display:none everywhere else). */}
+        <span className="public-action-label">{t("music", "music")}</span>
       </button>
       {open && (
         <div className="music-control" role="group" aria-label={t("music", "music")}>

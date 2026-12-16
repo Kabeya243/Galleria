@@ -288,7 +288,7 @@ export default function MarketingStudio({
   userName: string;
   artworks: MarketingArtwork[];
   exhibitions: MarketingExhibition[];
-  // Deep-link context (Art in Context step 10): open with this
+  // Deep-link context: open with this
   // exhibition / artwork already selected instead of the newest ones.
   initialExhibitionId?: string;
   initialArtworkId?: string;

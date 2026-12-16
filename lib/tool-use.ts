@@ -44,8 +44,7 @@ export const TOOL_SLUGS = [
   "open-calls",
   "teams",
   "digital-twin",
-  // Phase 7 — Art in Context
-  "art-in-context",
+  "caption-studio",
   "frames-walls",
 ] as const;
 
@@ -87,8 +86,7 @@ export const TOOL_LABELS: Record<ToolSlug, string> = {
   marketplace: "Marketplace",
   teams: "Teams & Collaboration",
   "digital-twin": "Digital Twin, VR & AR",
-  // Phase 7 — Art in Context
-  "art-in-context": "Art in Context",
+  "caption-studio": "Caption Studio",
   "frames-walls": "Frames & Art on Walls",
 };
 

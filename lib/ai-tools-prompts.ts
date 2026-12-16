@@ -91,10 +91,14 @@ export type PriceSuggestionInput = {
   costHigh: number;
   existingPrices: number[];
   language?: AiToolLanguage;
+  /** Plain facts from the transparent breakdown: stage, edition, market,
+   * commission, hours, net target. The advisor sanity-checks that price,
+   * it does not replace it. */
+  context?: string;
 };
 
-/** Tool 2 — price suggestion. The cost-based range is the anchor; the
- * artist's own listing prices (when they have any) are the market the
+/** Tool 2 — price advisor. The transparent breakdown range is the anchor;
+ * the artist's own listing prices (when they have any) are the market the
  * model may use. It must not invent sales data. */
 export function buildPriceSuggestionPrompt(input: PriceSuggestionInput): {
   system: string;
@@ -108,13 +112,14 @@ export function buildPriceSuggestionPrompt(input: PriceSuggestionInput): {
   return {
     system: SYSTEM_BASE,
     prompt:
-      `Suggest a selling price range in USD for this artwork.\n` +
+      `Sanity-check a selling price in USD for this artwork and advise on positioning.\n` +
       `Medium: ${input.medium}. Size: ${input.widthCm} x ${input.heightCm} cm. Year: ${input.year || "(not given)"}.\n` +
-      `The artist's cost-based range for this work is $${Math.round(input.costLow)} to $${Math.round(input.costHigh)}, recommended $${Math.round(input.costRecommended)} (cost doubled, so a gallery share still leaves the cost covered).\n` +
+      (input.context ? `${input.context}\n` : "") +
+      `The artist's calculated range for this work is $${Math.round(input.costLow)} to $${Math.round(input.costHigh)}, recommended $${Math.round(input.costRecommended)}. It blends their costs with a size benchmark, then adjusts for edition, market and gallery commission.\n` +
       `${existing}\n\n` +
-      `Give a sensible range that sits near the cost-based range and the artist's own prices. Do not invent sales, collectors, or market data. ` +
+      `Give a sensible range near the calculated range and the artist's own prices, and say plainly if the recommended price looks too low, fair or too high for positioning. Do not invent sales, collectors, or market data. ` +
       `${languageLine(language)}\n\n` +
-      `Reply with JSON only: {"low": 0, "recommended": 0, "high": 0, "justification": "one or two short sentences explaining the range in plain words"}. ` +
+      `Reply with JSON only: {"low": 0, "recommended": 0, "high": 0, "justification": "two or three short sentences: the sanity check, then one positioning tip, in plain words"}. ` +
       `All three numbers are whole USD amounts, low < recommended < high.`,
   };
 }

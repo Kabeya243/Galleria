@@ -157,8 +157,9 @@ export async function POST(request: Request) {
       }
       cache.set(cacheKey(originals[index], locale), translated);
     });
-  } catch {
-    // Silent fallback to the originals below.
+  } catch (error) {
+    // Silent fallback to the originals below; logged for diagnosis.
+    console.error("Curatorial translation failed:", error instanceof Error ? error.message : error);
   }
   return NextResponse.json({
     translations: translations.map((value, index) => value ?? originals[index]),

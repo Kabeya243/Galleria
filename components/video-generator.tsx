@@ -383,7 +383,7 @@ export default function VideoGenerator({
   initialExhibitionId,
 }: {
   exhibitions: VideoExhibition[];
-  // Deep-link context (Art in Context step 10): open with this
+  // Deep-link context: open with this
   // exhibition already selected instead of the newest one.
   initialExhibitionId?: string;
 }) {

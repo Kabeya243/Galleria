@@ -521,6 +521,13 @@ button { color: inherit; }
 .exhibition-loader p { color: var(--muted); font-size: 12px; letter-spacing: 0.08em; }
 .public-gallery-canvas { position: absolute; inset: 0; }
 .public-gallery-canvas.is-walking canvas { cursor: crosshair; }
+/* Mobile hamburger chrome (Dec 2026, Kabeya): on desktop the wrapper
+   generates no box, so every control keeps its absolute place exactly
+   as before, and the hamburger button does not exist visually. On
+   phones (<=620px block below) the wrapper becomes the menu panel and
+   only the walk pad + hamburger stay on screen. */
+.public-chrome, .public-chrome-row { display: contents; }
+.public-menu-button { display: none; }
 .public-topbar { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 67px; display: flex; align-items: center; justify-content: space-between; padding: 0 29px; border-bottom: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(8px); }
 .public-topbar-actions { display: flex; align-items: center; gap: 8px; }
 .public-back { display: flex; align-items: center; gap: 8px; color: #66675f; font: 600 10px "DM Sans", sans-serif; letter-spacing: .04em; }
@@ -1160,6 +1167,70 @@ button { color: inherit; }
   .tour-panel { left: 12px; right: 12px; top: calc(116px + env(safe-area-inset-top, 0px)); bottom: auto; width: auto; max-height: 42vh; }
   .artwork-info-card { right: 12px; left: 12px; width: auto; max-height: calc(100dvh - 200px); }
   .public-fullscreen-note { right: 12px; left: 12px; bottom: calc(122px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Mobile hamburger menu (Dec 2026, Kabeya's request): on phones the
+   ONLY chrome on screen is the navigation walk pad and the hamburger
+   button. Everything else — top bar (back, title, language, tour,
+   list, share, info), viewpoints EYE/WIDE/HIGH/PLAN, room label and
+   room navigation, floor plan, Entrance, music, VR, fullscreen,
+   footer — lives inside the hamburger panel, fully functional, same
+   handlers. Desktop is untouched (.public-chrome is display:contents
+   above 620px). This block comes after the earlier phone layout and
+   overrides its floating positions inside the panel. */
+@media (max-width: 620px) {
+  .public-menu-button {
+    position: absolute; z-index: 9;
+    top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px;
+    width: 44px; height: 44px; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 25%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 2px 8px rgba(36, 30, 22, .1);
+    color: var(--ink); cursor: pointer;
+  }
+  .public-chrome { display: none; }
+  .public-chrome.open {
+    position: absolute; z-index: 8;
+    top: calc(64px + env(safe-area-inset-top, 0px)); right: 12px; left: 12px;
+    max-height: calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, .25);
+  }
+  /* Every control flows in the panel instead of floating. */
+  .public-chrome > *, .public-chrome-row > * { position: static; transform: none; }
+  .public-chrome-row { display: flex; align-items: center; gap: 8px; }
+  .public-chrome .public-topbar {
+    height: auto; padding: 0 0 12px; gap: 10px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    background: transparent; backdrop-filter: none;
+  }
+  .public-chrome .public-back { font-size: 11px; gap: 6px; }
+  .public-chrome .public-title { align-items: flex-start; }
+  .public-chrome .public-title span { display: block; }
+  .public-chrome .public-title strong { max-width: none; white-space: normal; font-size: 14px; }
+  .public-chrome .public-topbar-actions { flex-wrap: wrap; gap: 6px; }
+  .public-chrome .public-topbar-actions .public-info-button { width: 36px; height: 36px; }
+  .public-chrome .public-topbar-actions select { max-width: none; padding: 7px 10px; font-size: 11px; }
+  /* Share panel opens inside the menu flow, not floating over it. */
+  .public-chrome .share-panel { position: static; width: auto; margin-top: 10px; box-shadow: none; }
+  .public-chrome .public-pov { width: 100%; }
+  .public-chrome .public-room-nav { max-width: none; justify-content: flex-start; }
+  .public-chrome .minimap-panel { width: auto; }
+  .public-chrome .public-reset-view { min-height: 40px; }
+  .public-chrome .public-fullscreen { width: 40px; height: 40px; flex: none; }
+  .public-chrome .music-toggle { align-self: flex-start; }
+  .public-chrome .music-control { max-width: none; align-self: flex-start; }
+  .public-chrome .public-footer { display: flex; pointer-events: auto; }
+  /* The room strip no longer sits at the bottom: the walk pad drops
+     to the bottom corner, clear of everything. */
+  .walk-pad { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .tour-panel { top: calc(64px + env(safe-area-inset-top, 0px)); }
 }
 
 /* Pure black & white editorial design (landing reference). Replaces the

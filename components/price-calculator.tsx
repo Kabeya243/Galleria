@@ -1,90 +1,207 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { convert, formatCurrency, formatRateDate } from "@/lib/currency";
-import { useExchangeRates } from "@/lib/use-exchange-rates";
-import { LOCALE_NAMES, useLocale } from "@/lib/i18n";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { formatCurrency } from "@/lib/currency";
+import { LOCALE_NAMES, useLocale, useT } from "@/lib/i18n";
 import { buildPriceSuggestionPrompt, parseAiJson } from "@/lib/ai-tools-prompts";
 import { callAiGenerate } from "@/lib/ai-generate-client";
 import LibraryPicker, { type LibraryPickerWork } from "@/components/library-picker";
-import { parseDimensions } from "@/lib/ai-rules";
+import { dimensionAreaCm2, parseDimensions } from "@/lib/ai-rules";
+import {
+  computePrice,
+  median,
+  PRICE_CURRENCIES,
+  roundPrice,
+  stageForYears,
+  STATIC_RATES,
+  suggestedHourlyUsd,
+  type CareerStage,
+  type EditionKind,
+  type MarketKind,
+  type MediumKey,
+} from "@/lib/pricing";
 import page from "./redesign-pages.module.css";
 import dash from "./redesign-dashboard.module.css";
 
-const MEDIUMS = [
-  "Charcoal",
-  "Acrylic",
-  "Oil",
-  "Mixed media",
-  "Graphite",
-  "Pastel",
-  "Collage",
-  "Other",
-] as const;
+// Price My Work, in four steps: the artwork, your time and costs, how it
+// will sell, your price. The algorithm lives in lib/pricing.ts and every
+// line of it is shown. Money inputs are typed in the chosen currency and
+// converted with an editable rate; the math itself runs in USD. The price
+// can be copied, downloaded, saved as an estimate, or turned into a
+// marketplace draft. Nothing is published from here.
 
-function money(value: number): string {
-  return `$${Math.round(value).toLocaleString("en-US")}`;
+const MEDIUM_LABEL_KEYS: Record<MediumKey, "mCharcoal" | "mGraphite" | "mPastel" | "mAcrylic" | "mOil" | "mMixed" | "mCollage" | "mPhotoPrint" | "mSculpture" | "mOther"> = {
+  charcoal: "mCharcoal",
+  graphite: "mGraphite",
+  pastel: "mPastel",
+  acrylic: "mAcrylic",
+  oil: "mOil",
+  mixed: "mMixed",
+  collage: "mCollage",
+  photoPrint: "mPhotoPrint",
+  sculpture: "mSculpture",
+  other: "mOther",
+};
+
+function mediumKeyFromText(text: string): MediumKey {
+  const value = text.toLowerCase();
+  if (/charcoal|fusain/.test(value)) return "charcoal";
+  if (/graphite|crayon|pencil/.test(value)) return "graphite";
+  if (/pastel/.test(value)) return "pastel";
+  if (/acrylic|acrylique/.test(value)) return "acrylic";
+  if (/\boil\b|huile/.test(value)) return "oil";
+  if (/collage/.test(value)) return "collage";
+  if (/photo/.test(value)) return "photoPrint";
+  if (/sculpt|bronze|ceramic|céramique|wood|bois/.test(value)) return "sculpture";
+  if (/mixed|mixte/.test(value)) return "mixed";
+  return "other";
 }
 
-type AiPriceSuggestion = {
-  low: number;
-  recommended: number;
-  high: number;
-  justification: string;
-};
+type AiPriceSuggestion = { low: number; recommended: number; high: number; justification: string };
 
 function isValidSuggestion(value: unknown): value is AiPriceSuggestion {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
   return (
-    typeof v.low === "number" &&
-    typeof v.recommended === "number" &&
-    typeof v.high === "number" &&
-    Number.isFinite(v.low) &&
-    Number.isFinite(v.recommended) &&
-    Number.isFinite(v.high) &&
-    v.low > 0 &&
-    v.low < v.recommended &&
-    v.recommended < v.high &&
-    typeof v.justification === "string" &&
-    v.justification.trim().length > 0
+    typeof v.low === "number" && typeof v.recommended === "number" && typeof v.high === "number" &&
+    Number.isFinite(v.low) && Number.isFinite(v.recommended) && Number.isFinite(v.high) &&
+    v.low > 0 && v.low < v.recommended && v.recommended < v.high &&
+    typeof v.justification === "string" && v.justification.trim().length > 0
   );
 }
 
-// Price your work: a starting point, not a market price. Your cost is your
-// hours at your rate plus your materials. The suggested price doubles that
-// cost — after a gallery takes around 40–50% of the sale, you still cover
-// what the piece cost you to make. The range (×1.5 to ×2.5) leaves room to
-// sit below or above that, depending on the work and your market.
+type SavedEstimate = { id: string; title: string; data: Record<string, unknown>; updatedAt: string };
+type OwnListing = { priceUsd: number; perCm2Usd: number | null };
+
+function num(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+function str(value: unknown, fallback: string): string {
+  return typeof value === "string" && value ? value : fallback;
+}
+
 export default function PriceCalculator() {
+  const t = useT();
+  const { locale } = useLocale();
+  const fill = (template: string, values: Record<string, string>) =>
+    Object.entries(values).reduce((out, [key, value]) => out.replaceAll(`{${key}}`, value), template);
+
+  // Step 1, the artwork.
   const [title, setTitle] = useState("");
+  const [picked, setPicked] = useState<LibraryPickerWork | null>(null);
   const [pickedNote, setPickedNote] = useState<string | null>(null);
-  const [medium, setMedium] = useState<string>("Charcoal");
+  const [medium, setMedium] = useState<MediumKey>("charcoal");
+  const [mediumLabel, setMediumLabel] = useState("");
   const [widthCm, setWidthCm] = useState(130);
   const [heightCm, setHeightCm] = useState(94);
   const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [hours, setHours] = useState(120);
-  const [materials, setMaterials] = useState(150);
-  const [hourlyRate, setHourlyRate] = useState(25);
-  const rates = useExchangeRates();
-  const { locale } = useLocale();
 
-  // AI suggestion: shown next to the cost-based price, never applied.
-  // The artist keeps the cost-based price unless they choose otherwise.
+  // Step 2, time and costs. Money is typed in the chosen currency.
+  const [years, setYears] = useState(5);
+  const [stage, setStage] = useState<CareerStage>("emerging");
+  const stageTouched = useRef(false);
+  const [hours, setHours] = useState(60);
+  const [currency, setCurrency] = useState("USD");
+  const [rates, setRates] = useState<Record<string, number>>({ ...STATIC_RATES });
+  const rate = rates[currency] > 0 ? rates[currency] : 1;
+  const [hourly, setHourly] = useState(suggestedHourlyUsd("emerging", 5));
+  const hourlyTouched = useRef(false);
+  const [materials, setMaterials] = useState(80);
+  const [framing, setFraming] = useState(120);
+  const [shipping, setShipping] = useState(0);
+
+  // Step 3, how it will sell.
+  const [edition, setEdition] = useState<EditionKind>("unique");
+  const [editionSize, setEditionSize] = useState(10);
+  const [commissionPct, setCommissionPct] = useState(40);
+  const [market, setMarket] = useState<MarketKind>("regional");
+
+  // AI advisor, own listings, saved estimates, action feedback.
   const [aiBusy, setAiBusy] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<AiPriceSuggestion | null>(null);
   const [aiRawText, setAiRawText] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [ownListings, setOwnListings] = useState<OwnListing[] | null>(null);
+  const [saved, setSaved] = useState<SavedEstimate[]>([]);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [actionNote, setActionNote] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [draftDone, setDraftDone] = useState(false);
 
-  // Optional library pick: fills the title, medium, year and size
-  // from the work. Everything stays editable by hand afterwards.
+  const toUsd = (value: number) => (rate > 0 ? value / rate : value);
+  const fromUsd = (valueUsd: number) => valueUsd * rate;
+  /** A USD figure shown in the chosen currency, rounded for a price list. */
+  const price = (valueUsd: number) => formatCurrency(roundPrice(fromUsd(valueUsd), currency), currency);
+  /** A USD figure shown exactly enough for the breakdown lines. */
+  const exact = (valueUsd: number) => formatCurrency(Math.round(fromUsd(valueUsd)), currency);
+  /** Per-cm2 amounts are often under one unit; keep two decimals there. */
+  const small = (valueUsd: number) => {
+    const value = fromUsd(valueUsd);
+    try {
+      return new Intl.NumberFormat("en-US", {
+        style: "currency", currency,
+        minimumFractionDigits: value < 10 ? 2 : 0,
+        maximumFractionDigits: value < 10 ? 2 : 0,
+      }).format(value);
+    } catch {
+      return `${value.toFixed(2)} ${currency}`;
+    }
+  };
+
+  const result = useMemo(
+    () =>
+      computePrice({
+        medium,
+        stage,
+        widthCm,
+        heightCm,
+        hours,
+        hourlyUsd: toUsd(hourly),
+        materialsUsd: toUsd(materials),
+        framingUsd: toUsd(framing),
+        shippingUsd: toUsd(shipping),
+        edition,
+        editionSize,
+        commissionPct,
+        market,
+      }),
+    // toUsd reads rate; rate is the dependency that matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [medium, stage, widthCm, heightCm, hours, hourly, materials, framing, shipping, edition, editionSize, commissionPct, market, rate],
+  );
+
+  const suggestedHourly = Math.round(fromUsd(suggestedHourlyUsd(stage, years)));
+
+  function applyStage(next: CareerStage, nextYears: number) {
+    setStage(next);
+    if (!hourlyTouched.current) setHourly(Math.round(fromUsd(suggestedHourlyUsd(next, nextYears))));
+  }
+
+  function changeYears(next: number) {
+    setYears(next);
+    if (!stageTouched.current) applyStage(stageForYears(next), next);
+    else if (!hourlyTouched.current) setHourly(Math.round(fromUsd(suggestedHourlyUsd(stage, next))));
+  }
+
+  /** Switching currency keeps the real amounts: inputs are converted. */
+  function changeCurrency(next: string) {
+    const nextRate = rates[next] > 0 ? rates[next] : 1;
+    const factor = nextRate / rate;
+    const scale = (value: number) => Math.round(value * factor);
+    setHourly(scale(hourly));
+    setMaterials(scale(materials));
+    setFraming(scale(framing));
+    setShipping(scale(shipping));
+    setCurrency(next);
+  }
+
   function pickLibraryWork(work: LibraryPickerWork) {
+    setPicked(work);
     setTitle(work.title);
     if (work.medium.trim()) {
-      const known = MEDIUMS.find(
-        (item) => item.toLowerCase() === work.medium.trim().toLowerCase(),
-      );
-      setMedium(known ?? work.medium.trim());
+      setMedium(mediumKeyFromText(work.medium));
+      setMediumLabel(work.medium.trim());
     }
     if (/^\d{4}$/.test(work.year.trim())) setYear(work.year.trim());
     const parsed = parseDimensions(work.dimensions);
@@ -92,61 +209,54 @@ export default function PriceCalculator() {
       const factor = parsed.unit === "mm" ? 0.1 : parsed.unit === "in" || parsed.unit === '"' ? 2.54 : 1;
       setWidthCm(Math.round(parsed.width * factor));
       setHeightCm(Math.round(parsed.height * factor));
-      setPickedNote(`Filled from “${work.title}” (${work.dimensions}). Adjust anything by hand.`);
+      setPickedNote(fill(t("priceTool", "pickedFrom"), { title: work.title, dims: work.dimensions }));
     } else {
-      setPickedNote(
-        work.dimensions.trim()
-          ? `Filled from “${work.title}”. Its listed size “${work.dimensions}” could not be read as width by height, so set the size by hand.`
-          : `Filled from “${work.title}”. It has no listed size, so set the width and height by hand.`,
-      );
+      setPickedNote(fill(t("priceTool", "pickedNoSize"), { title: work.title }));
     }
   }
 
-  const result = useMemo(() => {
-    const area = Math.max(0, widthCm) * Math.max(0, heightCm);
-    const labour = Math.max(0, hours) * Math.max(0, hourlyRate);
-    const materialCost = Math.max(0, materials);
-    const cost = labour + materialCost;
-    return {
-      area,
-      labour,
-      materialCost,
-      cost,
-      low: cost * 1.5,
-      recommended: cost * 2,
-      high: cost * 2.5,
-      perCm2: area > 0 ? (cost * 2) / area : 0,
-    };
-  }, [widthCm, heightCm, hours, materials, hourlyRate]);
-
-  // The artist's own listed prices, in USD, so the suggestion sits near
-  // their real prices. Non-USD listings are converted when exchange
-  // rates are ready; otherwise only USD listings are used. A failed
-  // fetch simply means an empty list, the prompt says so plainly.
-  async function fetchOwnPricesUsd(): Promise<number[]> {
-    try {
-      const res = await fetch("/api/listings?mine=1");
-      if (!res.ok) return [];
-      const data = (await res.json()) as {
-        listings?: Array<{ price?: number | null; currency?: string }>;
-      };
-      const rows = Array.isArray(data.listings) ? data.listings : [];
-      const prices: number[] = [];
-      for (const row of rows) {
-        if (typeof row.price !== "number" || row.price <= 0) continue;
-        const currency = row.currency || "USD";
-        if (currency === "USD") {
-          prices.push(Math.round(row.price));
-        } else if (rates.status === "ready" && rates.rates) {
-          const usd = convert(row.price, currency, "USD", rates.rates);
-          if (usd !== null && usd > 0) prices.push(usd);
+  // The artist's own priced listings, for the comparison and the AI.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/listings?mine=1");
+        if (!res.ok) throw new Error("listings");
+        const data = (await res.json()) as {
+          listings?: Array<{ price?: number | null; currency?: string; dimensions?: string }>;
+        };
+        const rows: OwnListing[] = [];
+        for (const row of Array.isArray(data.listings) ? data.listings : []) {
+          if (typeof row.price !== "number" || row.price <= 0) continue;
+          const rowRate = STATIC_RATES[row.currency || "USD"] || 1;
+          const priceUsd = row.price / rowRate;
+          const area = dimensionAreaCm2(row.dimensions);
+          rows.push({ priceUsd, perCm2Usd: area && area > 0 ? priceUsd / area : null });
         }
+        if (!cancelled) setOwnListings(rows);
+      } catch {
+        if (!cancelled) setOwnListings([]);
       }
-      return prices.slice(0, 20);
-    } catch {
-      return [];
-    }
-  }
+    })();
+    (async () => {
+      try {
+        const res = await fetch("/api/saved-work?kind=price-estimate");
+        if (!res.ok) return;
+        const data = (await res.json()) as { saved?: SavedEstimate[] };
+        if (!cancelled && Array.isArray(data.saved)) setSaved(data.saved);
+      } catch {
+        // Saved estimates are a bonus; the tool works without them.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const ownMedian = ownListings ? median(ownListings.map((row) => row.priceUsd)) : null;
+  const ownPerCm2 = ownListings
+    ? median(ownListings.map((row) => row.perCm2Usd).filter((v): v is number => v !== null))
+    : null;
 
   async function suggestWithAi() {
     if (aiBusy) return;
@@ -154,276 +264,572 @@ export default function PriceCalculator() {
     setAiError(null);
     setAiRawText(null);
     try {
-      const existingPrices = await fetchOwnPricesUsd();
+      const context =
+        `Career stage: ${stage}, ${years} years of practice. Edition: ${edition}` +
+        (edition === "limited" ? ` of ${editionSize}` : "") +
+        `. Market: ${market}. Gallery commission: ${commissionPct}%. Hours worked: ${hours}. ` +
+        `Artist net target after commission: $${Math.round(result.artistNetUsd)}. ` +
+        `Price per cm2: $${result.perCm2Usd.toFixed(2)}.`;
       const { system, prompt } = buildPriceSuggestionPrompt({
-        medium,
+        medium: mediumLabel || t("priceTool", MEDIUM_LABEL_KEYS[medium]),
         widthCm,
         heightCm,
         year: year.trim(),
-        costLow: result.low,
-        costRecommended: result.recommended,
-        costHigh: result.high,
-        existingPrices,
+        costLow: result.floorUsd,
+        costRecommended: result.recommendedUsd,
+        costHigh: result.ceilingUsd,
+        existingPrices: (ownListings ?? []).slice(0, 20).map((row) => Math.round(row.priceUsd)),
         language: LOCALE_NAMES[locale],
+        context,
       });
-      const reply = await callAiGenerate({ prompt, system, maxTokens: 400 });
+      const reply = await callAiGenerate({ prompt, system, maxTokens: 500 });
       const parsed = parseAiJson<AiPriceSuggestion>(reply.text);
       if (!isValidSuggestion(parsed)) {
-        // The reply was not the JSON asked for: show the raw text and
-        // say so, instead of guessing a range from it.
         setAiSuggestion(null);
         setAiRawText(reply.text);
         return;
       }
       setAiSuggestion(parsed);
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : "The AI request failed. Try again.");
+      setAiError(err instanceof Error ? err.message : t("priceTool", "actionFailed"));
     } finally {
       setAiBusy(false);
     }
   }
 
+  function summaryText(): string {
+    const name = title.trim() || t("priceTool", "untitled");
+    const lines = [
+      fill(t("priceTool", "summaryFor"), { title: name }),
+      `${mediumLabel || t("priceTool", MEDIUM_LABEL_KEYS[medium])}, ${widthCm} x ${heightCm} cm, ${year.trim()}`,
+      "",
+      `${t("priceTool", "recommended")}: ${price(result.recommendedUsd)}`,
+      `${t("priceTool", "floor")}: ${price(result.floorUsd)}`,
+      `${t("priceTool", "ceiling")}: ${price(result.ceilingUsd)}`,
+      `${t("priceTool", "artistNet")}: ${exact(result.artistNetUsd)}`,
+      ...(commissionPct > 0 ? [`${t("priceTool", "galleryShare")} (${commissionPct}%): ${exact(result.galleryShareUsd)}`] : []),
+      `${t("priceTool", "perCm2")}: ${small(result.perCm2Usd)}`,
+      "",
+      t("priceTool", "breakdown"),
+      `${fill(t("priceTool", "bdLabour"), { hours: String(hours), rate: formatCurrency(hourly, currency) })}: ${exact(result.labourUsd)}`,
+      `${t("priceTool", "bdBase")}: ${exact(result.baseCostsUsd)}`,
+      `${t("priceTool", "bdCost")}: ${exact(result.costUsd)}`,
+      `${t("priceTool", "bdCostPlus")}: ${exact(result.costPlusUsd)}`,
+      `${fill(t("priceTool", "bdSize"), { bench: small(result.benchmarkPerCm2) })}: ${exact(result.sizeValueUsd)}`,
+      `${t("priceTool", "bdBlend")}: ${exact(result.blendedUsd)}`,
+      ...(edition !== "unique"
+        ? [`${fill(t("priceTool", "bdEdition"), { pct: String(Math.round(result.editionFactor * 100)) })}: ${exact(result.afterEditionUsd)}`]
+        : []),
+      ...(result.floorApplied ? [`${t("priceTool", "bdFloor")}: ${exact(result.afterEditionUsd)}`] : []),
+      `${fill(t("priceTool", "bdMarket"), { mult: String(result.marketMultiplier) })}: ${exact(result.netTargetUsd)}`,
+      `${fill(t("priceTool", "bdGrossUp"), { pct: String(commissionPct) })}: ${price(result.recommendedUsd)}`,
+    ];
+    return lines.join("\n");
+  }
+
+  async function copySummary() {
+    setActionError(null);
+    try {
+      await navigator.clipboard.writeText(summaryText());
+      setActionNote(t("priceTool", "copied"));
+    } catch {
+      setActionError(t("priceTool", "actionFailed"));
+    }
+  }
+
+  function downloadSummary() {
+    const blob = new Blob([summaryText()], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${(title.trim() || "price-estimate").replace(/[^\w-]+/g, "-").toLowerCase()}-price.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function shareSummary() {
+    setActionError(null);
+    const text = summaryText();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: title.trim() || t("priceTool", "recommended"), text });
+      } else {
+        await navigator.clipboard.writeText(text);
+        setActionNote(t("priceTool", "copied"));
+      }
+    } catch {
+      // A cancelled share sheet is not an error worth showing.
+    }
+  }
+
+  function estimateData(): Record<string, unknown> {
+    return {
+      title, medium, mediumLabel, widthCm, heightCm, year, years, stage, hours,
+      currency, rate, hourly, materials, framing, shipping,
+      edition, editionSize, commissionPct, market,
+      libraryWorkId: picked?.id ?? null,
+      recommendedUsd: Math.round(result.recommendedUsd),
+      floorUsd: Math.round(result.floorUsd),
+      ceilingUsd: Math.round(result.ceilingUsd),
+      artistNetUsd: Math.round(result.artistNetUsd),
+    };
+  }
+
+  async function saveEstimate() {
+    if (busyAction) return;
+    setBusyAction("save");
+    setActionError(null);
+    setActionNote(null);
+    try {
+      const res = await fetch("/api/saved-work", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "price-estimate",
+          title: (title.trim() || t("priceTool", "untitled")).slice(0, 200),
+          data: estimateData(),
+          ...(picked ? { artworkId: picked.id } : {}),
+        }),
+      });
+      if (!res.ok) throw new Error("save");
+      const data = (await res.json()) as { saved?: SavedEstimate };
+      if (data.saved) setSaved((rows) => [data.saved as SavedEstimate, ...rows]);
+      setActionNote(t("priceTool", "savedEstimate"));
+    } catch {
+      setActionError(t("priceTool", "actionFailed"));
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  function loadEstimate(row: SavedEstimate) {
+    const d = row.data;
+    const savedCurrency = str(d.currency, "USD");
+    const savedRate = num(d.rate, STATIC_RATES[savedCurrency] || 1);
+    setRates((all) => ({ ...all, [savedCurrency]: savedRate }));
+    setCurrency(savedCurrency);
+    setTitle(str(d.title, row.title));
+    setMedium((Object.keys(MEDIUM_LABEL_KEYS) as MediumKey[]).includes(d.medium as MediumKey) ? (d.medium as MediumKey) : "other");
+    setMediumLabel(str(d.mediumLabel, ""));
+    setWidthCm(num(d.widthCm, 130));
+    setHeightCm(num(d.heightCm, 94));
+    setYear(str(d.year, String(new Date().getFullYear())));
+    setYears(num(d.years, 5));
+    const savedStage = str(d.stage, "emerging") as CareerStage;
+    setStage(["emerging", "established", "represented"].includes(savedStage) ? savedStage : "emerging");
+    stageTouched.current = true;
+    setHours(num(d.hours, 60));
+    setHourly(num(d.hourly, 11));
+    hourlyTouched.current = true;
+    setMaterials(num(d.materials, 0));
+    setFraming(num(d.framing, 0));
+    setShipping(num(d.shipping, 0));
+    const savedEdition = str(d.edition, "unique") as EditionKind;
+    setEdition(["unique", "limited", "open"].includes(savedEdition) ? savedEdition : "unique");
+    setEditionSize(num(d.editionSize, 10));
+    setCommissionPct(num(d.commissionPct, 40));
+    const savedMarket = str(d.market, "regional") as MarketKind;
+    setMarket(["local", "regional", "international"].includes(savedMarket) ? savedMarket : "regional");
+    setPicked(null);
+    setPickedNote(null);
+    setDraftDone(false);
+    setActionNote(null);
+    setActionError(null);
+  }
+
+  async function deleteEstimate(id: string) {
+    try {
+      const res = await fetch(`/api/saved-work?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("delete");
+      setSaved((rows) => rows.filter((row) => row.id !== id));
+    } catch {
+      setActionError(t("priceTool", "actionFailed"));
+    }
+  }
+
+  async function createDraft() {
+    if (busyAction) return;
+    if (!title.trim()) {
+      setActionError(t("priceTool", "needTitle"));
+      return;
+    }
+    setBusyAction("draft");
+    setActionError(null);
+    setActionNote(null);
+    try {
+      const res = await fetch("/api/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim().slice(0, 200),
+          artist: picked?.artist ?? "",
+          year: year.trim(),
+          medium: (mediumLabel || t("priceTool", MEDIUM_LABEL_KEYS[medium])).slice(0, 200),
+          dimensions: `${widthCm} x ${heightCm} cm`,
+          description: picked?.description ?? "",
+          ...(picked?.imageUrl ? { imageUrl: picked.imageUrl } : {}),
+          price: roundPrice(fromUsd(result.recommendedUsd), currency),
+          minPrice: roundPrice(fromUsd(result.floorUsd), currency),
+          currency,
+          kind: edition === "unique" ? "original" : edition === "limited" ? "edition" : "print",
+          editionSize: edition === "limited" ? editionSize : null,
+          shippingIncluded: shipping > 0,
+          status: "withdrawn",
+        }),
+      });
+      if (!res.ok) throw new Error("draft");
+      setDraftDone(true);
+      setActionNote(t("priceTool", "draftCreated"));
+    } catch {
+      setActionError(t("priceTool", "actionFailed"));
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  const breakdownRows: Array<{ label: string; valueUsd: number; strong?: boolean }> = [
+    { label: fill(t("priceTool", "bdLabour"), { hours: String(hours), rate: formatCurrency(hourly, currency) }), valueUsd: result.labourUsd },
+    { label: t("priceTool", "bdBase"), valueUsd: result.baseCostsUsd },
+    { label: t("priceTool", "bdCost"), valueUsd: result.costUsd, strong: true },
+    { label: t("priceTool", "bdCostPlus"), valueUsd: result.costPlusUsd },
+    { label: fill(t("priceTool", "bdSize"), { bench: small(result.benchmarkPerCm2) }), valueUsd: result.sizeValueUsd },
+    { label: t("priceTool", "bdBlend"), valueUsd: result.blendedUsd, strong: true },
+    ...(edition !== "unique"
+      ? [{ label: fill(t("priceTool", "bdEdition"), { pct: String(Math.round(result.editionFactor * 100)) }), valueUsd: result.afterEditionUsd }]
+      : []),
+    ...(result.floorApplied
+      ? [{ label: t("priceTool", "bdFloor"), valueUsd: result.afterEditionUsd }]
+      : []),
+    { label: fill(t("priceTool", "bdMarket"), { mult: String(result.marketMultiplier) }), valueUsd: result.netTargetUsd, strong: true },
+    { label: fill(t("priceTool", "bdGrossUp"), { pct: String(commissionPct) }), valueUsd: result.recommendedUsd, strong: true },
+  ];
+  const barMax = Math.max(...breakdownRows.map((row) => row.valueUsd), 1);
+
+  const chip = (on: boolean) => `${page.chip} ${on ? page.chipOn : ""}`;
+  const stepHead = (index: number, label: string) => (
+    <div className={dash.cardHead}>
+      <div>
+        <span className={dash.eyebrow}>{index} / 4</span>
+        <h2>{label}</h2>
+      </div>
+    </div>
+  );
+
   return (
     <div className={page.sectionStack}>
-      <section className={dash.card} aria-label="Price inputs">
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 16 }}>
+      <p className={dash.cardSub} style={{ margin: 0 }}>{t("priceTool", "intro")}</p>
+
+      <section className={dash.card} aria-label={t("priceTool", "step1")}>
+        {stepHead(1, t("priceTool", "step1"))}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: "14px 0" }}>
           <LibraryPicker media="image" onPick={pickLibraryWork} />
-          <span className={dash.cardSub} style={{ margin: 0 }}>
-            Optional. Pick a work to fill its title, medium and size, or enter everything by hand.
-          </span>
+          <span className={dash.cardSub} style={{ margin: 0 }}>{t("priceTool", "pickHint")}</span>
         </div>
-        {pickedNote && (
-          <p className={dash.cardSub} role="status" style={{ margin: "0 0 16px" }}>
-            {pickedNote}
-          </p>
-        )}
+        {pickedNote && <p className={dash.cardSub} role="status" style={{ margin: "0 0 14px" }}>{pickedNote}</p>}
         <div className={page.formGrid}>
           <label className={page.field}>
-            <span>Artwork title (optional)</span>
-            <input
-              type="text"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              className={page.input}
-              placeholder="e.g. The Nose Ring"
-            />
+            <span>{t("priceTool", "title")}</span>
+            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className={page.input} placeholder={t("priceTool", "titlePlaceholder")} />
           </label>
           <label className={page.field}>
-            <span>Medium</span>
-            <select value={medium} onChange={(event) => setMedium(event.target.value)} className={page.select}>
-              {!(MEDIUMS as readonly string[]).includes(medium) && <option value={medium}>{medium}</option>}
-              {MEDIUMS.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
+            <span>{t("priceTool", "medium")}</span>
+            <select
+              value={medium}
+              onChange={(e) => { setMedium(e.target.value as MediumKey); setMediumLabel(""); }}
+              className={page.select}
+            >
+              {(Object.keys(MEDIUM_LABEL_KEYS) as MediumKey[]).map((key) => (
+                <option key={key} value={key}>{t("priceTool", MEDIUM_LABEL_KEYS[key])}</option>
               ))}
             </select>
           </label>
           <label className={page.field}>
-            <span>Width (cm)</span>
-            <input
-              type="number"
-              min={1}
-              value={widthCm}
-              onChange={(event) => setWidthCm(Number(event.target.value))}
-              className={page.input}
-            />
+            <span>{t("priceTool", "width")}</span>
+            <input type="number" min={1} value={widthCm} onChange={(e) => setWidthCm(Number(e.target.value))} className={page.input} />
           </label>
           <label className={page.field}>
-            <span>Height (cm)</span>
-            <input
-              type="number"
-              min={1}
-              value={heightCm}
-              onChange={(event) => setHeightCm(Number(event.target.value))}
-              className={page.input}
-            />
+            <span>{t("priceTool", "height")}</span>
+            <input type="number" min={1} value={heightCm} onChange={(e) => setHeightCm(Number(e.target.value))} className={page.input} />
           </label>
           <label className={page.field}>
-            <span>Year</span>
-            <input
-              type="number"
-              min={1900}
-              max={2100}
-              value={year}
-              onChange={(event) => setYear(event.target.value)}
-              className={page.input}
-            />
+            <span>{t("priceTool", "year")}</span>
+            <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={page.input} />
+          </label>
+          <div className={page.field}>
+            <span>{widthCm} × {heightCm} cm</span>
+            <p className={dash.cardSub} style={{ margin: "10px 0 0" }}>
+              {fill(t("priceTool", "area"), { area: result.areaCm2.toLocaleString("en-US") })}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className={dash.card} aria-label={t("priceTool", "step2")}>
+        {stepHead(2, t("priceTool", "step2"))}
+        <div className={page.formGrid} style={{ marginTop: 14 }}>
+          <label className={page.field}>
+            <span>{t("priceTool", "currency")}</span>
+            <select value={currency} onChange={(e) => changeCurrency(e.target.value)} className={page.select}>
+              {PRICE_CURRENCIES.map((code) => (
+                <option key={code} value={code}>{code === "XOF" ? "FCFA (XOF)" : code}</option>
+              ))}
+            </select>
+          </label>
+          {currency !== "USD" && (
+            <label className={page.field}>
+              <span>{t("priceTool", "rateLabel")} {currency}</span>
+              <input
+                type="number" min={0} step="any" value={rate}
+                onChange={(e) => setRates((all) => ({ ...all, [currency]: Number(e.target.value) }))}
+                className={page.input}
+              />
+              <span className={page.fieldHint}>{t("priceTool", "rateHint")}</span>
+            </label>
+          )}
+          <label className={page.field}>
+            <span>{t("priceTool", "years")}</span>
+            <input type="number" min={0} max={70} value={years} onChange={(e) => changeYears(Number(e.target.value))} className={page.input} />
+          </label>
+          <div className={page.field}>
+            <span>{t("priceTool", "stage")}</span>
+            <div className={page.chips}>
+              {(["emerging", "established", "represented"] as CareerStage[]).map((key) => (
+                <button
+                  key={key} type="button" className={chip(stage === key)}
+                  onClick={() => { stageTouched.current = true; applyStage(key, years); }}
+                >
+                  {t("priceTool", key === "emerging" ? "stageEmerging" : key === "established" ? "stageEstablished" : "stageRepresented")}
+                </button>
+              ))}
+            </div>
+            <span className={page.fieldHint}>{t("priceTool", "stageHint")}</span>
+          </div>
+          <label className={page.field}>
+            <span>{t("priceTool", "hours")}</span>
+            <input type="number" min={0} value={hours} onChange={(e) => setHours(Number(e.target.value))} className={page.input} />
           </label>
           <label className={page.field}>
-            <span>Hours worked</span>
+            <span>{fill(t("priceTool", "hourlyRate"), { currency })}</span>
             <input
-              type="number"
-              min={0}
-              value={hours}
-              onChange={(event) => setHours(Number(event.target.value))}
+              type="number" min={0} value={hourly}
+              onChange={(e) => { hourlyTouched.current = true; setHourly(Number(e.target.value)); }}
               className={page.input}
             />
+            <span className={page.fieldHint}>
+              {fill(t("priceTool", "hourlySuggested"), { rate: formatCurrency(suggestedHourly, currency) })}{" "}
+              {hourly !== suggestedHourly && (
+                <button type="button" className={page.chip} style={{ padding: "2px 10px" }}
+                  onClick={() => { hourlyTouched.current = false; setHourly(suggestedHourly); }}>
+                  {t("priceTool", "useSuggested")}
+                </button>
+              )}
+            </span>
           </label>
           <label className={page.field}>
-            <span>Materials (USD)</span>
-            <input
-              type="number"
-              min={0}
-              value={materials}
-              onChange={(event) => setMaterials(Number(event.target.value))}
-              className={page.input}
-            />
+            <span>{fill(t("priceTool", "materials"), { currency })}</span>
+            <input type="number" min={0} value={materials} onChange={(e) => setMaterials(Number(e.target.value))} className={page.input} />
           </label>
           <label className={page.field}>
-            <span>Your hourly rate (USD)</span>
-            <input
-              type="number"
-              min={0}
-              value={hourlyRate}
-              onChange={(event) => setHourlyRate(Number(event.target.value))}
-              className={page.input}
-            />
+            <span>{fill(t("priceTool", "framing"), { currency })}</span>
+            <input type="number" min={0} value={framing} onChange={(e) => setFraming(Number(e.target.value))} className={page.input} />
+          </label>
+          <label className={page.field}>
+            <span>{fill(t("priceTool", "shipping"), { currency })}</span>
+            <input type="number" min={0} value={shipping} onChange={(e) => setShipping(Number(e.target.value))} className={page.input} />
+            <span className={page.fieldHint}>{t("priceTool", "costsHint")}</span>
           </label>
         </div>
       </section>
 
-      <section className={dash.card} aria-label="Suggested price">
-        <div className={dash.cardHead}>
-          <div>
-            <span className={dash.eyebrow}>
-              {title.trim() ? `${title.trim()} · ` : ""}{medium} · {widthCm} × {heightCm} cm · {year.trim() || "no year"} · {result.area.toLocaleString("en-US")} cm²
-            </span>
-            <h2>Suggested price</h2>
+      <section className={dash.card} aria-label={t("priceTool", "step3")}>
+        {stepHead(3, t("priceTool", "step3"))}
+        <div className={page.formGrid} style={{ marginTop: 14 }}>
+          <div className={page.field}>
+            <span>{t("priceTool", "edition")}</span>
+            <div className={page.chips}>
+              <button type="button" className={chip(edition === "unique")} onClick={() => setEdition("unique")}>{t("priceTool", "edUnique")}</button>
+              <button type="button" className={chip(edition === "limited")} onClick={() => setEdition("limited")}>{t("priceTool", "edLimited")}</button>
+              <button type="button" className={chip(edition === "open")} onClick={() => setEdition("open")}>{t("priceTool", "edOpen")}</button>
+            </div>
+            <span className={page.fieldHint}>{t("priceTool", "editionHint")}</span>
+          </div>
+          {edition === "limited" && (
+            <label className={page.field}>
+              <span>{t("priceTool", "editionSize")}</span>
+              <input type="number" min={2} max={10000} value={editionSize} onChange={(e) => setEditionSize(Number(e.target.value))} className={page.input} />
+            </label>
+          )}
+          <div className={page.field}>
+            <span>{t("priceTool", "commission")}</span>
+            <div className={page.chips}>
+              <button type="button" className={chip(commissionPct === 0)} onClick={() => setCommissionPct(0)}>{t("priceTool", "direct")}</button>
+              <button type="button" className={chip(commissionPct === 40)} onClick={() => setCommissionPct(40)}>{t("priceTool", "gallery40")}</button>
+              <button type="button" className={chip(commissionPct === 50)} onClick={() => setCommissionPct(50)}>{t("priceTool", "gallery50")}</button>
+            </div>
+            <span className={page.fieldHint}>{t("priceTool", "commissionHint")}</span>
+          </div>
+          <label className={page.field}>
+            <span>{t("priceTool", "commissionPct")}</span>
+            <input type="number" min={0} max={90} value={commissionPct} onChange={(e) => setCommissionPct(Number(e.target.value))} className={page.input} />
+          </label>
+          <div className={page.field}>
+            <span>{t("priceTool", "market")}</span>
+            <div className={page.chips}>
+              <button type="button" className={chip(market === "local")} onClick={() => setMarket("local")}>{t("priceTool", "marketLocal")}</button>
+              <button type="button" className={chip(market === "regional")} onClick={() => setMarket("regional")}>{t("priceTool", "marketRegional")}</button>
+              <button type="button" className={chip(market === "international")} onClick={() => setMarket("international")}>{t("priceTool", "marketInternational")}</button>
+            </div>
+            <span className={page.fieldHint}>{t("priceTool", "marketHint")}</span>
           </div>
         </div>
-        <div className={`${dash.kpiValue} ${dash.tnum}`} style={{ marginTop: 12 }}>
-          {money(result.recommended)}
-        </div>
-        <p className={dash.cardSub}>
-          Suggested range: {money(result.low)} – {money(result.high)}
+      </section>
+
+      <section className={dash.card} aria-label={t("priceTool", "step4")}>
+        {stepHead(4, t("priceTool", "step4"))}
+        <p className={dash.cardSub} style={{ marginTop: 10 }}>
+          {title.trim() ? `${title.trim()} · ` : ""}
+          {mediumLabel || t("priceTool", MEDIUM_LABEL_KEYS[medium])} · {widthCm} × {heightCm} cm · {year.trim()}
+          {edition === "limited" ? ` · ${t("priceTool", "edLimited")} ${editionSize}` : edition === "open" ? ` · ${t("priceTool", "edOpen")}` : ""}
         </p>
-        <dl style={{ margin: "16px 0 0" }}>
-          <div className={page.row}>
-            <dt className={page.rowMain} style={{ fontSize: 13.5, color: "var(--rd-t2)" }}>Your hours</dt>
-            <dd className={page.rowSide} style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>
-              {hours} h × {money(hourlyRate)} = {money(result.labour)}
-            </dd>
-          </div>
-          <div className={page.row}>
-            <dt className={page.rowMain} style={{ fontSize: 13.5, color: "var(--rd-t2)" }}>Materials</dt>
-            <dd className={page.rowSide} style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>{money(result.materialCost)}</dd>
-          </div>
-          <div className={page.row}>
-            <dt className={page.rowMain} style={{ fontSize: 13.5, color: "var(--rd-t2)" }}>What the piece cost you</dt>
-            <dd className={page.rowSide} style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>{money(result.cost)}</dd>
-          </div>
-          <div className={page.row}>
-            <dt className={page.rowMain} style={{ fontSize: 13.5, color: "var(--rd-t2)" }}>Price per cm²</dt>
-            <dd className={page.rowSide} style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>
-              {result.perCm2 > 0 ? `$${result.perCm2.toFixed(2)}` : "N/A"}
-            </dd>
-          </div>
-        </dl>
-        <p className={dash.cardSub} style={{ marginTop: 16 }}>
-          A starting point, not a market price. Compare with similar works, your exhibition
-          history and what your collectors have paid. A gallery usually takes around 40–50%
-          of the sale price, doubling your cost means you still cover what the piece cost
-          you to make.
+        <div className={`${dash.kpiValue} ${dash.tnum}`}>{price(result.recommendedUsd)}</div>
+        <p className={dash.cardSub}>{t("priceTool", "recommended")}{currency !== "USD" ? ` · ${formatCurrency(roundPrice(result.recommendedUsd, "USD"), "USD")}` : ""}</p>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginTop: 18 }}>
+          {[
+            { label: t("priceTool", "floor"), value: price(result.floorUsd) },
+            { label: t("priceTool", "ceiling"), value: price(result.ceilingUsd) },
+            { label: t("priceTool", "artistNet"), value: exact(result.artistNetUsd) },
+            ...(commissionPct > 0 ? [{ label: `${t("priceTool", "galleryShare")} (${commissionPct}%)`, value: exact(result.galleryShareUsd) }] : []),
+            { label: t("priceTool", "perCm2"), value: small(result.perCm2Usd) },
+          ].map((item) => (
+            <div key={item.label} style={{ border: "1px solid var(--rd-border)", borderRadius: 12, padding: "12px 14px" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--rd-t3)" }}>{item.label}</div>
+              <div className={dash.tnum} style={{ fontSize: 19, fontWeight: 800, marginTop: 4 }}>{item.value}</div>
+            </div>
+          ))}
+        </div>
+        <p className={dash.cardSub} style={{ marginTop: 12 }}>{t("priceTool", "rangeHint")}</p>
+
+        <h3 style={{ margin: "24px 0 6px", fontSize: 15 }}>{t("priceTool", "breakdown")}</h3>
+        <div>
+          {breakdownRows.map((row) => (
+            <div key={row.label} style={{ padding: "8px 0", borderTop: "1px solid var(--rd-border)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13.5 }}>
+                <span style={{ color: row.strong ? "var(--rd-text)" : "var(--rd-t2)", fontWeight: row.strong ? 700 : 400 }}>{row.label}</span>
+                <span className={dash.tnum} style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{exact(row.valueUsd)}</span>
+              </div>
+              <div className={page.barTrack} style={{ marginTop: 6 }} aria-hidden="true">
+                <div className={page.barFill} style={{ width: `${Math.max(2, (row.valueUsd / barMax) * 100)}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className={dash.cardSub} style={{ marginTop: 14 }}>
+          <strong>{t("priceTool", "howTitle")}.</strong> {t("priceTool", "howText")}
         </p>
 
-        {/* AI suggestion: a second opinion next to the cost-based price.
-            It never replaces your price, you decide what to use. */}
-        <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
-          <p style={{ margin: "0 0 4px", fontSize: 13.5, fontWeight: 700 }}>AI suggestion</p>
-          <p className={dash.cardSub} style={{ margin: "0 0 12px" }}>
-            A second opinion based on your cost, your size and medium, and the prices
-            of your other listed works. It does not change the price above.
-          </p>
-          <button
-            type="button"
-            className={`${page.btn} ${page.btnCta}`}
-            onClick={() => void suggestWithAi()}
-            disabled={aiBusy}
-          >
-            {aiBusy ? "Thinking…" : aiSuggestion ? "Suggest again" : "Get an AI price suggestion"}
+        <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
+          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>{t("priceTool", "compareTitle")}</h3>
+          {ownListings !== null && ownMedian !== null ? (
+            <>
+              <p className={dash.cardSub}>
+                {fill(t("priceTool", "compareText"), {
+                  count: String(ownListings.length),
+                  median: price(ownMedian),
+                  diff: `${Math.abs(Math.round(((result.recommendedUsd - ownMedian) / ownMedian) * 100))}% ${t("priceTool", result.recommendedUsd >= ownMedian ? "above" : "below")}`,
+                })}
+              </p>
+              {ownPerCm2 !== null && (
+                <p className={dash.cardSub} style={{ marginTop: 6 }}>
+                  {fill(t("priceTool", "comparePerCm2"), {
+                    mine: small(ownPerCm2),
+                    yours: small(result.perCm2Usd),
+                  })}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className={dash.cardSub}>{t("priceTool", "compareNone")}</p>
+          )}
+        </div>
+
+        <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
+          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>{t("priceTool", "aiTitle")}</h3>
+          <p className={dash.cardSub} style={{ margin: "0 0 12px" }}>{t("priceTool", "aiHint")}</p>
+          <button type="button" className={`${page.btn} ${page.btnCta}`} onClick={() => void suggestWithAi()} disabled={aiBusy}>
+            {aiBusy ? t("priceTool", "aiThinking") : aiSuggestion ? t("priceTool", "aiAgain") : t("priceTool", "aiButton")}
           </button>
           {aiError && (
-            <p role="alert" className={dash.cardSub} style={{ marginTop: 12, color: "var(--rd-red)", fontWeight: 600 }}>
-              {aiError}
-            </p>
+            <p role="alert" className={dash.cardSub} style={{ marginTop: 12, color: "var(--rd-red)", fontWeight: 600 }}>{aiError}</p>
           )}
           {aiRawText && !aiSuggestion && (
             <div style={{ marginTop: 12 }}>
-              <p className={dash.cardSub} style={{ color: "var(--rd-red)", fontWeight: 600 }}>
-                The reply was not clear, so no range is shown. Here is the raw text:
-              </p>
-              <p
-                className={dash.cardSub}
-                style={{
-                  marginTop: 8,
-                  padding: 12,
-                  border: "1px solid var(--rd-border)",
-                  borderRadius: 8,
-                  whiteSpace: "pre-wrap",
-                }}
-              >
+              <p className={dash.cardSub} style={{ color: "var(--rd-red)", fontWeight: 600 }}>{t("priceTool", "aiRaw")}</p>
+              <p className={dash.cardSub} style={{ marginTop: 8, padding: 12, border: "1px solid var(--rd-border)", borderRadius: 8, whiteSpace: "pre-wrap" }}>
                 {aiRawText}
               </p>
             </div>
           )}
           {aiSuggestion && (
-            <div style={{ marginTop: 16 }}>
-              <div className={`${dash.kpiValue} ${dash.tnum}`}>{money(aiSuggestion.recommended)}</div>
+            <div style={{ marginTop: 16, border: "1px solid var(--rd-border)", borderRadius: 12, padding: "14px 16px" }}>
+              <span className={dash.eyebrow}>{t("priceTool", "aiLabel")}</span>
+              <div className={`${dash.kpiValue} ${dash.tnum}`} style={{ fontSize: 26 }}>{price(aiSuggestion.recommended)}</div>
               <p className={dash.cardSub}>
-                AI range: {money(aiSuggestion.low)} – {money(aiSuggestion.high)}
+                {fill(t("priceTool", "aiRange"), { low: price(aiSuggestion.low), high: price(aiSuggestion.high) })}
               </p>
+              <p className={dash.cardSub} style={{ marginTop: 8 }}>{aiSuggestion.justification}</p>
               <p className={dash.cardSub} style={{ marginTop: 8 }}>
-                {aiSuggestion.justification}
-              </p>
-              <p className={dash.cardSub} style={{ marginTop: 8 }}>
-                A suggestion only. Your cost-based price above stays as it is until you
-                decide otherwise.
+                {fill(t("priceTool", "aiDiff"), {
+                  pct: String(Math.abs(Math.round(((aiSuggestion.recommended - result.recommendedUsd) / result.recommendedUsd) * 100))),
+                  side: t("priceTool", aiSuggestion.recommended >= result.recommendedUsd ? "above" : "below"),
+                })}
               </p>
             </div>
           )}
         </div>
 
-        {/* Multi-currency: the same suggested price in the buyer's currency. */}
-        <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
-          <p style={{ margin: "0 0 8px", fontSize: 13.5, fontWeight: 700 }}>The same price in your buyer&apos;s currency</p>
-          {rates.status === "loading" && <p className={dash.cardSub}>Loading exchange rates…</p>}
-          {rates.status === "unavailable" && (
-            <p className={dash.cardSub}>
-              Exchange rates are unavailable right now. Prices are shown in US dollars only.
-            </p>
-          )}
-          {rates.status === "ready" && (
-            <>
-              <dl style={{ margin: 0 }}>
-                {(["EUR", "GBP", "CHF", "UGX"] as const).map((code) => {
-                  const recommended = convert(result.recommended, "USD", code, rates.rates);
-                  const low = convert(result.low, "USD", code, rates.rates);
-                  const high = convert(result.high, "USD", code, rates.rates);
-                  if (recommended === null || low === null || high === null) return null;
-                  return (
-                    <div key={code} className={page.row}>
-                      <dt className={page.rowMain} style={{ fontSize: 13.5, color: "var(--rd-t2)" }}>{code}</dt>
-                      <dd className={page.rowSide} style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>
-                        {formatCurrency(recommended, code)}{" "}
-                        <span style={{ color: "var(--rd-t2)", fontWeight: 400 }}>
-                          ({formatCurrency(low, code)} – {formatCurrency(high, code)})
-                        </span>
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-              <p className={dash.cardSub} style={{ marginTop: 12 }}>
-                ECB reference rates of {formatRateDate(rates.date)}, via Frankfurter (free, no
-                sign-up). Converted figures are approximate.
-                {rates.stale
-                  ? " Frankfurter did not answer, showing the last rates we have."
-                  : ""}
-              </p>
-            </>
-          )}
+        <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
+          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>{t("priceTool", "actionsTitle")}</h3>
+          <p className={dash.cardSub} style={{ margin: "0 0 12px" }}>{t("priceTool", "draftHint")}</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <button type="button" className={`${page.btn} ${page.btnCta}`} onClick={() => void createDraft()} disabled={busyAction !== null}>
+              {busyAction === "draft" ? t("priceTool", "creatingDraft") : t("priceTool", "createDraft")}
+            </button>
+            <button type="button" className={page.btn} onClick={() => void saveEstimate()} disabled={busyAction !== null}>
+              {busyAction === "save" ? t("priceTool", "saving") : t("priceTool", "saveEstimate")}
+            </button>
+            <button type="button" className={page.btn} onClick={() => void copySummary()}>{t("priceTool", "copySummary")}</button>
+            <button type="button" className={page.btn} onClick={downloadSummary}>{t("priceTool", "downloadSummary")}</button>
+            <button type="button" className={page.btn} onClick={() => void shareSummary()}>{t("priceTool", "shareSummary")}</button>
+            {draftDone && (
+              <Link href="/tools/marketplace" className={page.btn}>{t("priceTool", "openMarketplace")}</Link>
+            )}
+          </div>
+          {actionNote && <p role="status" className={dash.cardSub} style={{ marginTop: 12, fontWeight: 600 }}>{actionNote}</p>}
+          {actionError && <p role="alert" className={dash.cardSub} style={{ marginTop: 12, color: "var(--rd-red)", fontWeight: 600 }}>{actionError}</p>}
         </div>
+
+        {saved.length > 0 && (
+          <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
+            <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>{t("priceTool", "savedTitle")}</h3>
+            {saved.map((row) => (
+              <div key={row.id} className={page.row}>
+                <div className={page.rowMain}>
+                  <p className={page.rowTitle}>{row.title}</p>
+                  <p className={dash.cardSub} style={{ margin: 0 }}>
+                    {formatCurrency(roundPrice(num(row.data.recommendedUsd, 0), "USD"), "USD")}
+                    {" · "}
+                    {new Date(row.updatedAt).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-GB")}
+                  </p>
+                </div>
+                <div className={page.rowSide} style={{ display: "flex", gap: 8 }}>
+                  <button type="button" className={page.btn} onClick={() => loadEstimate(row)}>{t("priceTool", "load")}</button>
+                  <button type="button" className={page.btn} onClick={() => void deleteEstimate(row.id)}>{t("priceTool", "delete")}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

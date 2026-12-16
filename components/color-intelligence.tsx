@@ -393,7 +393,7 @@ export default function ColorIntelligence({
   initialArtworkId,
 }: {
   artworks: ColorArtwork[];
-  // Deep-link context (Art in Context step 3): open with this artwork
+  // Deep-link context: open with this artwork
   // already selected instead of waiting for the user to pick it.
   initialArtworkId?: string;
 }) {

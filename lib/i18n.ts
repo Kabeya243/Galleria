@@ -22208,6 +22208,10 @@ export const DICTIONARY = {
       en: "Blend, half cost, half size",
       fr: "Mélange, moitié coût, moitié taille",
     },
+    bdFloor: {
+      en: "Raised so the sale covers your costs",
+      fr: "Relevé pour que la vente couvre vos coûts",
+    },
     bdEdition: {
       en: "Edition share, {pct}% of unique",
       fr: "Part d’édition, {pct} % de l’unique",

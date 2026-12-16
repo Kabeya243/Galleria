@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 export const metadata = {
   title: "Frames & Art on Walls: Lakisa Tools",
   description:
-    "Frame your artworks in realistic frames, save the frame to the work, then hang it on one of 10 real wall photos and export a print-ready mockup.",
+    "Frame your artworks in realistic frames, save the frame to the work, then hang several works at their real size in exact-scale studio rooms or on 10 real wall photos and download the scene.",
 };
 
 // Frames & Art on Walls: the merged Frames + Mockup Studio tool.

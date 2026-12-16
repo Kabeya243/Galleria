@@ -283,7 +283,7 @@ export default function PhotographyLab({
   initialArtworkId,
 }: {
   artworks: { id: string; title: string; medium: string; year: string; imageUrl: string }[];
-  // Deep-link context (Art in Context step 2): open with this artwork
+  // Deep-link context: open with this artwork
   // already loaded instead of waiting for the user to pick it.
   initialArtworkId?: string;
 }) {

@@ -39,6 +39,13 @@ export default async function ForCuratorsRoute() {
           text: "forCuratorsP4t",
         },
       ]}
+      links={[
+        { href: "/tools/exhibition-planner", label: "exhibitionPlanner" },
+        { href: "/tools/inventory", label: "inventory" },
+        { href: "/tools/contacts", label: "contacts" },
+        { href: "/tools/open-calls", label: "openCalls" },
+        { href: "/tools/documents", label: "documents" },
+      ]}
     />
   );
 }

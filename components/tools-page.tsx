@@ -15,7 +15,7 @@ import {
   Globe,
   LayoutGrid,
   Palette,
-  Route,
+  PenLine,
   Search,
   Store,
   Users,
@@ -39,7 +39,7 @@ import dash from "./redesign-dashboard.module.css";
 // so a value import would pull the database client into this browser
 // bundle. Keep the two lists in sync.
 const HUB_TOOL_PLANS: Array<{ href: string; requiredPlan: PlanSlug }> = [
-  { href: "/tools/art-in-context", requiredPlan: "studio" },
+  { href: "/tools/caption-studio", requiredPlan: "studio" },
   { href: "/tools/price-your-work", requiredPlan: "creator" },
   { href: "/tools/inventory", requiredPlan: "discovery" },
   { href: "/tools/contacts", requiredPlan: "discovery" },
@@ -51,7 +51,8 @@ const HUB_TOOL_PLANS: Array<{ href: string; requiredPlan: PlanSlug }> = [
   { href: "/tools/video-generator", requiredPlan: "studio" },
   { href: "/tools/website-builder/advanced", requiredPlan: "studio" },
   { href: "/tools/portfolio-pdf", requiredPlan: "creator" },
-  { href: "/marketplace", requiredPlan: "creator" },
+  { href: "/tools/marketplace", requiredPlan: "creator" },
+  { href: "/marketplace", requiredPlan: "discovery" },
 ];
 
 function planRank(slug: PlanSlug): number {
@@ -79,10 +80,10 @@ function planDisplayName(slug: PlanSlug): string {
 // fullscreen, as a standalone platform.
 const TOOLS = [
   {
-    href: "/tools/art-in-context",
-    icon: Route,
-    title: "artInContext",
-    description: "artInContextDesc",
+    href: "/tools/caption-studio",
+    icon: PenLine,
+    title: "captionStudio",
+    description: "captionStudioDesc",
   },
   {
     href: "/tools/price-your-work",
@@ -153,10 +154,16 @@ const TOOLS = [
     description: "portfolioPdfDesc",
   },
   {
-    href: "/marketplace",
+    href: "/tools/marketplace",
     icon: Store,
-    title: "marketplace",
-    description: "marketplaceDesc",
+    title: "marketplaceSell",
+    description: "marketplaceSellDesc",
+  },
+  {
+    href: "/marketplace",
+    icon: Search,
+    title: "marketplaceBrowse",
+    description: "marketplaceBrowseDesc",
   },
 ] as const;
 

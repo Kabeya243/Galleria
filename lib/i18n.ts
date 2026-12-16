@@ -21809,6 +21809,112 @@ export const DICTIONARY = {
       ln: "Ndima",
     },
   },
+  framesWallsTool: {
+    intro: {
+      en: "Frame your artwork, then hang it on a wall at its real size and download the scene.",
+      fr: "Encadrez votre œuvre, puis accrochez-la au mur à sa taille réelle et téléchargez la scène.",
+    },
+    framesTab: {
+      en: "Frames",
+      fr: "Cadres",
+    },
+    wallsTab: {
+      en: "Art on Walls",
+      fr: "Art aux murs",
+    },
+    step1: {
+      en: "Choose artwork",
+      fr: "Choisir l'œuvre",
+    },
+    step2: {
+      en: "Frame it",
+      fr: "Encadrer",
+    },
+    step3: {
+      en: "Place on wall / Download",
+      fr: "Accrocher au mur / Télécharger",
+    },
+    wallsIntro: {
+      en: "Drag each work on the wall. It snaps to the centre, to eye level at 150 cm, and to the other works.",
+      fr: "Déplacez chaque œuvre sur le mur. Elle s'aligne au centre, à hauteur des yeux à 150 cm, et avec les autres œuvres.",
+    },
+    dragHint: {
+      en: "Drag to move, corner to resize. Snaps to centre and eye level.",
+      fr: "Glissez pour déplacer, coin pour redimensionner. Alignement au centre et à hauteur des yeux.",
+    },
+    addArtworkHint: {
+      en: "Tap a work to add it to the wall. Several works can hang together.",
+      fr: "Touchez une œuvre pour l'ajouter au mur. Plusieurs œuvres peuvent être accrochées ensemble.",
+    },
+    addFromLibrary: {
+      en: "Add from my library",
+      fr: "Ajouter depuis ma bibliothèque",
+    },
+    duplicate: {
+      en: "Duplicate",
+      fr: "Dupliquer",
+    },
+    remove: {
+      en: "Remove from wall",
+      fr: "Retirer du mur",
+    },
+    frameWidth: {
+      en: "Frame width",
+      fr: "Largeur du cadre",
+    },
+    matWidth: {
+      en: "Mat / passe-partout",
+      fr: "Passe-partout",
+    },
+    glass: {
+      en: "Glass reflection",
+      fr: "Reflet du verre",
+    },
+    dropShadow: {
+      en: "Drop shadow",
+      fr: "Ombre portée",
+    },
+    placeOnWall: {
+      en: "Place on wall",
+      fr: "Accrocher au mur",
+    },
+    wallWidth: {
+      en: "Visible wall width",
+      fr: "Largeur visible du mur",
+    },
+    sizeAndPosition: {
+      en: "Real size and position",
+      fr: "Taille réelle et position",
+    },
+    scale: {
+      en: "Scale of the real size",
+      fr: "Échelle de la taille réelle",
+    },
+    useRealSize: {
+      en: "Use real size",
+      fr: "Taille réelle",
+    },
+    centreHeight: {
+      en: "Centre height above floor",
+      fr: "Hauteur du centre depuis le sol",
+    },
+    eyeLevel: {
+      en: "Eye level, 150 cm",
+      fr: "Hauteur des yeux, 150 cm",
+    },
+    centreOnWall: {
+      en: "Centre on wall",
+      fr: "Centrer sur le mur",
+    },
+    download: {
+      en: "Download",
+      fr: "Télécharger",
+    },
+    share: {
+      en: "Share image",
+      fr: "Partager l'image",
+    },
+  },
 } as const;
 
 export type DictionaryKey = keyof typeof DICTIONARY;

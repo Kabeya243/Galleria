@@ -5,8 +5,7 @@ import { db } from "@/lib/db";
 import { upsertLibraryWorks } from "@/lib/library";
 
 // Create one artwork inside one of the signed-in user's exhibitions.
-// Used by Art in Context (step 1 upload, step 7 "add a copy to this
-// exhibition") for adding a single work (a sculpture): the editor's
+// Used for adding a single work (a sculpture) to an exhibition: the editor's
 // whole-exhibition PUT is the wrong shape for adding a single work,
 // so this route creates the single Artwork row. A sculpture add passes
 // sculptureUrl + roomId + a floor position (positionY 0); a wall work

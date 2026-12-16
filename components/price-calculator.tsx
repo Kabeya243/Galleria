@@ -6,6 +6,8 @@ import { useExchangeRates } from "@/lib/use-exchange-rates";
 import { LOCALE_NAMES, useLocale } from "@/lib/i18n";
 import { buildPriceSuggestionPrompt, parseAiJson } from "@/lib/ai-tools-prompts";
 import { callAiGenerate } from "@/lib/ai-generate-client";
+import LibraryPicker, { type LibraryPickerWork } from "@/components/library-picker";
+import { parseDimensions } from "@/lib/ai-rules";
 import page from "./redesign-pages.module.css";
 import dash from "./redesign-dashboard.module.css";
 
@@ -55,6 +57,8 @@ function isValidSuggestion(value: unknown): value is AiPriceSuggestion {
 // what the piece cost you to make. The range (×1.5 to ×2.5) leaves room to
 // sit below or above that, depending on the work and your market.
 export default function PriceCalculator() {
+  const [title, setTitle] = useState("");
+  const [pickedNote, setPickedNote] = useState<string | null>(null);
   const [medium, setMedium] = useState<string>("Charcoal");
   const [widthCm, setWidthCm] = useState(130);
   const [heightCm, setHeightCm] = useState(94);
@@ -71,6 +75,32 @@ export default function PriceCalculator() {
   const [aiSuggestion, setAiSuggestion] = useState<AiPriceSuggestion | null>(null);
   const [aiRawText, setAiRawText] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  // Optional library pick: fills the title, medium, year and size
+  // from the work. Everything stays editable by hand afterwards.
+  function pickLibraryWork(work: LibraryPickerWork) {
+    setTitle(work.title);
+    if (work.medium.trim()) {
+      const known = MEDIUMS.find(
+        (item) => item.toLowerCase() === work.medium.trim().toLowerCase(),
+      );
+      setMedium(known ?? work.medium.trim());
+    }
+    if (/^\d{4}$/.test(work.year.trim())) setYear(work.year.trim());
+    const parsed = parseDimensions(work.dimensions);
+    if (parsed) {
+      const factor = parsed.unit === "mm" ? 0.1 : parsed.unit === "in" || parsed.unit === '"' ? 2.54 : 1;
+      setWidthCm(Math.round(parsed.width * factor));
+      setHeightCm(Math.round(parsed.height * factor));
+      setPickedNote(`Filled from “${work.title}” (${work.dimensions}). Adjust anything by hand.`);
+    } else {
+      setPickedNote(
+        work.dimensions.trim()
+          ? `Filled from “${work.title}”. Its listed size “${work.dimensions}” could not be read as width by height, so set the size by hand.`
+          : `Filled from “${work.title}”. It has no listed size, so set the width and height by hand.`,
+      );
+    }
+  }
 
   const result = useMemo(() => {
     const area = Math.max(0, widthCm) * Math.max(0, heightCm);
@@ -156,10 +186,32 @@ export default function PriceCalculator() {
   return (
     <div className={page.sectionStack}>
       <section className={dash.card} aria-label="Price inputs">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 16 }}>
+          <LibraryPicker media="image" onPick={pickLibraryWork} />
+          <span className={dash.cardSub} style={{ margin: 0 }}>
+            Optional. Pick a work to fill its title, medium and size, or enter everything by hand.
+          </span>
+        </div>
+        {pickedNote && (
+          <p className={dash.cardSub} role="status" style={{ margin: "0 0 16px" }}>
+            {pickedNote}
+          </p>
+        )}
         <div className={page.formGrid}>
+          <label className={page.field}>
+            <span>Artwork title (optional)</span>
+            <input
+              type="text"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              className={page.input}
+              placeholder="e.g. The Nose Ring"
+            />
+          </label>
           <label className={page.field}>
             <span>Medium</span>
             <select value={medium} onChange={(event) => setMedium(event.target.value)} className={page.select}>
+              {!(MEDIUMS as readonly string[]).includes(medium) && <option value={medium}>{medium}</option>}
               {MEDIUMS.map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -235,7 +287,7 @@ export default function PriceCalculator() {
         <div className={dash.cardHead}>
           <div>
             <span className={dash.eyebrow}>
-              {medium} · {widthCm} × {heightCm} cm · {year.trim() || "no year"} · {result.area.toLocaleString("en-US")} cm²
+              {title.trim() ? `${title.trim()} · ` : ""}{medium} · {widthCm} × {heightCm} cm · {year.trim() || "no year"} · {result.area.toLocaleString("en-US")} cm²
             </span>
             <h2>Suggested price</h2>
           </div>

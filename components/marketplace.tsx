@@ -5,6 +5,7 @@ import Link from "next/link";
 import ListingPrice from "@/components/listing-price";
 import { SellerGuide } from "@/components/marketplace-guides";
 import { ManualPaymentSellerBox, PaymentMethodLabel } from "@/components/manual-payment";
+import LibraryPicker, { type LibraryPickerWork } from "@/components/library-picker";
 import type { ClientOffer, ClientOrder } from "@/lib/marketplace-sales";
 
 // Marketplace — the seller's tool. Create listings from your own
@@ -253,6 +254,22 @@ export default function MarketplaceTool({
     setImageUrl(artwork.imageUrl ?? "");
   }
 
+  // Prefill from the library: any work in "Mes œuvres", including a
+  // fresh upload registered there, not only exhibition works. The
+  // listing keeps no artwork link for a library work (its id is not
+  // an exhibition artwork id), the details and image carry over.
+  function pickLibraryWork(work: LibraryPickerWork) {
+    setArtworkId("");
+    setTitle(work.title);
+    setArtist(work.artist);
+    setYear(work.year);
+    setMedium(work.medium);
+    setDimensions(work.dimensions);
+    setDescription(work.description);
+    setImageUrl(work.imageUrl ?? "");
+    setNotice({ kind: "ok", text: `“${work.title}” filled in from your library. Set the price, then publish.` });
+  }
+
   function resetForm() {
     setArtworkId("");
     setTitle("");
@@ -446,6 +463,12 @@ export default function MarketplaceTool({
             How selling works
           </button>
         </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: "0 0 14px" }}>
+          <LibraryPicker media="image" allowUpload onPick={pickLibraryWork} />
+          <span className="mp-hint" style={{ margin: 0 }}>
+            Pick any work from your library, or add a new one, and the listing below fills itself in.
+          </span>
+        </div>
         <form onSubmit={createListing} className="mp-form">
           <label>
             <span>From your artworks</span>

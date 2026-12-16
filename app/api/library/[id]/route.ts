@@ -46,7 +46,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     ...(data.medium !== undefined ? { medium: clean(data.medium, 200) } : {}),
     ...(data.dimensions !== undefined ? { dimensions: clean(data.dimensions, 100) } : {}),
     ...(data.description !== undefined ? { description: clean(data.description, 2000) } : {}),
-    ...(data.frame !== undefined ? { frame: clean(data.frame, 200) } : {}),
+    // A custom Frame Studio configuration is an encoded string
+    // well over 200 characters: keep the same ceiling as the
+    // artwork frame validation so it is never truncated.
+    ...(data.frame !== undefined ? { frame: clean(data.frame, 2100) } : {}),
     ...(data.tags !== undefined ? { tags } : {}),
   });
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });

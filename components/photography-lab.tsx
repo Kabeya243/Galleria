@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import LibraryPicker, {
+  fetchLibraryWorks,
+  uploadAndRegisterLibraryWork,
+  type LibraryPickerWork,
+} from "@/components/library-picker";
 
 // Photography Lab: a non-destructive artwork photo editor. The original
 // image is never overwritten — every edit is a setting, stored in state (and
@@ -295,6 +300,22 @@ export default function PhotographyLab({
   const [exporting, setExporting] = useState(false);
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Works picked from the library (or registered from a local upload)
+  // join the select list, so a library-only work can be reopened here
+  // without going through the picker again.
+  const [libraryArtworks, setLibraryArtworks] = useState<
+    { id: string; title: string; medium: string; year: string; imageUrl: string }[]
+  >([]);
+  const [registerNote, setRegisterNote] = useState<string | null>(null);
+  const allArtworks = useMemo(() => {
+    const seen = new Set<string>();
+    return [...libraryArtworks, ...artworks].filter((a) => {
+      if (seen.has(a.id) || seen.has(a.imageUrl)) return false;
+      seen.add(a.id);
+      seen.add(a.imageUrl);
+      return true;
+    });
+  }, [libraryArtworks, artworks]);
 
   const [saved, setSaved] = useState<SavedEdit[]>([]);
   const [savedLoading, setSavedLoading] = useState(true);
@@ -333,13 +354,28 @@ export default function PhotographyLab({
 
   const pickArtwork = useCallback(
     (artworkId: string) => {
-      const art = artworks.find((a) => a.id === artworkId);
+      const art = allArtworks.find((a) => a.id === artworkId);
       if (!art) return;
       setSettings(DEFAULT_SETTINGS);
       setMode("edit");
       loadSource({ kind: "artwork", artworkId: art.id, title: art.title, url: art.imageUrl });
     },
-    [artworks, loadSource],
+    [allArtworks, loadSource],
+  );
+
+  const pickLibraryWork = useCallback(
+    (work: LibraryPickerWork) => {
+      if (!work.imageUrl) return;
+      setLibraryArtworks((current) => [
+        { id: work.id, title: work.title, medium: work.medium, year: work.year, imageUrl: work.imageUrl as string },
+        ...current.filter((a) => a.id !== work.id),
+      ]);
+      setRegisterNote(null);
+      setSettings(DEFAULT_SETTINGS);
+      setMode("edit");
+      loadSource({ kind: "artwork", artworkId: work.id, title: work.title, url: work.imageUrl });
+    },
+    [loadSource],
   );
 
   const onUploadFile = useCallback(
@@ -349,14 +385,38 @@ export default function PhotographyLab({
         setImgError("Please choose an image file (JPG, PNG or WebP).");
         return;
       }
+      const title = file.name.replace(/\.[^.]+$/, "");
       const reader = new FileReader();
       reader.onload = () => {
         setSettings(DEFAULT_SETTINGS);
         setMode("edit");
-        loadSource({ kind: "upload", title: file.name.replace(/\.[^.]+$/, ""), url: String(reader.result) });
+        loadSource({ kind: "upload", title, url: String(reader.result) });
       };
       reader.onerror = () => setImgError("That file could not be read.");
       reader.readAsDataURL(file);
+      // Register the upload in the library in the background, so the
+      // work is available in every other tool. The local edit above
+      // never waits for this: if registering fails, the photo stays
+      // open here and the note below says plainly that it was not
+      // added to the library.
+      setRegisterNote("Adding this photo to your library…");
+      void uploadAndRegisterLibraryWork(file, { title })
+        .then((work) => {
+          if (work.imageUrl) {
+            setLibraryArtworks((current) => [
+              { id: work.id, title: work.title, medium: work.medium, year: work.year, imageUrl: work.imageUrl as string },
+              ...current.filter((a) => a.id !== work.id),
+            ]);
+          }
+          setRegisterNote(`“${work.title}” was added to your library. You can keep editing it here.`);
+        })
+        .catch((error: unknown) => {
+          setRegisterNote(
+            `You can keep editing this photo here, but it could not be added to your library: ${
+              error instanceof Error ? error.message : "the upload failed."
+            }`,
+          );
+        });
     },
     [loadSource],
   );
@@ -643,7 +703,7 @@ export default function PhotographyLab({
   }, [img, source, saveName, settings]);
 
   const applySaved = useCallback(
-    (entry: SavedEdit) => {
+    async (entry: SavedEdit) => {
       const parsed = parseSavedSettings(entry.data);
       if (!parsed) {
         setNotice("That saved edit could not be read.");
@@ -652,16 +712,32 @@ export default function PhotographyLab({
       setSettings(parsed);
       setMode("edit");
       if (entry.artworkId) {
-        const art = artworks.find((a) => a.id === entry.artworkId);
+        const art = allArtworks.find((a) => a.id === entry.artworkId);
         if (art) {
           loadSource({ kind: "artwork", artworkId: art.id, title: art.title, url: art.imageUrl });
           setNotice(`Applied “${entry.title}” to ${art.title}.`);
           return;
         }
+        // The saved edit may point at a library-only work that is not
+        // in this page's list yet: look it up in the library.
+        try {
+          const work = (await fetchLibraryWorks()).find((item) => item.id === entry.artworkId);
+          if (work?.imageUrl) {
+            setLibraryArtworks((current) => [
+              { id: work.id, title: work.title, medium: work.medium, year: work.year, imageUrl: work.imageUrl as string },
+              ...current.filter((a) => a.id !== work.id),
+            ]);
+            loadSource({ kind: "artwork", artworkId: work.id, title: work.title, url: work.imageUrl });
+            setNotice(`Applied “${entry.title}” to ${work.title}.`);
+            return;
+          }
+        } catch {
+          // Library unreachable: fall through to the plain notice.
+        }
       }
       setNotice(`Applied “${entry.title}”. Open the matching photo to see it on the image.`);
     },
-    [artworks, loadSource],
+    [allArtworks, loadSource],
   );
 
   const renameSaved = useCallback(async (id: string, title: string) => {
@@ -772,7 +848,8 @@ export default function PhotographyLab({
       <div className="plab-section plab-source">
         <h3>1 · Choose a photo</h3>
         <p>
-          Pick one of your artworks, or upload a photo from this device. The original file is never changed.
+          Pick one of your artworks from your library, or upload a photo from this device. An upload is
+          added to your library, so it is ready in every other tool. The original file is never changed.
           Edits live as settings until you export.
         </p>
         <div className="plab-row">
@@ -784,8 +861,8 @@ export default function PhotographyLab({
               if (e.target.value) pickArtwork(e.target.value);
             }}
           >
-            <option value="">{artworks.length ? "Your artworks with photos…" : "No artworks with photos yet"}</option>
-            {artworks.map((a) => (
+            <option value="">{allArtworks.length ? "Your artworks with photos…" : "No artworks with photos yet"}</option>
+            {allArtworks.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.title}
                 {a.year ? ` (${a.year})` : ""}
@@ -793,6 +870,7 @@ export default function PhotographyLab({
               </option>
             ))}
           </select>
+          <LibraryPicker media="image" allowUpload onPick={pickLibraryWork} />
           <button type="button" className="plab-btn" onClick={() => fileRef.current?.click()}>
             Upload a photo
           </button>
@@ -807,6 +885,7 @@ export default function PhotographyLab({
             }}
           />
         </div>
+        {registerNote && <p className="plab-note" role="status">{registerNote}</p>}
         {source && (
           <p className="plab-note">
             <strong>Editing:</strong> {source.title}
@@ -1066,7 +1145,7 @@ export default function PhotographyLab({
                       </>
                     ) : (
                       <>
-                        <button type="button" className="plab-link" onClick={() => applySaved(entry)}>
+                        <button type="button" className="plab-link" onClick={() => void applySaved(entry)}>
                           Apply
                         </button>
                         <button

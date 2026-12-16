@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import FrameThumbnail from "@/components/frame-thumbnail";
 import {
   FRAME_FINISH_LABELS,
@@ -30,6 +30,10 @@ export type FrameStudioArtwork = {
   exhibitionId: string;
   exhibitionTitle: string;
   frame: string;
+  // Set when the work came from the library picker and does not hang
+  // in an exhibition here: the frame then saves to the library row
+  // (PATCH /api/library/[id]) instead of an exhibition artwork copy.
+  libraryWorkId?: string;
 };
 
 type SavedFramePreset = {
@@ -50,12 +54,16 @@ type SavedFramePreset = {
 export default function FrameStudio({
   artworks,
   initialArtworkId,
+  externalPick,
   onFrameSaved,
 }: {
   artworks: FrameStudioArtwork[];
   // Deep-link context (Art in Context step 4): open with this artwork
   // already selected instead of the first work in the library.
   initialArtworkId?: string;
+  // A work picked in the shared library picker (parent toolbar):
+  // select it here too. The nonce makes a repeat pick count again.
+  externalPick?: { id: string; nonce: number } | null;
   // Called after a frame is saved, so the parent can hand the new
   // frame to the Art on Walls tab live (bug 6).
   onFrameSaved?: (artworkId: string, frame: string) => void;
@@ -105,6 +113,16 @@ export default function FrameStudio({
     setCompareFrames([]);
   }
 
+  const lastExternalNonce = useRef<number | null>(null);
+  useEffect(() => {
+    if (!externalPick || externalPick.nonce === lastExternalNonce.current) return;
+    if (!artworks.some((artwork) => artwork.id === externalPick.id)) return;
+    lastExternalNonce.current = externalPick.nonce;
+    selectArtwork(externalPick.id);
+    // selectArtwork reads the current artworks list, which is in deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalPick, artworks]);
+
   function applyFrameValue(value: string) {
     setFrameValue(value);
     setSaveState("idle");
@@ -139,11 +157,16 @@ export default function FrameStudio({
     setSaveState("saving");
     setSaveError(null);
     try {
-      const response = await fetch(`/api/artworks/${selected.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ frame: frameValue }),
-      });
+      // A library-only work has no exhibition copy to patch: its
+      // frame lives on the library row and applies to future reuses.
+      const response = await fetch(
+        selected.libraryWorkId ? `/api/library/${selected.libraryWorkId}` : `/api/artworks/${selected.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ frame: frameValue }),
+        },
+      );
       if (!response.ok) {
         const result = (await response.json().catch(() => null)) as { error?: string } | null;
         throw new Error(result?.error ?? "Could not save this frame.");
@@ -257,10 +280,18 @@ export default function FrameStudio({
           ))}
         </select>
         <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: "9px", lineHeight: 1.6 }}>
-          {selected.year} · {selected.medium} · {selected.dimensions} · from “{selected.exhibitionTitle}”.{" "}
-          <Link href={`/editor/${selected.exhibitionId}`} style={{ color: "var(--accent)" }}>
-            Open in the 3D editor
-          </Link>
+          {[selected.year, selected.medium, selected.dimensions].filter(Boolean).join(" · ")}
+          {selected.libraryWorkId ? (
+            <> · from your library. The frame you save here is kept with the work.</>
+          ) : (
+            <>
+              {" "}
+              · from “{selected.exhibitionTitle}”.{" "}
+              <Link href={`/editor/${selected.exhibitionId}`} style={{ color: "var(--accent)" }}>
+                Open in the 3D editor
+              </Link>
+            </>
+          )}
         </p>
       </div>
 
@@ -593,8 +624,8 @@ export default function FrameStudio({
       </div>
 
       <p style={{ margin: "16px 0 0", color: "var(--muted)", fontSize: "9px", lineHeight: 1.7 }}>
-        The frame you save here is the same frame the 3D editor shows and the public exhibition hangs. No need to re-frame the work in
-        two places.
+        The frame you save here is kept with the work: for an exhibition work it is the frame the 3D editor shows and
+        the public exhibition hangs, for a library work it applies the next time the work is reused.
       </p>
       </div>
       <div className="fs-workspace">
@@ -646,7 +677,9 @@ export default function FrameStudio({
           </div>
           {saveState === "saved" && (
             <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: "9px" }}>
-              Saved. “{selected.title}” now hangs in {currentLabel} in the editor and in the public exhibition.
+              {selected.libraryWorkId
+                ? `Saved. “${selected.title}” keeps the ${currentLabel} frame in your library, ready for its next exhibition.`
+                : `Saved. “${selected.title}” now hangs in ${currentLabel} in the editor and in the public exhibition.`}
             </p>
           )}
           {saveState === "error" && saveError && (

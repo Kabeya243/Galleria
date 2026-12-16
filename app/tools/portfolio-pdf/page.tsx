@@ -19,6 +19,7 @@ import AtelierHome from "@/components/atelier-home";
 import { getCurrentUser } from "@/lib/auth";
 import { requireToolAccess } from "@/lib/subscriptions";
 import { logToolUse } from "@/lib/tool-use";
+import { listLibraryWorks } from "@/lib/library";
 import { db } from "@/lib/db";
 
 export const metadata = {
@@ -40,14 +41,33 @@ export default async function PortfolioPdfRoute({
   const projectId = typeof params.project === "string" ? params.project : "";
   const templateId = typeof params.template === "string" ? params.template : "";
   const openEditor = projectId !== "" || templateId !== "" || params.new !== undefined;
-  const [exhibitionCount, artworks] = await Promise.all([
+  const [exhibitionCount, artworks, libraryWorks] = await Promise.all([
     db.exhibition.count({ where: { ownerId: user.id } }),
     db.artwork.findMany({
       where: { exhibition: { ownerId: user.id } },
       select: { id: true, title: true, imageUrl: true },
       orderBy: { createdAt: "desc" },
     }),
+    // Only the editor needs the works; the home page skips the
+    // library read (and its backfill) entirely.
+    openEditor ? listLibraryWorks(user.id) : Promise.resolve([]),
   ]);
+  // "Mes œuvres" is fed by the central library first, then by
+  // exhibition artworks whose image is not already in the library,
+  // deduplicated by image URL (the documents page pattern), so a
+  // library-only work is placeable here too and nothing shows twice.
+  const seenImages = new Set<string>();
+  const pickerArtworks: { id: string; title: string; imageUrl: string }[] = [];
+  for (const work of libraryWorks) {
+    if (!work.imageUrl || seenImages.has(work.imageUrl)) continue;
+    seenImages.add(work.imageUrl);
+    pickerArtworks.push({ id: work.id, title: work.title, imageUrl: work.imageUrl });
+  }
+  for (const artwork of artworks) {
+    if (!artwork.imageUrl || seenImages.has(artwork.imageUrl)) continue;
+    seenImages.add(artwork.imageUrl);
+    pickerArtworks.push({ id: artwork.id, title: artwork.title, imageUrl: artwork.imageUrl });
+  }
 
   return (
     <div className="atelier-standalone-page">
@@ -57,9 +77,7 @@ export default async function PortfolioPdfRoute({
           <AtelierEditor
             key={projectId}
             standalone
-            artworks={artworks
-              .filter((a) => a.imageUrl !== null)
-              .map((a) => ({ id: a.id, title: a.title, imageUrl: a.imageUrl as string }))}
+            artworks={pickerArtworks}
           />
         ) : (
           <AtelierHome />

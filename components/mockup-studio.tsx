@@ -1169,11 +1169,16 @@ function configFromSaved(data: Record<string, unknown>): MockupConfig {
 export default function MockupStudio({
   artworks,
   initialArtworkId,
+  externalPick,
 }: {
   artworks: MockupArtwork[];
   // Deep-link context (Art in Context step 5): open with this artwork
   // already on the wall instead of the first work in the library.
   initialArtworkId?: string;
+  // A work picked in the shared library picker (parent toolbar): hang
+  // it in the first position here too. The nonce makes a repeat pick
+  // count again.
+  externalPick?: { id: string; nonce: number } | null;
 }) {
   const [cfg, setCfg] = useState<MockupConfig>(() => ({
     ...DEFAULT_CONFIG,
@@ -1270,6 +1275,19 @@ export default function MockupStudio({
     },
     [],
   );
+
+  const lastExternalNonce = useRef<number | null>(null);
+  useEffect(() => {
+    if (!externalPick || externalPick.nonce === lastExternalNonce.current) return;
+    if (!artworks.some((a) => a.id === externalPick.id)) return;
+    lastExternalNonce.current = externalPick.nonce;
+    setCfg((c) => {
+      const ids = [...c.artworkIds];
+      if (ids.length === 0) ids.push(externalPick.id);
+      else ids[0] = externalPick.id;
+      return { ...c, artworkIds: ids };
+    });
+  }, [externalPick, artworks]);
 
   // Picking a wall moves the frame to that photo's free-wall anchor
   // when it has one (centre, 147 cm, when it has none), so the work

@@ -14698,6 +14698,63 @@ export const DICTIONARY = {
       ln: "Kofungola molongo ya misala",
     },
   },
+  // Shared library picker (components/library-picker.tsx), used by the
+  // tools to pick or add a work from "Mes œuvres". English and French
+  // only for now; the other locales fall back to English.
+  libraryPicker: {
+    button: {
+      fr: "Choisir dans mes œuvres",
+      en: "Choose from my artworks",
+    },
+    subtitle: {
+      fr: "Choisissez une œuvre de votre bibliothèque. Elle reste disponible dans tous les outils.",
+      en: "Pick a work from your library. It stays available in every tool.",
+    },
+    subtitleWithUpload: {
+      fr: "Choisissez une œuvre de votre bibliothèque, ou ajoutez-en une nouvelle. Elle reste disponible dans tous les outils.",
+      en: "Pick a work from your library, or add a new one. It stays available in every tool.",
+    },
+    emptyImage: {
+      fr: "Aucune œuvre avec une image pour l'instant. Ajoutez-en une avec l'onglet d'ajout.",
+      en: "No artwork with an image yet. Add one with the upload tab.",
+    },
+    emptyImageNoUpload: {
+      fr: "Aucune œuvre avec une image pour l'instant.",
+      en: "No artwork with an image yet.",
+    },
+    retry: {
+      fr: "Réessayer",
+      en: "Try again",
+    },
+    video: {
+      fr: "Vidéo",
+      en: "Video",
+    },
+    sculpture: {
+      fr: "Sculpture 3D",
+      en: "3D sculpture",
+    },
+    chooseFile: {
+      fr: "Choisir une image",
+      en: "Choose an image",
+    },
+    titleRequired: {
+      fr: "Donnez un titre à l'œuvre.",
+      en: "Give the artwork a title.",
+    },
+    addAndUse: {
+      fr: "Ajouter et utiliser cette œuvre",
+      en: "Add and use this work",
+    },
+    optional: {
+      fr: "facultatif",
+      en: "optional",
+    },
+    uploadHint: {
+      fr: "L'œuvre est d'abord enregistrée dans votre bibliothèque, puis utilisée ici.",
+      en: "The work is saved to your library first, then used here.",
+    },
+  },
   // Public creator wall (/works/[id]), "Mes travaux / designs / créations".
   works: {
     eyebrow: {

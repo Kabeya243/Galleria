@@ -174,7 +174,7 @@ const PLAN_DEFAULTS: Array<{
       "Unlimited exhibitions and artworks",
       "100 GB storage",
       "Website Builder (full site)",
-      "Art in Context",
+      "Caption Studio",
       "Advanced visitor analytics",
       "Sub-admins",
       "White label (no Lakisa logo)",
@@ -193,7 +193,7 @@ const PLAN_DEFAULTS: Array<{
 // listed here for the pricing page, but the public marketplace route is
 // not gated (commission applies when selling starts, later).
 export const TOOL_PLAN: Record<string, PlanSlug> = {
-  "art-in-context": "studio",
+  "caption-studio": "studio",
   "price-your-work": "creator",
   inventory: "discovery",
   contacts: "discovery",
@@ -212,7 +212,7 @@ export const TOOL_PLAN: Record<string, PlanSlug> = {
 // The hub tools in display order, with the plan each one needs. Used by
 // the tools hub for the plan badges.
 export const HUB_TOOLS: Array<{ slug: string; href: string; requiredPlan: PlanSlug }> = [
-  { slug: "art-in-context", href: "/tools/art-in-context", requiredPlan: "studio" },
+  { slug: "caption-studio", href: "/tools/caption-studio", requiredPlan: "studio" },
   { slug: "price-your-work", href: "/tools/price-your-work", requiredPlan: "creator" },
   { slug: "inventory", href: "/tools/inventory", requiredPlan: "discovery" },
   { slug: "contacts", href: "/tools/contacts", requiredPlan: "discovery" },
@@ -224,7 +224,7 @@ export const HUB_TOOLS: Array<{ slug: string; href: string; requiredPlan: PlanSl
   { slug: "video-generator", href: "/tools/video-generator", requiredPlan: "studio" },
   { slug: "website-builder", href: "/tools/website-builder/advanced", requiredPlan: "studio" },
   { slug: "portfolio-pdf", href: "/tools/portfolio-pdf", requiredPlan: "creator" },
-  { slug: "marketplace", href: "/marketplace", requiredPlan: "creator" },
+  { slug: "marketplace", href: "/tools/marketplace", requiredPlan: "creator" },
 ];
 
 function parsePlan(row: {

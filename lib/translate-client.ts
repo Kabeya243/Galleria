@@ -136,10 +136,17 @@ export function useTranslatedTexts(texts: string[], enabled: boolean): string[] 
     setTranslated(null);
     if (!enabled) return;
     let alive = true;
-    const jobs = originals.map((text) => {
+    const jobs = originals.map(async (text) => {
       if (!text.trim() || text.length > 2000 || alreadyInLocale(text, locale)) {
-        return Promise.resolve(text);
+        return text;
       }
+      const first = await requestTranslation(text, locale);
+      if (first !== text) return first;
+      // The API fell back to the original (the model can be slow
+      // under free-tier load, verified 16 Dec 2026: 17s to over
+      // 60s). One retry after a short pause usually lands; the
+      // original stays on the wall meanwhile.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
       return requestTranslation(text, locale);
     });
     void Promise.all(jobs).then((results) => {

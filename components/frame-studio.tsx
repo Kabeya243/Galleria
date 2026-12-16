@@ -134,6 +134,20 @@ export default function FrameStudio({
     if (encoded) applyFrameValue(encoded);
   }
 
+  // Quick profiles: the six frames reached for first. Applying one keeps
+  // the chosen width, mat and glass, only the profile changes.
+  function applyQuickProfile(variant: FrameVariant) {
+    if (!frameConfig) return;
+    const base = effectiveFrameConfig(variant);
+    applyFrameConfig({
+      ...base,
+      width: frameConfig.width || base.width,
+      matWidth: frameConfig.matWidth,
+      matColor: frameConfig.matColor,
+      glass: frameConfig.glass,
+    });
+  }
+
   function updateFrameConfig(patch: Partial<FrameConfig>) {
     if (!frameConfig) return;
     const encoded = encodeFrameConfig({ ...frameConfig, ...patch });
@@ -293,6 +307,44 @@ export default function FrameStudio({
             </>
           )}
         </p>
+      </div>
+
+      {/* Quick profiles first, full catalogue below. */}
+      <div className="property-section">
+        <label>FRAME PROFILE</label>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
+          {(
+            [
+              ["oak", "Light oak", "#c8a06a"],
+              ["walnut", "Walnut", "#4a3226"],
+              ["black", "Black", "#141414"],
+              ["white", "White", "#f5f2eb"],
+              ["gold", "Gold", "#b08d3e"],
+              ["silver", "Silver", "#c8c8c8"],
+            ] as [FrameVariant, string, string][]
+          ).map(([variant, label, swatch]) => (
+            <button
+              key={variant}
+              type="button"
+              aria-pressed={frameConfig?.base === variant}
+              onClick={() => applyQuickProfile(variant)}
+              style={{
+                display: "flex", alignItems: "center", gap: "7px", padding: "7px 8px",
+                border: "1px solid var(--border)", borderRadius: "8px", background: "var(--surface-3)",
+                color: "var(--ink)", fontSize: "11px", fontWeight: 600, cursor: "pointer", textAlign: "left",
+                boxShadow: frameConfig?.base === variant ? "0 0 0 1px var(--ink)" : undefined,
+              }}
+            >
+              <span style={{ width: 20, height: 20, borderRadius: 4, backgroundColor: swatch, border: "1px solid rgba(0,0,0,0.18)", flexShrink: 0 }} />
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="property-actions">
+          <button type="button" onClick={() => setCustomising(true)}>
+            Frame width, mat and glass
+          </button>
+        </div>
       </div>
 
       {/* Frame catalogue: all 28 styles, with faithful previews. */}
@@ -499,6 +551,34 @@ export default function FrameStudio({
             </div>
           </div>
           <div className="property-section">
+            <label>MAT COLOUR PRESETS</label>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+              {(
+                [
+                  ["White", "#ffffff"],
+                  ["Cream", "#f2ead8"],
+                  ["Black", "#1a1a1a"],
+                ] as [string, string][]
+              ).map(([label, color]) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-pressed={frameConfig.matColor.toLowerCase() === color}
+                  onClick={() => updateFrameConfig({ matColor: color, matWidth: frameConfig.matWidth || 0.08 })}
+                  style={{
+                    display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 11px",
+                    border: "1px solid var(--border)", borderRadius: "999px", background: "var(--surface-3)",
+                    color: "var(--ink)", fontSize: "11px", fontWeight: 600, cursor: "pointer",
+                    boxShadow: frameConfig.matColor.toLowerCase() === color ? "0 0 0 1px var(--ink)" : undefined,
+                  }}
+                >
+                  <span style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: color, border: "1px solid rgba(0,0,0,0.2)" }} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="property-section">
             <label>GLASS</label>
             <select className="full-input" aria-label="Glass type" value={frameConfig.glass} onChange={(event) => updateFrameConfig({ glass: event.target.value as FrameGlass })}>
               {(Object.keys(FRAME_GLASS_LABELS) as FrameGlass[]).map((glass) => (
@@ -640,15 +720,23 @@ export default function FrameStudio({
           borderBottom: "1px solid var(--border)",
         }}
       >
-        <div style={{ flex: "0 0 auto", maxWidth: "100%" }}>
-          <FrameThumbnail
-            variant={previewVariant}
-            config={custom}
-            imageUrl={selected.imageUrl}
-            artworkColor={selected.color}
-            width={320}
-            height={240}
-          />
+        <div
+          style={{
+            flex: "0 0 auto", maxWidth: "100%", padding: "28px",
+            background: "linear-gradient(180deg, #f8f6f1 0%, #efe9dd 100%)",
+            border: "1px solid var(--border)", borderRadius: "10px",
+          }}
+        >
+          <div style={{ filter: "drop-shadow(10px 14px 16px rgba(40,30,20,0.35))" }}>
+            <FrameThumbnail
+              variant={previewVariant}
+              config={custom}
+              imageUrl={selected.imageUrl}
+              artworkColor={selected.color}
+              width={420}
+              height={315}
+            />
+          </div>
         </div>
         <div style={{ flex: "1 1 220px", minWidth: "220px" }}>
           <p className="eyebrow" style={{ margin: "0 0 6px" }}>

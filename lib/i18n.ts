@@ -21915,6 +21915,464 @@ export const DICTIONARY = {
       fr: "Partager l'image",
     },
   },
+  priceTool: {
+    intro: {
+      en: "Answer four short steps. The price is built in the open, line by line, and you can change any number.",
+      fr: "Répondez en quatre petites étapes. Le prix se construit au grand jour, ligne par ligne, et chaque chiffre peut être modifié.",
+    },
+    step1: {
+      en: "The artwork",
+      fr: "L'œuvre",
+    },
+    step2: {
+      en: "Your time and your costs",
+      fr: "Votre temps et vos coûts",
+    },
+    step3: {
+      en: "How it will sell",
+      fr: "Comment elle se vendra",
+    },
+    step4: {
+      en: "Your price",
+      fr: "Votre prix",
+    },
+    pickHint: {
+      en: "Optional. Pick a work to fill its title, medium and size, or enter everything by hand.",
+      fr: "Facultatif. Choisissez une œuvre pour remplir titre, technique et taille, ou saisissez tout à la main.",
+    },
+    pickedFrom: {
+      en: "Filled from {title} ({dims}). Adjust anything by hand.",
+      fr: "Rempli depuis {title} ({dims}). Ajustez librement à la main.",
+    },
+    pickedNoSize: {
+      en: "Filled from {title}. Set the width and height by hand.",
+      fr: "Rempli depuis {title}. Indiquez la largeur et la hauteur à la main.",
+    },
+    title: {
+      en: "Artwork title (optional)",
+      fr: "Titre de l'œuvre (facultatif)",
+    },
+    titlePlaceholder: {
+      en: "e.g. The Nose Ring",
+      fr: "ex. The Nose Ring",
+    },
+    medium: {
+      en: "Medium",
+      fr: "Technique",
+    },
+    width: {
+      en: "Width (cm)",
+      fr: "Largeur (cm)",
+    },
+    height: {
+      en: "Height (cm)",
+      fr: "Hauteur (cm)",
+    },
+    year: {
+      en: "Year",
+      fr: "Année",
+    },
+    area: {
+      en: "{area} cm² of surface",
+      fr: "{area} cm² de surface",
+    },
+    mCharcoal: {
+      en: "Charcoal",
+      fr: "Fusain",
+    },
+    mGraphite: {
+      en: "Graphite",
+      fr: "Graphite",
+    },
+    mPastel: {
+      en: "Pastel",
+      fr: "Pastel",
+    },
+    mAcrylic: {
+      en: "Acrylic",
+      fr: "Acrylique",
+    },
+    mOil: {
+      en: "Oil",
+      fr: "Huile",
+    },
+    mMixed: {
+      en: "Mixed media",
+      fr: "Technique mixte",
+    },
+    mCollage: {
+      en: "Collage",
+      fr: "Collage",
+    },
+    mPhotoPrint: {
+      en: "Photography print",
+      fr: "Tirage photographique",
+    },
+    mSculpture: {
+      en: "Sculpture",
+      fr: "Sculpture",
+    },
+    mOther: {
+      en: "Other",
+      fr: "Autre",
+    },
+    years: {
+      en: "Years of practice",
+      fr: "Années de pratique",
+    },
+    stage: {
+      en: "Career stage",
+      fr: "Étape de carrière",
+    },
+    stageEmerging: {
+      en: "Emerging",
+      fr: "Émergent",
+    },
+    stageEstablished: {
+      en: "Established",
+      fr: "Confirmé",
+    },
+    stageRepresented: {
+      en: "Represented by a gallery",
+      fr: "Représenté par une galerie",
+    },
+    stageHint: {
+      en: "The stage sets the size benchmark and the suggested hourly rate. Pick the one that matches your sales today, not the one you hope for.",
+      fr: "L’étape fixe le repère au cm² et le tarif horaire suggéré. Choisissez celle qui correspond à vos ventes d’aujourd’hui, pas à celles espérées.",
+    },
+    hours: {
+      en: "Hours worked on this piece",
+      fr: "Heures de travail sur cette pièce",
+    },
+    hourlyRate: {
+      en: "Your hourly rate ({currency})",
+      fr: "Votre tarif horaire ({currency})",
+    },
+    hourlySuggested: {
+      en: "Suggested for your stage: {rate}. Type your own if you know it.",
+      fr: "Suggéré pour votre étape : {rate}. Saisissez le vôtre si vous le connaissez.",
+    },
+    useSuggested: {
+      en: "Use suggested",
+      fr: "Utiliser la suggestion",
+    },
+    materials: {
+      en: "Materials ({currency})",
+      fr: "Matériaux ({currency})",
+    },
+    framing: {
+      en: "Framing ({currency})",
+      fr: "Encadrement ({currency})",
+    },
+    shipping: {
+      en: "Shipping to the buyer ({currency})",
+      fr: "Expédition vers l’acheteur ({currency})",
+    },
+    costsHint: {
+      en: "For an edition, materials and framing are the cost of one copy. Shipping is added so you recover it in the price.",
+      fr: "Pour une édition, matériaux et encadrement sont le coût d’un exemplaire. L’expédition est ajoutée pour que vous la récupériez dans le prix.",
+    },
+    edition: {
+      en: "Edition",
+      fr: "Édition",
+    },
+    edUnique: {
+      en: "Unique piece",
+      fr: "Pièce unique",
+    },
+    edLimited: {
+      en: "Limited edition",
+      fr: "Édition limitée",
+    },
+    edOpen: {
+      en: "Open print",
+      fr: "Tirage ouvert",
+    },
+    editionSize: {
+      en: "Number of copies",
+      fr: "Nombre d’exemplaires",
+    },
+    editionHint: {
+      en: "Each copy of an edition is worth a share of the unique value. The share falls as the edition grows.",
+      fr: "Chaque exemplaire d’une édition vaut une part de la valeur unique. La part baisse quand l’édition grandit.",
+    },
+    commission: {
+      en: "Gallery commission",
+      fr: "Commission de la galerie",
+    },
+    direct: {
+      en: "Direct sale, 0%",
+      fr: "Vente directe, 0 %",
+    },
+    gallery40: {
+      en: "Gallery, 40%",
+      fr: "Galerie, 40 %",
+    },
+    gallery50: {
+      en: "Gallery, 50%",
+      fr: "Galerie, 50 %",
+    },
+    commissionPct: {
+      en: "Commission (%)",
+      fr: "Commission (%)",
+    },
+    commissionHint: {
+      en: "The asking price is raised so that after the commission you still net your target.",
+      fr: "Le prix demandé est relevé pour qu’après la commission, il vous reste votre objectif.",
+    },
+    market: {
+      en: "Target market",
+      fr: "Marché visé",
+    },
+    marketLocal: {
+      en: "Local",
+      fr: "Local",
+    },
+    marketRegional: {
+      en: "Regional",
+      fr: "Régional",
+    },
+    marketInternational: {
+      en: "International",
+      fr: "International",
+    },
+    marketHint: {
+      en: "Local x0.85, regional x1, international x1.15. The same work does not carry the same price everywhere.",
+      fr: "Local x0,85, régional x1, international x1,15. La même œuvre ne porte pas le même prix partout.",
+    },
+    currency: {
+      en: "Currency",
+      fr: "Devise",
+    },
+    rateLabel: {
+      en: "Exchange rate, 1 USD =",
+      fr: "Taux de change, 1 USD =",
+    },
+    rateHint: {
+      en: "A round starting rate, not a live rate. Edit it to today’s rate and every figure follows.",
+      fr: "Un taux de départ arrondi, pas un taux en direct. Ajustez-le au taux du jour, tous les chiffres suivent.",
+    },
+    recommended: {
+      en: "Recommended price",
+      fr: "Prix recommandé",
+    },
+    floor: {
+      en: "Floor, do not go below",
+      fr: "Plancher, ne pas descendre en dessous",
+    },
+    ceiling: {
+      en: "Gallery ceiling",
+      fr: "Plafond galerie",
+    },
+    artistNet: {
+      en: "You net",
+      fr: "Il vous reste",
+    },
+    galleryShare: {
+      en: "Gallery share",
+      fr: "Part de la galerie",
+    },
+    perCm2: {
+      en: "Price per cm²",
+      fr: "Prix au cm²",
+    },
+    rangeHint: {
+      en: "The floor recovers your costs. The ceiling is the top a gallery could reasonably ask. Start at the recommended price and move only with a reason.",
+      fr: "Le plancher récupère vos coûts. Le plafond est le maximum qu’une galerie peut raisonnablement demander. Partez du prix recommandé et ne bougez qu’avec une raison.",
+    },
+    breakdown: {
+      en: "How this price is built",
+      fr: "Comment ce prix est construit",
+    },
+    bdLabour: {
+      en: "Labour, {hours} h at {rate}",
+      fr: "Main-d'œuvre, {hours} h à {rate}",
+    },
+    bdBase: {
+      en: "Materials and framing",
+      fr: "Matériaux et encadrement",
+    },
+    bdCost: {
+      en: "What the piece cost you",
+      fr: "Ce que la pièce vous a coûté",
+    },
+    bdCostPlus: {
+      en: "Cost plus 30% margin",
+      fr: "Coût plus 30 % de marge",
+    },
+    bdSize: {
+      en: "Size value, {bench} per cm²",
+      fr: "Valeur de la taille, {bench} au cm²",
+    },
+    bdBlend: {
+      en: "Blend, half cost, half size",
+      fr: "Mélange, moitié coût, moitié taille",
+    },
+    bdEdition: {
+      en: "Edition share, {pct}% of unique",
+      fr: "Part d’édition, {pct} % de l’unique",
+    },
+    bdMarket: {
+      en: "Market adjustment x{mult}",
+      fr: "Ajustement marché x{mult}",
+    },
+    bdNetTarget: {
+      en: "Your net target",
+      fr: "Votre objectif net",
+    },
+    bdGrossUp: {
+      en: "Raised for {pct}% commission and shipping",
+      fr: "Relevé pour {pct} % de commission et l’expédition",
+    },
+    howTitle: {
+      en: "The method, in plain words",
+      fr: "La méthode, en mots simples",
+    },
+    howText: {
+      en: "Half the price comes from what the work cost you, with a margin. Half comes from its size, using a per-cm² benchmark for your medium and stage, softened for very large works so the price does not explode. The result never falls below your costs. Then the edition share and the market adjust it, and the asking price is raised so the gallery commission does not eat your target. Benchmarks are starting points, not market data.",
+      fr: "La moitié du prix vient de ce que l'œuvre vous a coûté, avec une marge. L’autre moitié vient de sa taille, avec un repère au cm² selon votre technique et votre étape, adouci pour les très grands formats pour que le prix n’explose pas. Le résultat ne descend jamais sous vos coûts. Ensuite la part d’édition et le marché l’ajustent, et le prix demandé est relevé pour que la commission de la galerie ne mange pas votre objectif. Les repères sont des points de départ, pas des données de marché.",
+    },
+    compareTitle: {
+      en: "Against your own listings",
+      fr: "Face à vos propres annonces",
+    },
+    compareNone: {
+      en: "You have no priced listings yet, so there is nothing of yours to compare with. List a work in the marketplace and this section fills in.",
+      fr: "Vous n’avez pas encore d’annonce avec prix, donc rien à comparer. Publiez une œuvre sur le marché et cette section se remplira.",
+    },
+    compareText: {
+      en: "Your {count} priced listings sit at a median of {median}. This price is {diff} that median.",
+      fr: "Vos {count} annonces avec prix ont une médiane de {median}. Ce prix est {diff} cette médiane.",
+    },
+    above: {
+      en: "above",
+      fr: "au-dessus de",
+    },
+    below: {
+      en: "below",
+      fr: "en dessous de",
+    },
+    comparePerCm2: {
+      en: "Your listings average {mine} per cm². This work comes to {yours} per cm².",
+      fr: "Vos annonces sont en moyenne à {mine} au cm². Cette œuvre arrive à {yours} au cm².",
+    },
+    aiTitle: {
+      en: "AI advisor",
+      fr: "Conseiller IA",
+    },
+    aiHint: {
+      en: "A short sanity check on this price and how to position the work. It is an AI estimate. It never changes the breakdown above.",
+      fr: "Un court avis sur ce prix et sur le positionnement de l'œuvre. C’est une estimation IA. Elle ne change jamais le détail ci-dessus.",
+    },
+    aiButton: {
+      en: "Ask the AI advisor",
+      fr: "Demander au conseiller IA",
+    },
+    aiAgain: {
+      en: "Ask again",
+      fr: "Redemander",
+    },
+    aiThinking: {
+      en: "Thinking…",
+      fr: "Réflexion…",
+    },
+    aiLabel: {
+      en: "AI estimate",
+      fr: "Estimation IA",
+    },
+    aiRange: {
+      en: "AI range: {low} to {high}",
+      fr: "Fourchette IA : {low} à {high}",
+    },
+    aiDiff: {
+      en: "The AI sits {pct}% {side} your recommended price.",
+      fr: "L’IA se place {pct} % {side} votre prix recommandé.",
+    },
+    aiRaw: {
+      en: "The reply was not clear, so no range is shown. Here is the raw text:",
+      fr: "La réponse n’était pas claire, aucune fourchette n’est affichée. Voici le texte brut :",
+    },
+    actionsTitle: {
+      en: "Use this price",
+      fr: "Utiliser ce prix",
+    },
+    copySummary: {
+      en: "Copy price summary",
+      fr: "Copier le résumé du prix",
+    },
+    copied: {
+      en: "Copied. Paste it anywhere.",
+      fr: "Copié. Collez-le où vous voulez.",
+    },
+    downloadSummary: {
+      en: "Download summary (.txt)",
+      fr: "Télécharger le résumé (.txt)",
+    },
+    shareSummary: {
+      en: "Share summary",
+      fr: "Partager le résumé",
+    },
+    saveEstimate: {
+      en: "Save this estimate",
+      fr: "Enregistrer cette estimation",
+    },
+    saving: {
+      en: "Saving…",
+      fr: "Enregistrement…",
+    },
+    savedEstimate: {
+      en: "Estimate saved. Find it below whenever you come back.",
+      fr: "Estimation enregistrée. Retrouvez-la ci-dessous à votre retour.",
+    },
+    savedTitle: {
+      en: "Your saved estimates",
+      fr: "Vos estimations enregistrées",
+    },
+    load: {
+      en: "Load",
+      fr: "Charger",
+    },
+    delete: {
+      en: "Delete",
+      fr: "Supprimer",
+    },
+    createDraft: {
+      en: "Create marketplace draft",
+      fr: "Créer un brouillon sur le marché",
+    },
+    creatingDraft: {
+      en: "Creating draft…",
+      fr: "Création du brouillon…",
+    },
+    draftCreated: {
+      en: "Draft created, not published. Review it in the marketplace and publish when you are ready.",
+      fr: "Brouillon créé, non publié. Relisez-le sur le marché et publiez quand vous êtes prêt.",
+    },
+    openMarketplace: {
+      en: "Open the marketplace",
+      fr: "Ouvrir le marché",
+    },
+    draftHint: {
+      en: "The draft carries this price, the floor as your minimum, and the artwork details. Nothing goes public until you publish it.",
+      fr: "Le brouillon porte ce prix, le plancher comme minimum, et les détails de l'œuvre. Rien n’est public avant votre publication.",
+    },
+    actionFailed: {
+      en: "That did not work. Try again.",
+      fr: "Cela n’a pas fonctionné. Réessayez.",
+    },
+    needTitle: {
+      en: "Give the work a title first, the draft needs one.",
+      fr: "Donnez d’abord un titre à l'œuvre, le brouillon en a besoin.",
+    },
+    untitled: {
+      en: "Untitled work",
+      fr: "Œuvre sans titre",
+    },
+    summaryFor: {
+      en: "Price summary for {title}",
+      fr: "Résumé du prix pour {title}",
+    },
+  },
 } as const;
 
 export type DictionaryKey = keyof typeof DICTIONARY;

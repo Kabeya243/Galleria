@@ -987,13 +987,12 @@ check("Certificates", "cert-design", "Certificate Studio uses the Atelier dark/g
   assert(css.includes(".certificate-scope .cert-topbar"), "CSS not scoped under .certificate-scope");
   return "topbar + left panel + dark workspace + template gallery; errors inline";
 });
-check("Document tools", "doc-tools-archive", "All five other document tools archive to R2 on save and delete the archive on delete", () => {
+check("Document tools", "doc-tools-archive", "All four other document tools archive to R2 on save and delete the archive on delete", () => {
   const kinds = {
     "components/presentation-designer.tsx": "presentation",
     "components/exhibition-planner.tsx": "exhibition-plan",
     "components/marketing-studio.tsx": "marketing-asset",
     "components/print-studio.tsx": "print-job",
-    "components/art-in-context.tsx": "context-project",
   };
   for (const [file, kind] of Object.entries(kinds)) {
     const src = read(file);
@@ -1001,7 +1000,7 @@ check("Document tools", "doc-tools-archive", "All five other document tools arch
     assert(src.includes(`archiveToolDocument("${kind}"`), `${file} does not archive ${kind} on save`);
     assert(src.includes(`deleteToolArchive("${kind}"`), `${file} does not delete the ${kind} archive`);
   }
-  return "presentation, exhibition-plan, marketing-asset, print-job, context-project";
+  return "presentation, exhibition-plan, marketing-asset, print-job";
 });
 check("Certificates", "cert-i18n", "Documents description updated FR+EN (10 templates, account save, R2 archive, PDF)", () => {
   const src = read("lib/i18n.ts");

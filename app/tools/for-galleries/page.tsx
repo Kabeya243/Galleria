@@ -39,6 +39,13 @@ export default async function ForGalleriesRoute() {
           text: "forGalleriesP4t",
         },
       ]}
+      links={[
+        { href: "/tools/marketplace", label: "marketplaceSell" },
+        { href: "/tools/contacts", label: "contacts" },
+        { href: "/tools/inventory", label: "inventory" },
+        { href: "/tools/website-builder/advanced", label: "websiteBuilder" },
+        { href: "/tools/documents", label: "documents" },
+      ]}
     />
   );
 }

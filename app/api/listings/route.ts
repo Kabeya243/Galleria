@@ -38,6 +38,10 @@ const createSchema = z.object({
   kind: z.enum(KINDS).optional(),
   editionSize: z.number().int().min(1).max(10000).nullable().optional(),
   editionNumber: z.number().int().min(1).max(10000).nullable().optional(),
+  // A draft is created withdrawn: invisible in public browse, listed for
+  // the seller, published later by PATCHing status to active. The price
+  // tool uses this so a computed price never goes public unreviewed.
+  status: z.enum(["active", "withdrawn"]).optional(),
 });
 
 export async function GET(request: Request) {
@@ -147,7 +151,7 @@ export async function POST(request: Request) {
       kind: data.kind ?? "original",
       editionSize: data.editionSize ?? null,
       editionNumber: data.editionNumber ?? null,
-      status: "active",
+      status: data.status ?? "active",
     },
     include: { seller: { select: { name: true } }, _count: { select: { inquiries: true } } },
   });

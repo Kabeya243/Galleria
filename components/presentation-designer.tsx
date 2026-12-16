@@ -283,7 +283,7 @@ export default function PresentationDesigner({
 }: {
   artworks: PresentationArtwork[];
   userName: string;
-  // Deep-link context (Art in Context step 10): title the new deck after
+  // Deep-link context: title the new deck after
   // the exhibition the catalogue is being built for.
   initialTitle?: string;
   initialCuratorialText?: string;

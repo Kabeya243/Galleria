@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { useState } from "react";
+import { formatCurrency } from "@/lib/currency";
 import page from "./redesign-pages.module.css";
 import dash from "./redesign-dashboard.module.css";
 
@@ -15,6 +16,8 @@ export type InventoryArtwork = {
   medium: string;
   dimensions: string;
   year: string;
+  imageUrl: string | null;
+  value: { price: number; currency: string; status: string } | null;
   exhibition: { id: string; title: string; status: string };
 };
 
@@ -50,10 +53,12 @@ export default function InventoryTable({ artworks }: { artworks: InventoryArtwor
             <table className={page.table}>
               <thead>
                 <tr>
+                  <th aria-label="Image" />
                   <th>Title</th>
                   <th>Medium</th>
                   <th>Dimensions</th>
                   <th>Year</th>
+                  <th>Value</th>
                   <th>Exhibition</th>
                   <th>Status</th>
                 </tr>
@@ -62,14 +67,36 @@ export default function InventoryTable({ artworks }: { artworks: InventoryArtwor
                 {visible.map((artwork) => (
                   <tr key={artwork.id}>
                     <td>
-                      <Link href={`/editor/${artwork.exhibition.id}`} style={{ color: "var(--rd-text)", fontWeight: 700, textDecoration: "none" }}>
+                      {artwork.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={artwork.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 8, display: "block" }}
+                        />
+                      ) : (
+                        <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 8, display: "block", background: "var(--rd-surface-2)" }} />
+                      )}
+                    </td>
+                    <td>
+                      <Link href="/artworks" style={{ color: "var(--rd-text)", fontWeight: 700, textDecoration: "none" }}>
                         {artwork.title}
                       </Link>
                     </td>
                     <td>{artwork.medium}</td>
                     <td>{artwork.dimensions}</td>
                     <td>{artwork.year}</td>
-                    <td>{artwork.exhibition.title}</td>
+                    <td>
+                      {artwork.value
+                        ? `${formatCurrency(artwork.value.price, artwork.value.currency)}${artwork.value.status === "active" ? "" : " (draft)"}`
+                        : "Not listed"}
+                    </td>
+                    <td>
+                      <Link href={`/editor/${artwork.exhibition.id}`} style={{ color: "inherit" }}>
+                        {artwork.exhibition.title}
+                      </Link>
+                    </td>
                     <td>
                       <span className={`${page.pill} ${artwork.exhibition.status === "public" ? page.pillLive : page.pillDraft}`}>
                         {artwork.exhibition.status === "public" ? "Published" : "Draft"}

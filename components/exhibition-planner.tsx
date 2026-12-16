@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { archiveToolDocument, deleteToolArchive } from "@/lib/tool-archive";
 
 // Exhibition Planner — plan one exhibition: title, concept, curatorial
@@ -121,6 +122,8 @@ export default function ExhibitionPlanner({ artworks }: { artworks: PlannerArtwo
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [creatingExhibition, setCreatingExhibition] = useState(false);
+  const [createdExhibition, setCreatedExhibition] = useState<{ id: string; title: string } | null>(null);
 
   // Picker / rooms / checklist / team inputs.
   const [pickerQuery, setPickerQuery] = useState("");
@@ -169,6 +172,7 @@ export default function ExhibitionPlanner({ artworks }: { artworks: PlannerArtwo
     setStatus(null);
     setError(null);
     setConfirmDeleteId(null);
+    setCreatedExhibition(null);
   };
 
   const openPlan = (p: SavedPlan) => {
@@ -178,6 +182,35 @@ export default function ExhibitionPlanner({ artworks }: { artworks: PlannerArtwo
     setStatus(null);
     setError(null);
     setConfirmDeleteId(null);
+    setCreatedExhibition(null);
+  };
+
+  // Turn the plan into a real exhibition: creates an empty exhibition
+  // with the plan title through the same route the Create hub uses,
+  // then links straight into the editor to hang the works.
+  const createRealExhibition = async () => {
+    const title = plan.title.trim();
+    if (!title || creatingExhibition) return;
+    setCreatingExhibition(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/exhibitions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        exhibition?: { id: string; title: string };
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.exhibition) throw new Error(json?.error ?? "create");
+      setCreatedExhibition({ id: json.exhibition.id, title: json.exhibition.title });
+      setStatus(`Exhibition “${json.exhibition.title}” created. Open it in the editor to hang your works.`);
+    } catch {
+      setError("Could not create the exhibition. Check your connection and try again, or create it from the Create page.");
+    } finally {
+      setCreatingExhibition(false);
+    }
   };
 
   const savePlan = async () => {
@@ -676,11 +709,30 @@ export default function ExhibitionPlanner({ artworks }: { artworks: PlannerArtwo
           <button type="button" className="ep-btn" onClick={printPlan}>
             Export PDF (print)
           </button>
+          <button
+            type="button"
+            className="ep-btn"
+            onClick={() => void createRealExhibition()}
+            disabled={!plan.title.trim() || creatingExhibition}
+          >
+            {creatingExhibition ? "Creating…" : "Create the real exhibition"}
+          </button>
+          {createdExhibition && (
+            <Link className="ep-btn ep-btn-ghost" href={`/editor/${createdExhibition.id}`}>
+              Open “{createdExhibition.title}” in the editor
+            </Link>
+          )}
           {dirty && <span className="ep-muted">Unsaved changes.</span>}
         </div>
         <p className="ep-muted ep-hint">
           “Export PDF” opens your browser’s print dialog, choose <strong>Save as PDF</strong>, paper size A4,
           portrait, and turn off headers and footers for a clean one-document plan.
+        </p>
+        <p className="ep-muted ep-hint">
+          A plan is not an exhibition yet. “Create the real exhibition” makes an empty exhibition with
+          this plan’s title and opens the way into the editor, where you hang the works for real. You can
+          also start from <Link href="/create">Create</Link> or see everything in{" "}
+          <Link href="/exhibitions">your exhibitions</Link>.
         </p>
       </section>
 

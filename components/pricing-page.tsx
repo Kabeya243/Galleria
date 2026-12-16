@@ -23,7 +23,7 @@ import styles from "./pricing-page.module.css";
 // Prisma through lib/db, so a value import would pull the database
 // client into this browser bundle. Keep the two lists in sync.
 const TOOL_INFO: Array<{ slug: string; href: string; titleKey: DictionarySection<"tools">; minPlan: PlanSlug }> = [
-  { slug: "art-in-context", href: "/tools/art-in-context", titleKey: "artInContext", minPlan: "studio" },
+  { slug: "caption-studio", href: "/tools/caption-studio", titleKey: "captionStudio", minPlan: "studio" },
   { slug: "price-your-work", href: "/tools/price-your-work", titleKey: "priceYourWork", minPlan: "creator" },
   { slug: "inventory", href: "/tools/inventory", titleKey: "inventory", minPlan: "discovery" },
   { slug: "contacts", href: "/tools/contacts", titleKey: "contacts", minPlan: "discovery" },
@@ -35,7 +35,7 @@ const TOOL_INFO: Array<{ slug: string; href: string; titleKey: DictionarySection
   { slug: "video-generator", href: "/tools/video-generator", titleKey: "videoGenerator", minPlan: "studio" },
   { slug: "website-builder", href: "/tools/website-builder/advanced", titleKey: "websiteBuilder", minPlan: "studio" },
   { slug: "portfolio-pdf", href: "/tools/portfolio-pdf", titleKey: "portfolioPdf", minPlan: "creator" },
-  { slug: "marketplace", href: "/marketplace", titleKey: "marketplace", minPlan: "creator" },
+  { slug: "marketplace", href: "/tools/marketplace", titleKey: "marketplace", minPlan: "creator" },
 ];
 
 // Plan display strings live in the dictionary (section `pricing`:
@@ -90,7 +90,7 @@ const PLAN_DEFAULT_TEXTS: Record<PlanSlug, { tagline: string; description: strin
       "Unlimited exhibitions and artworks",
       "100 GB storage",
       "Website Builder (full site)",
-      "Art in Context",
+      "Caption Studio",
       "Advanced visitor analytics",
       "Sub-admins",
       "White label (no Lakisa logo)",
@@ -329,7 +329,7 @@ export default function PricingPage() {
     { label: t("pricing", "rowSubdomain"), value: (p) => (included(p, "creator") ? yes : no) },
     { label: t("pricing", "rowBasicStats"), value: (p) => (included(p, "creator") ? yes : no) },
     { label: t("pricing", "rowWebsiteBuilder"), value: (p) => (included(p, "studio") ? yes : no) },
-    { label: t("pricing", "rowArtInContext"), value: (p) => (included(p, "studio") ? yes : no) },
+    { label: t("pricing", "rowCaptionStudio"), value: (p) => (included(p, "studio") ? yes : no) },
     { label: t("pricing", "rowAdvancedAnalytics"), value: (p) => (included(p, "studio") ? yes : no) },
     { label: t("pricing", "rowSubAdmins"), value: (p) => (included(p, "studio") ? yes : no) },
     { label: t("pricing", "rowWhiteLabel"), value: (p) => (included(p, "studio") ? yes : no) },

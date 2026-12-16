@@ -2,7 +2,7 @@
 // database save.
 //
 // Every document tool (certificates, presentations, exhibition plans,
-// marketing assets, print jobs, art-in-context projects) already saves
+// marketing assets, print jobs) already saves
 // its configuration in the database via /api/saved-work (SavedWork rows,
 // user-scoped). This module adds the second half of the Atelier pattern:
 // the same document is also stored as a JSON file in the « sanaa » R2

@@ -166,6 +166,8 @@ export type PriceBreakdown = {
   costPlusUsd: number;
   sizeValueUsd: number;
   blendedUsd: number;
+  /** True when the cost or stage floor raised the value above the blend. */
+  floorApplied: boolean;
   editionFactor: number;
   afterEditionUsd: number;
   marketMultiplier: number;
@@ -208,10 +210,10 @@ export function computePrice(input: PriceInput): PriceBreakdown {
     input.edition === "unique" ? cost : labour / copies + baseCosts;
   const stageFloor = STAGE_FLOOR_USD[input.stage] * (input.edition === "unique" ? 1 : factor);
 
-  const blendedRaw = 0.5 * costPlus + 0.5 * sizeValue;
-  const afterEditionRaw = blendedRaw * factor;
+  const blended = 0.5 * costPlus + 0.5 * sizeValue;
+  const afterEditionRaw = blended * factor;
   const afterEdition = Math.max(afterEditionRaw, copyCostFloor, stageFloor);
-  const blended = factor > 0 ? afterEdition / factor : afterEdition;
+  const floorApplied = afterEdition > afterEditionRaw + 0.01;
 
   const marketMultiplier = MARKET_MULTIPLIER[input.market];
   const netTarget = afterEdition * marketMultiplier;
@@ -234,6 +236,7 @@ export function computePrice(input: PriceInput): PriceBreakdown {
     costPlusUsd: costPlus,
     sizeValueUsd: sizeValue,
     blendedUsd: blended,
+    floorApplied,
     editionFactor: factor,
     afterEditionUsd: afterEdition,
     marketMultiplier,

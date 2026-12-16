@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Aperture, Boxes, Calculator, Frame, GalleryVerticalEnd, Route, Wrench } from "lucide-react";
+import { Aperture, Boxes, Calculator, Frame, GalleryVerticalEnd, PenLine, Wrench } from "lucide-react";
 import HubPage, { type HubCard } from "@/components/hub-page";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -12,10 +12,10 @@ export const metadata = {
 
 const CARDS: HubCard[] = [
   {
-    href: "/tools/art-in-context",
-    icon: Route,
-    title: "artInContext",
-    description: "artInContextDesc",
+    href: "/tools/caption-studio",
+    icon: PenLine,
+    title: "captionStudio",
+    description: "captionStudioDesc",
     status: "ready",
   },
   {

@@ -39,6 +39,11 @@ export default async function ForCollectorsRoute() {
           text: "forCollectorsP4t",
         },
       ]}
+      links={[
+        { href: "/marketplace", label: "marketplaceBrowse" },
+        { href: "/tools/inventory", label: "inventory" },
+        { href: "/tools/contacts", label: "contacts" },
+      ]}
     />
   );
 }

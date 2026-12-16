@@ -19,7 +19,7 @@ export default async function InventoryRoute() {
   if (!user) redirect("/login");
   await requireToolAccess(user, "inventory");
   await logToolUse("inventory", user.id);
-  const [exhibitionCount, artworks] = await Promise.all([
+  const [exhibitionCount, artworks, listings] = await Promise.all([
     db.exhibition.count({ where: { ownerId: user.id } }),
     db.artwork.findMany({
       where: { exhibition: { ownerId: user.id } },
@@ -29,11 +29,36 @@ export default async function InventoryRoute() {
         medium: true,
         dimensions: true,
         year: true,
+        imageUrl: true,
         exhibition: { select: { id: true, title: true, status: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
+    // The value column: the asking price of the user's own listing for
+    // each work, when one exists. Active listings win over drafts.
+    db.listing.findMany({
+      where: { sellerId: user.id, artworkId: { not: null }, price: { not: null } },
+      select: { artworkId: true, price: true, currency: true, status: true },
+      orderBy: { updatedAt: "desc" },
+    }),
   ]);
+  const valueByArtwork = new Map<string, { price: number; currency: string; status: string }>();
+  for (const listing of listings) {
+    if (!listing.artworkId || listing.price === null) continue;
+    const existing = valueByArtwork.get(listing.artworkId);
+    if (!existing || (existing.status !== "active" && listing.status === "active")) {
+      valueByArtwork.set(listing.artworkId, {
+        price: listing.price,
+        currency: listing.currency,
+        status: listing.status,
+      });
+    }
+  }
+  const rows = artworks.map((artwork) => ({
+    ...artwork,
+    value: valueByArtwork.get(artwork.id) ?? null,
+  }));
+  const listedCount = rows.filter((row) => row.value?.status === "active").length;
   const inPublic = artworks.filter((artwork) => artwork.exhibition.status === "public").length;
   const inDrafts = artworks.length - inPublic;
 
@@ -47,7 +72,7 @@ export default async function InventoryRoute() {
       eyebrowOverride={`TOOLS · INVENTORY · ${artworks.length} ARTWORK${artworks.length === 1 ? "" : "S"}`}
       description="inventoryDesc"
     >
-      <div className={dash.kpis} style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+      <div className={dash.kpis} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
         <article className={`${dash.card} ${dash.kpi}`}>
           <div className={dash.kpiLabel}>
             <span>Artworks in total</span>
@@ -66,6 +91,12 @@ export default async function InventoryRoute() {
           </div>
           <div className={`${dash.kpiValue} ${dash.tnum}`}>{inDrafts}</div>
         </article>
+        <article className={`${dash.card} ${dash.kpi}`}>
+          <div className={dash.kpiLabel}>
+            <span>Listed for sale</span>
+          </div>
+          <div className={`${dash.kpiValue} ${dash.tnum}`}>{listedCount}</div>
+        </article>
       </div>
 
       {artworks.length === 0 ? (
@@ -77,7 +108,7 @@ export default async function InventoryRoute() {
           </Link>
         </section>
       ) : (
-        <InventoryTable artworks={artworks} />
+        <InventoryTable artworks={rows} />
       )}
     </ToolsShell>
   );

@@ -62,6 +62,7 @@ import {
   SCULPTURE_PEDESTAL_WIDTH_M,
 } from "@/lib/sculpture";
 import { VrDolly, VrRig } from "@/components/vr-rig";
+import { useTranslatedTexts } from "@/lib/translate-client";
 
 // --- Sunlight Gallery (Nov 2026) -----------------------------------------
 // The renderer is Three.js in the browser: ACES tone mapping, a locally
@@ -1436,6 +1437,20 @@ function ArtworkFrame({
   // typeface is one of the four keys (d/s/g/m); anything else falls
   // back to Bold display.
   const textStyle = parseCuratorialTextStyle(artwork.textFont);
+  // Public page only: the curatorial panel follows the visitor's
+  // language (16 Dec 2026). The editor (editable) always shows the
+  // original text; the stored text is never modified.
+  const [displayPanelTitle, displayPanelText] = useTranslatedTexts(
+    [textStyle.title, artwork.text ?? ""],
+    Boolean(artwork.text) && !editable,
+  );
+  const displayTextStyle = useMemo(
+    () => ({ ...textStyle, title: displayPanelTitle }),
+    // textStyle is rebuilt each render from artwork.textFont; its
+    // fields are the real dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [textStyle.font, textStyle.bgColor, textStyle.titleColor, textStyle.subtitleColor, displayPanelTitle],
+  );
   // The frame finish chosen in the inspector (wood, metal, gold, black,
   // white, or none) or a custom Frame Studio configuration encoded in
   // the frame value. "None" hangs the print frameless on the wall.
@@ -1510,7 +1525,7 @@ function ArtworkFrame({
           VideoTexture; an image artwork its image; anything else the
           placeholder print. */}
       {artwork.text ? (
-        <SunlightTextPrint text={artwork.text} style={textStyle} width={width} height={height} z={printZ} />
+        <SunlightTextPrint text={displayPanelText} style={displayTextStyle} width={width} height={height} z={printZ} />
       ) : artwork.videoUrl ? (
         <VideoArtwork videoUrl={artwork.videoUrl} width={width} height={height} z={printZ} color={artwork.color} accent={artwork.accent} frameless={frameValue === "none"} active={selected} />
       ) : artwork.imageUrl ? (
@@ -1736,10 +1751,14 @@ function CuratorialTextPlane({
   maxWidthM,
   wallColor,
   style,
+  translate = false,
 }: {
   text: string;
   maxWidthM: number;
   wallColor: string;
+  // Public page only: show title + body in the visitor's language.
+  // The editor passes false and always shows the original.
+  translate?: boolean;
   style?: {
     title: string;
     bgColor: string;
@@ -1756,6 +1775,7 @@ function CuratorialTextPlane({
     fonts?.ready.then(() => { if (alive) setFontsReady(true); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+  const [displayTitle, displayText] = useTranslatedTexts([style?.title ?? "", text], translate);
   const widthM = style?.width ?? maxWidthM;
   const drawn = useMemo(() => {
     if (typeof document === "undefined") return null;
@@ -1765,7 +1785,7 @@ function CuratorialTextPlane({
     canvas.height = 8;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    const title = style?.title.trim() ?? "";
+    const title = displayTitle.trim();
     // Shrink the type until title + body fit the chosen height.
     let scale = 1;
     let titleLines: string[] = [];
@@ -1779,7 +1799,7 @@ function CuratorialTextPlane({
       ctx.font = `700 ${titlePx}px "DM Sans", sans-serif`;
       titleLines = title ? wrapCanvasText(ctx, title, widthM * px - 0.3 * px) : [];
       ctx.font = `400 ${bodyPx}px "DM Sans", sans-serif`;
-      bodyLines = wrapCanvasText(ctx, text, widthM * px - 0.3 * px);
+      bodyLines = wrapCanvasText(ctx, displayText, widthM * px - 0.3 * px);
       neededPx =
         titleLines.length * titlePx * 1.25 +
         (titleLines.length ? 0.12 * px * scale : 0) +
@@ -1811,7 +1831,7 @@ function CuratorialTextPlane({
     texture.anisotropy = 4;
     return { texture, heightM: canvas.height / px };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, widthM, style?.title, style?.titleColor, style?.subtitleColor, style?.height, fontsReady]);
+  }, [displayText, widthM, displayTitle, style?.titleColor, style?.subtitleColor, style?.height, fontsReady]);
   useEffect(() => () => { drawn?.texture.dispose(); }, [drawn]);
   if (!drawn) return null;
   return (
@@ -3630,7 +3650,7 @@ function SunlightRoom({
           : { position: [0, SUNLIGHT_HEIGHT - 0.65, -13.86] as [number, number, number], rotationY: 0 };
         return (
           <group position={pose.position} rotation={[0, pose.rotationY, 0]}>
-            <CuratorialTextPlane text={room.curatorialText} maxWidthM={9} wallColor={SUNLIGHT_WALL_COLOR} style={style} />
+            <CuratorialTextPlane text={room.curatorialText} maxWidthM={9} wallColor={SUNLIGHT_WALL_COLOR} style={style} translate={!editable} />
           </group>
         );
       })()}
@@ -3892,7 +3912,7 @@ function GenericRoom({
           : { position: [room.curatorialTextPosition?.x ?? 0, room.curatorialTextPosition?.y ?? def!.curatorialText!.y, def!.curatorialText!.z] as [number, number, number], rotationY: 0 };
         return (
           <group position={pose.position} rotation={[0, pose.rotationY, 0]}>
-            <CuratorialTextPlane text={room.curatorialText} maxWidthM={9} wallColor={layout.wallColor} style={style} />
+            <CuratorialTextPlane text={room.curatorialText} maxWidthM={9} wallColor={layout.wallColor} style={style} translate={!editable} />
           </group>
         );
       })()}

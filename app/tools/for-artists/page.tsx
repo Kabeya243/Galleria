@@ -39,6 +39,14 @@ export default async function ForArtistsRoute() {
           text: "forArtistsP4t",
         },
       ]}
+      links={[
+        { href: "/tools/caption-studio", label: "captionStudio" },
+        { href: "/tools/price-your-work", label: "priceYourWork" },
+        { href: "/tools/inventory", label: "inventory" },
+        { href: "/tools/frames-walls", label: "framesWalls" },
+        { href: "/tools/portfolio-pdf", label: "portfolioPdf" },
+        { href: "/tools/marketplace", label: "marketplaceSell" },
+      ]}
     />
   );
 }

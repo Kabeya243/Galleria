@@ -58,7 +58,7 @@ export default function FrameStudio({
   onFrameSaved,
 }: {
   artworks: FrameStudioArtwork[];
-  // Deep-link context (Art in Context step 4): open with this artwork
+  // Deep-link context: open with this artwork
   // already selected instead of the first work in the library.
   initialArtworkId?: string;
   // A work picked in the shared library picker (parent toolbar):

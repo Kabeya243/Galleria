@@ -10485,18 +10485,9 @@ export const DICTIONARY = {
       sw: "Website Builder",
       ln: "Website Builder",
     },
-    rowArtInContext: {
-      fr: "Art in Context",
-      en: "Art in Context",
-      de: "Art in Context",
-      it: "Art in Context",
-      es: "Art in Context",
-      pt: "Art in Context",
-      zh: "Art in Context",
-      ja: "Art in Context",
-      ko: "Art in Context",
-      sw: "Art in Context",
-      ln: "Art in Context",
+    rowCaptionStudio: {
+      en: "Caption Studio",
+      fr: "Studio de légendes",
     },
     rowAdvancedAnalytics: {
       fr: "Statistiques avancées",
@@ -11743,17 +11734,17 @@ export const DICTIONARY = {
       ln: "Website Builder (site mobimba)",
     },
     planStudioF5: {
-      fr: "Art in Context",
-      en: "Art in Context",
-      de: "Art in Context",
-      it: "Art in Context",
-      es: "Art in Context",
-      pt: "Art in Context",
-      zh: "Art in Context",
-      ja: "Art in Context",
-      ko: "Art in Context",
-      sw: "Art in Context",
-      ln: "Art in Context",
+      fr: "Caption Studio",
+      en: "Caption Studio",
+      de: "Caption Studio",
+      it: "Caption Studio",
+      es: "Caption Studio",
+      pt: "Caption Studio",
+      zh: "Caption Studio",
+      ja: "Caption Studio",
+      ko: "Caption Studio",
+      sw: "Caption Studio",
+      ln: "Caption Studio",
     },
     planStudioF6: {
       fr: "Statistiques avancées des visiteurs",
@@ -15717,31 +15708,13 @@ export const DICTIONARY = {
       sw: "Jukwaa moja, lililoundwa kwa jinsi unavyofanya kazi.",
       ln: "Plateforme moko, ebongisami ndenge osalaka.",
     },
-    artInContext: {
-      fr: "L'art en contexte",
-      en: "Art in Context",
-      de: "Kunst im Kontext",
-      it: "Art in Context",
-      es: "Art in Context",
-      pt: "Arte em Contexto",
-      zh: "语境中的艺术",
-      ja: "文脈のなかのアート",
-      ko: "맥락 속의 예술",
-      sw: "Sanaa katika Muktadha",
-      ln: "Art na kati ya biloko",
+    captionStudio: {
+      en: "Caption Studio",
+      fr: "Studio de légendes",
     },
-    artInContextDesc: {
-      fr: "Un parcours guidé de la mise en ligne à la promotion : photographie, couleur, cadres, maquettes, galerie 3D, publication et export, sur les mêmes œuvres.",
-      en: "One guided path from upload to promotion: photography, colour, frames, mockups, the 3D gallery, publication and export, all on the same artworks.",
-      de: "Ein geführter Weg vom Upload bis zur Promotion: Fotografie, Farbe, Rahmen, Mockups, die 3D-Galerie, Veröffentlichung und Export, alles auf den gleichen Werken.",
-      it: "Un percorso guidato dal caricamento alla promozione: fotografia, colore, cornici, mockup, galleria 3D, pubblicazione ed esportazione, tutti sulle stesse opere.",
-      es: "Una ruta guiada de subida a promoción: fotografía, color, marcos, maquetas, galería 3D, publicación y exportación, todo en las mismas obras.",
-      pt: "Um percurso guiado do carregamento à promoção: fotografia, cor, molduras, maquetas, galeria 3D, publicação e exportação, sempre nas mesmas obras.",
-      zh: "从上传到推广的一条引导路径：摄影、色彩、画框、效果图、3D 画廊、发布与导出，全部针对同一批作品。",
-      ja: "アップロードからプロモーションまでの一本のガイド付きの道のり。写真、色、額縁、モックアップ、3Dギャラリー、公開と書き出し。すべて同じ作品で。",
-      ko: "업로드부터 홍보까지 하나의 안내 경로: 사진, 색상, 액자, 목업, 3D 갤러리, 게시와 내보내기, 모두 같은 작품으로.",
-      sw: "Njia moja inayoongozwa kutoka upakiaji hadi utangazaji: upigaji picha, rangi, fremu, mifano, ghala ya 3D, uchapishaji na uhamishaji, yote kwa kazi zilezile.",
-      ln: "Nzela moko ya molakisi wuta kotiama kino kotangisa: foto, ba couleur, ba cadre, ba maquette, galerie ya 3D, kobimisa mpe kobimisa, nionso na misala moko.",
+    captionStudioDesc: {
+      en: "Ready to post captions for an artwork in seconds: pick a work, choose the platform and the tone, then copy one of three options, with hashtags and alt text.",
+      fr: "Des légendes prêtes à publier pour une œuvre, en quelques secondes : choisissez une œuvre, la plateforme et le ton, puis copiez une des trois propositions, avec hashtags et texte alternatif.",
     },
     priceYourWork: {
       fr: "Tarifer mon travail",
@@ -16366,6 +16339,22 @@ export const DICTIONARY = {
       ko: "원본, 에디션, 프린트를 판매용으로 등록하세요. 목록을 둘러보고 구매자 문의에 답하세요.",
       sw: "Orodhesha asili, matoleo na chapa kwa kuuza. Tazama orodha na ujibu maswali ya wanunuzi.",
       ln: "Tia ba original, ba édition mpe ba tirage mpo na koteka. Tala ba liste mpe yanola mituna ya ba mosombi.",
+    },
+    marketplaceSell: {
+      en: "Sell on the marketplace",
+      fr: "Vendre sur la place de marché",
+    },
+    marketplaceSellDesc: {
+      en: "Your listings, offers and orders: list a work for sale, answer buyers and follow your sales.",
+      fr: "Vos annonces, offres et commandes : mettez une œuvre en vente, répondez aux acheteurs et suivez vos ventes.",
+    },
+    marketplaceBrowse: {
+      en: "Browse the marketplace",
+      fr: "Parcourir la place de marché",
+    },
+    marketplaceBrowseDesc: {
+      en: "See what artists are selling now: originals, editions and prints.",
+      fr: "Voyez ce que les artistes vendent en ce moment : originaux, éditions et tirages.",
     },
     teams: {
       fr: "Équipes et collaboration",
@@ -18176,31 +18165,13 @@ export const DICTIONARY = {
       sw: "Tafuta kila onyesho la umma kwenye jukwaa kwa kichwa, msanii au kazi.",
       ln: "Luka bimiseli nionso ya polele na plateforme na kombo, mosali to mosala.",
     },
-    artInContext: {
-      fr: "L'art en contexte",
-      en: "Art in Context",
-      de: "Kunst im Kontext",
-      it: "L'arte nel contesto",
-      es: "El arte en contexto",
-      pt: "Arte em Contexto",
-      zh: "语境中的艺术",
-      ja: "文脈のなかのアート",
-      ko: "맥락 속의 예술",
-      sw: "Sanaa katika Muktadha",
-      ln: "Art na kati ya biloko",
+    captionStudio: {
+      en: "Caption Studio",
+      fr: "Studio de légendes",
     },
-    artInContextDesc: {
-      fr: "Un parcours guidé de la mise en ligne à la promotion : photographie, couleur, cadres, maquettes, galerie 3D, publication et export, sur les mêmes œuvres.",
-      en: "One guided path from upload to promotion: photography, colour, frames, mockups, the 3D gallery, publication and export, all on the same artworks.",
-      de: "Ein geführter Weg vom Upload bis zur Promotion: Fotografie, Farbe, Rahmen, Mockups, die 3D-Galerie, Veröffentlichung und Export, alles mit denselben Werken.",
-      it: "Un percorso guidato dal caricamento alla promozione: fotografia, colore, cornici, mockup, galleria 3D, pubblicazione ed esportazione, tutto con le stesse opere.",
-      es: "Una ruta guiada desde la subida hasta la promoción: fotografía, color, marcos, maquetas, galería 3D, publicación y exportación, todo con las mismas obras.",
-      pt: "Um percurso guiado do carregamento à promoção: fotografia, cor, molduras, maquetas, galeria 3D, publicação e exportação, sempre nas mesmas obras.",
-      zh: "从上传到推广的一条引导路径：摄影、色彩、画框、效果图、3D 画廊、发布与导出，全部针对同一批作品。",
-      ja: "アップロードからプロモーションまでの一本のガイド付きの道のり。写真、色、額縁、モックアップ、3Dギャラリー、公開と書き出し。すべて同じ作品で。",
-      ko: "업로드부터 홍보까지 하나의 안내 경로: 사진, 색상, 액자, 목업, 3D 갤러리, 게시와 내보내기, 모두 같은 작품으로.",
-      sw: "Njia moja inayoongozwa kutoka upakiaji hadi utangazaji: upigaji picha, rangi, fremu, mifano, ghala ya 3D, uchapishaji na uhamishaji, yote kwa kazi zilezile.",
-      ln: "Nzela moko ya molakisi wuta kotiama kino kotangisa: foto, ba couleur, ba cadre, ba maquette, galerie ya 3D, kobimisa mpe kobimisa, nionso na misala moko.",
+    captionStudioDesc: {
+      en: "Ready to post captions for an artwork in seconds: pick a work, choose the platform and the tone, then copy one of three options, with hashtags and alt text.",
+      fr: "Des légendes prêtes à publier pour une œuvre, en quelques secondes : choisissez une œuvre, la plateforme et le ton, puis copiez une des trois propositions, avec hashtags et texte alternatif.",
     },
     myExhibitions: {
       fr: "Mes expositions",
@@ -19340,44 +19311,17 @@ export const DICTIONARY = {
       sw: "Uliza kuhusu mradi wako na upate majibu kutoka data yako halisi (maonyesho yako, kazi, vyumba na fremu) huku chanzo kikionyeshwa chini ya kila jibu. Swali lisiloweza kujibiwa kutoka data na sheria, msaidizi husema hivyo badala ya kubahatisha.",
       ln: "Tuna na tina na projet na yo mpe zwa ba eyano wuta ba données na yo ya solo (bimiseli na yo, misala, bandako mpe ba cadre) na esika oyo ewutaki elakisami na se ya eyano moko na moko. Ntango motuna ekoki koyanolama te wuta ba données mpe mibeko, mosalisi elobaka bongo na esika ya kokanisa.",
     },
-    artInContext: {
-      fr: "L'art en contexte",
-      en: "Art in Context",
-      de: "Kunst im Kontext",
-      it: "Art in Context",
-      es: "Art in Context",
-      pt: "Arte em Contexto",
-      zh: "语境中的艺术",
-      ja: "文脈のなかのアート",
-      ko: "맥락 속의 예술",
-      sw: "Sanaa katika Muktadha",
-      ln: "Art na kati ya biloko",
+    captionStudio: {
+      en: "Caption Studio",
+      fr: "Studio de légendes",
     },
-    artInContextEyebrow: {
-      fr: "OUTILS · L'ART EN CONTEXTE",
-      en: "TOOLS · ART IN CONTEXT",
-      de: "INSTRUMENTE · KUNST IM KONTEXT",
-      it: "STRUMENTI · ARTE IN CONTESTO",
-      es: "HERRAMIENTAS · ARTE EN CONTEXTO",
-      pt: "FERRAMENTAS · ARTE EM CONTEXTO",
-      zh: "工具 · 语境中的艺术",
-      ja: "ツール · 文脈のなかのアート",
-      ko: "도구 · 맥락 속의 예술",
-      sw: "ZANA · SANAA KATIKA MUKTADHA",
-      ln: "BISALELI · ART NA KATI YA BILOKO",
+    captionStudioEyebrow: {
+      en: "TOOLS · CAPTION STUDIO",
+      fr: "OUTILS · STUDIO DE LÉGENDES",
     },
-    artInContextDesc: {
-      fr: "Une œuvre, un parcours : mettez-la en ligne, photographiez-la, lisez ses couleurs, encadrez-la, accrochez-la dans une salle, disposez-la avec ses compagnes, placez-la dans la galerie 3D, publiez l'exposition, et faites-en la promotion. Chaque étape travaille sur la même fiche, donc rien n'est mis en ligne deux fois et rien ne se désynchronise.",
-      en: "One artwork, one journey: upload it, photograph it, read its colours, frame it, hang it in a room, arrange it with its companions, place it in the 3D gallery, publish the show, and promote it. Every step works on the same record, so nothing is uploaded twice and nothing drifts out of sync.",
-      de: "Ein Werk, eine Reise: Laden Sie es hoch, fotografieren Sie es, lesen Sie seine Farben, rahmen Sie es ein, hängen Sie es in einem Raum auf, arrangieren Sie es mit seinen Begleitwerken, platzieren Sie es in der 3D-Galerie, veröffentlichen Sie die Ausstellung und bewerben Sie es. Jeder Schritt arbeitet mit demselben Datensatz, sodass nichts zweimal hochgeladen wird und nichts aus dem Takt gerät.",
-      it: "Un'opera, un viaggio: caricarla, fotografarla, leggere i suoi colori, incastrarla, appenderla in una sala, organizzarla con i suoi compagni, collocarla nella galleria 3D, pubblicarla e promuoverla. Ogni passo funziona sullo stesso record, quindi nulla viene caricato due volte e nulla si allontana dalla sincronizzazione.",
-      es: "Una obra, un viaje: subirla, fotografiarla, leer sus colores, enmarcarla, colgarla en una sala, organizarla con sus compañeros, colocarla en la galería 3D, publicar el espectáculo y promoverlo. Cada paso funciona en el mismo registro, así que nada se carga dos veces y nada se deriva de la sincronización.",
-      pt: "Uma obra, um percurso: carregue-a, fotografe-a, leia as suas cores, emoldure-a, pendure-a numa sala, disponha-a com as suas companheiras, coloque-a na galeria 3D, publique a exposição e promova-a. Cada passo trabalha na mesma ficha, por isso nada é carregado duas vezes e nada se dessincroniza.",
-      zh: "一件作品，一段旅程：上传它、拍摄它、解读它的色彩、装裱它、挂在展厅中、与同伴一起布置、放入 3D 画廊、发布展览并推广它。每一步都作用于同一条记录，因此不会重复上传，也不会失去同步。",
-      ja: "1つの作品、1つの旅。アップロードし、写真を撮り、色を読み、額装し、部屋に掛け、仲間と並べ、3Dギャラリーに置き、展示を公開して、宣伝します。すべてのステップは同じ記録で動くため、二度アップロードすることも、同期がずれることもありません。",
-      ko: "작품 하나, 여정 하나: 업로드하고, 사진을 찍고, 색상을 읽고, 액자를 씌우고, 전시실에 걸고, 동료 작품과 함께 배치하고, 3D 갤러리에 놓고, 전시를 게시하고, 홍보하세요. 모든 단계가 같은 기록으로 작동하므로 두 번 업로드되는 것도, 동기화가 어긋나는 것도 없습니다.",
-      sw: "Kazi moja, safari moja: ipakie, ipige picha, soma rangi zake, ibandike fremu, iuning'inize chumbani, ipange pamoja na wenzake, iiweke kwenye ghala ya 3D, chapisha onyesho, na uitangaze. Kila hatua hufanya kazi kwenye rekodi ileile, kwa hivyo hakuna kinachopakiwa mara mbili na hakuna kinachotoka kwenye ulinganifu.",
-      ln: "Mosala moko, nzela moko: tia yango, beta yango foto, tanga ba couleur na yango, tia yango na cadre, tia yango na ndako, tia yango elongo na baninga na yango, tia yango na galerie ya 3D, bimisa bimiseli, mpe tangisa yango. Etape moko na moko esalaka na fiche moko, yango wana eloko moko te etiami mbala mibale mpe eloko moko te ebungaka na molongo.",
+    captionStudioDesc: {
+      en: "Ready to post captions for an artwork in seconds: pick a work, choose the platform and the tone, then copy one of three options, with hashtags and alt text.",
+      fr: "Des légendes prêtes à publier pour une œuvre, en quelques secondes : choisissez une œuvre, la plateforme et le ton, puis copiez une des trois propositions, avec hashtags et texte alternatif.",
     },
     artworkIntelligence: {
       fr: "Intelligence des œuvres",
@@ -22375,6 +22319,300 @@ export const DICTIONARY = {
     summaryFor: {
       en: "Price summary for {title}",
       fr: "Résumé du prix pour {title}",
+    },
+  },
+  captionTool: {
+    intro: {
+      en: "Pick a work, choose where it will be posted and how it should sound. You get three captions ready to copy, with hashtags and alt text.",
+      fr: "Choisissez une œuvre, où elle sera publiée et le ton voulu. Vous obtenez trois légendes prêtes à copier, avec hashtags et texte alternatif.",
+    },
+    step1: {
+      en: "The artwork",
+      fr: "L'œuvre",
+    },
+    step2: {
+      en: "Platform and tone",
+      fr: "Plateforme et ton",
+    },
+    step3: {
+      en: "Your captions",
+      fr: "Vos légendes",
+    },
+    pickHint: {
+      en: "Optional. Pick a work from your library, or upload a new one and it joins your library. Or enter everything by hand.",
+      fr: "Facultatif. Choisissez une œuvre de votre bibliothèque, ou mettez-en une nouvelle en ligne et elle rejoint votre bibliothèque. Ou saisissez tout à la main.",
+    },
+    pickedFrom: {
+      en: "Filled from {title}. Adjust anything by hand.",
+      fr: "Rempli depuis {title}. Ajustez librement à la main.",
+    },
+    title: {
+      en: "Artwork title",
+      fr: "Titre de l'œuvre",
+    },
+    titlePlaceholder: {
+      en: "e.g. The Nose Ring",
+      fr: "ex. The Nose Ring",
+    },
+    medium: {
+      en: "Medium",
+      fr: "Technique",
+    },
+    mediumPlaceholder: {
+      en: "e.g. Charcoal and acrylic on paper",
+      fr: "ex. Fusain et acrylique sur papier",
+    },
+    dimensions: {
+      en: "Dimensions",
+      fr: "Dimensions",
+    },
+    dimensionsPlaceholder: {
+      en: "e.g. 130 x 94 cm",
+      fr: "ex. 130 x 94 cm",
+    },
+    year: {
+      en: "Year",
+      fr: "Année",
+    },
+    artistName: {
+      en: "Artist name",
+      fr: "Nom de l'artiste",
+    },
+    handle: {
+      en: "Social handle (optional)",
+      fr: "Pseudo sur les réseaux (facultatif)",
+    },
+    handlePlaceholder: {
+      en: "e.g. @yourname",
+      fr: "ex. @votrenom",
+    },
+    about: {
+      en: "What is this work about? (optional)",
+      fr: "De quoi parle cette œuvre ? (facultatif)",
+    },
+    aboutPlaceholder: {
+      en: "One or two plain sentences. The captions will stay close to your words.",
+      fr: "Une ou deux phrases simples. Les légendes resteront proches de vos mots.",
+    },
+    platform: {
+      en: "Where will you post it?",
+      fr: "Où allez-vous la publier ?",
+    },
+    pInstagram: {
+      en: "Instagram post",
+      fr: "Publication Instagram",
+    },
+    pStory: {
+      en: "Instagram story text",
+      fr: "Texte de story Instagram",
+    },
+    pFacebook: {
+      en: "Facebook",
+      fr: "Facebook",
+    },
+    pX: {
+      en: "X",
+      fr: "X",
+    },
+    pWhatsapp: {
+      en: "WhatsApp status",
+      fr: "Statut WhatsApp",
+    },
+    pAnnouncement: {
+      en: "Exhibition announcement",
+      fr: "Annonce d'exposition",
+    },
+    tone: {
+      en: "Tone",
+      fr: "Ton",
+    },
+    toneEditorial: {
+      en: "Editorial",
+      fr: "Éditorial",
+    },
+    toneWarm: {
+      en: "Warm and personal",
+      fr: "Chaleureux et personnel",
+    },
+    toneCollector: {
+      en: "For collectors",
+      fr: "Pour les collectionneurs",
+    },
+    toneMinimal: {
+      en: "Minimal",
+      fr: "Minimal",
+    },
+    language: {
+      en: "Caption language",
+      fr: "Langue des légendes",
+    },
+    langEn: {
+      en: "English",
+      fr: "Anglais",
+    },
+    langFr: {
+      en: "French",
+      fr: "Français",
+    },
+    langBoth: {
+      en: "English and French",
+      fr: "Anglais et français",
+    },
+    eventDetails: {
+      en: "Exhibition details (optional)",
+      fr: "Détails de l'exposition (facultatif)",
+    },
+    eventPlaceholder: {
+      en: "Gallery name, city, dates",
+      fr: "Nom de la galerie, ville, dates",
+    },
+    exhibitionLink: {
+      en: "Link (optional)",
+      fr: "Lien (facultatif)",
+    },
+    exhibitionLinkPlaceholder: {
+      en: "Exhibition or shop link",
+      fr: "Lien de l'exposition ou de la boutique",
+    },
+    price: {
+      en: "Price (optional)",
+      fr: "Prix (facultatif)",
+    },
+    pricePlaceholder: {
+      en: "e.g. $1,500",
+      fr: "ex. 1 500 $",
+    },
+    showPrice: {
+      en: "Show the price in the captions",
+      fr: "Afficher le prix dans les légendes",
+    },
+    includeHashtags: {
+      en: "Include hashtags",
+      fr: "Inclure les hashtags",
+    },
+    firstCommentOption: {
+      en: "Put hashtags in the first comment",
+      fr: "Mettre les hashtags dans le premier commentaire",
+    },
+    generate: {
+      en: "Write my captions",
+      fr: "Écrire mes légendes",
+    },
+    generating: {
+      en: "Writing…",
+      fr: "Écriture…",
+    },
+    writeWithoutAi: {
+      en: "Write without AI",
+      fr: "Écrire sans IA",
+    },
+    needTitle: {
+      en: "Give the work a title first, or pick one from your library.",
+      fr: "Donnez d'abord un titre à l'œuvre, ou choisissez-en une dans votre bibliothèque.",
+    },
+    aiNote: {
+      en: "Written with AI from your details. Read each one before posting, and edit freely.",
+      fr: "Écrit avec l'IA à partir de vos détails. Relisez chaque légende avant de publier, et modifiez librement.",
+    },
+    templateNote: {
+      en: "The AI did not answer, so these captions were built from your details. Edit them freely, or try again.",
+      fr: "L'IA n'a pas répondu, ces légendes ont donc été construites à partir de vos détails. Modifiez-les librement, ou réessayez.",
+    },
+    templateChosenNote: {
+      en: "Built from your details, without AI. Edit them freely.",
+      fr: "Construites à partir de vos détails, sans IA. Modifiez-les librement.",
+    },
+    option: {
+      en: "Option {n}",
+      fr: "Proposition {n}",
+    },
+    copy: {
+      en: "Copy",
+      fr: "Copier",
+    },
+    copied: {
+      en: "Copied. Paste it where you post.",
+      fr: "Copié. Collez-le là où vous publiez.",
+    },
+    hashtags: {
+      en: "Hashtags",
+      fr: "Hashtags",
+    },
+    copyHashtags: {
+      en: "Copy hashtags",
+      fr: "Copier les hashtags",
+    },
+    firstComment: {
+      en: "First comment",
+      fr: "Premier commentaire",
+    },
+    copyFirstComment: {
+      en: "Copy first comment",
+      fr: "Copier le premier commentaire",
+    },
+    altText: {
+      en: "Alt text for accessibility",
+      fr: "Texte alternatif pour l'accessibilité",
+    },
+    altHint: {
+      en: "Paste this in the alt text field so screen readers can describe the image.",
+      fr: "Collez ceci dans le champ de texte alternatif pour que les lecteurs d'écran décrivent l'image.",
+    },
+    copyAlt: {
+      en: "Copy alt text",
+      fr: "Copier le texte alternatif",
+    },
+    charCount: {
+      en: "{n} characters",
+      fr: "{n} caractères",
+    },
+    overLimit: {
+      en: "Longer than the {limit} character limit for this platform. Shorten it before posting.",
+      fr: "Plus long que la limite de {limit} caractères pour cette plateforme. Raccourcissez avant de publier.",
+    },
+    download: {
+      en: "Download the pack (.txt)",
+      fr: "Télécharger le pack (.txt)",
+    },
+    save: {
+      en: "Save this pack",
+      fr: "Enregistrer ce pack",
+    },
+    saving: {
+      en: "Saving…",
+      fr: "Enregistrement…",
+    },
+    saved: {
+      en: "Pack saved. You will find it below.",
+      fr: "Pack enregistré. Vous le trouverez ci-dessous.",
+    },
+    savedPacks: {
+      en: "Your saved packs",
+      fr: "Vos packs enregistrés",
+    },
+    noSaved: {
+      en: "No saved packs yet. Write captions and save the pack to reuse it later.",
+      fr: "Aucun pack enregistré pour le moment. Écrivez des légendes et enregistrez le pack pour le réutiliser plus tard.",
+    },
+    load: {
+      en: "Open",
+      fr: "Ouvrir",
+    },
+    delete: {
+      en: "Delete",
+      fr: "Supprimer",
+    },
+    actionFailed: {
+      en: "That did not work. Try again.",
+      fr: "Cela n'a pas fonctionné. Réessayez.",
+    },
+    untitled: {
+      en: "Untitled work",
+      fr: "Œuvre sans titre",
+    },
+    packFor: {
+      en: "Caption pack for {title}",
+      fr: "Pack de légendes pour {title}",
     },
   },
 } as const;

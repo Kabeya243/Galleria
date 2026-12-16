@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { FRAME_VARIANTS, type FrameVariant } from "@/lib/demo-data";
 
 // Update one artwork — the standalone Frame Studio's save, extended by
-// Art in Context (step 1 inline editing): the frame, or the record's
+// inline editing: the frame, or the record's
 // metadata (title, artist, year, medium, dimensions, description). Only
 // the fields sent change; everything else about the artwork (and the
 // exhibition it hangs in) is untouched. The frame value uses the same

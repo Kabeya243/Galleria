@@ -3237,8 +3237,6 @@ export function applyRoomFinishes(
   const finishGroup = new Group();
   finishGroup.name = "gallery-finish-layer";
   if (room.layout !== "serpentine" && def?.hangWalls) {
-    const spotCap = quality === "high" ? 8 : quality === "medium" ? 4 : 0;
-    let spotsUsed = 0;
     for (const face of def.hangWalls) {
       if (face.minY > 0.2) continue; // suspended panels get no skirting
       finishGroup.add(skirtingForFace(face));
@@ -3250,22 +3248,6 @@ export function applyRoomFinishes(
       const heads: number[] = [];
       const step = 3.4;
       for (let off = -face.halfLen + 1.7; off <= face.halfLen - 1.2; off += step) heads.push(off);
-      const litHeads = heads.slice(0, Math.max(0, spotCap - spotsUsed));
-      spotsUsed += litHeads.length;
-      finishGroup.add(trackForFace(face, railY, heads, {
-        lights: false,
-        intensity: 0,
-        archOpacity: quality === "low" ? 0.5 : 0.34,
-      }));
-      if (litHeads.length) {
-        finishGroup.add(trackForFace(face, railY, litHeads, { lights: true, intensity: 26, archOpacity: 0 }));
-        // The second call re-adds rail and heads; hide its duplicates
-        // by keeping only the lights: traverse and drop meshes.
-        const dup = finishGroup.children[finishGroup.children.length - 1] as Group;
-        const meshes: Mesh[] = [];
-        dup.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
-        for (const m of meshes) m.visible = false;
-      }
     }
     if (!ceilingHidden && room.ceilingTexture === "plaster" && H >= 3) {
       finishGroup.add(ceilingCoffers(W, D, H, FCZ));

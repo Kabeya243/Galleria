@@ -3138,7 +3138,7 @@ function PartitionWallMeshes({ walls, fallbackColor }: { walls: GalleryRoom["par
 // the wall so the work reads brighter than the wall around it.
 function ArtworkTrackLights({ artworks, height, quality }: { artworks: Artwork[]; height: number; quality: RenderQuality }) {
   const railY = Math.max(2.45, height - 0.42);
-  const cap = quality === "high" ? 14 : quality === "medium" ? 8 : 0;
+  const cap = quality === "high" ? 8 : quality === "medium" ? 5 : 0;
   const hanging = artworks.filter((a) => !a.sculptureUrl);
   const targets = useMemo(() => hanging.map(() => new Object3D()), [hanging.length]);
   return (

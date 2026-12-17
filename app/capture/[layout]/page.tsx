@@ -9,8 +9,9 @@ import { notFound } from "next/navigation";
 import { roomLayouts, type RoomLayout } from "@/lib/rooms";
 import CaptureView from "./capture-view";
 
-export default async function CapturePage({ params }: { params: Promise<{ layout: string }> }) {
+export default async function CapturePage({ params, searchParams }: { params: Promise<{ layout: string }>; searchParams: Promise<{ qa?: string }> }) {
   const { layout } = await params;
+  const { qa } = await searchParams;
   if (!(layout in roomLayouts)) notFound();
-  return <CaptureView layout={layout as RoomLayout} />;
+  return <CaptureView layout={layout as RoomLayout} qa={qa === "1"} />;
 }

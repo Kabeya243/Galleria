@@ -277,7 +277,7 @@ function sunlightSunPosition(t: number): [number, number, number] {
 }
 function sunlightSunBase(t: number): number {
   const a = -0.9 + 1.8 * t;
-  return 2.8 - Math.abs(a) * 1.2;
+  return 2.25 - Math.abs(a) * 0.95;
 }
 // The source's quality selector: pixel ratio and sun shadow size.
 const SUN_SHADOW_MAP_SIZE: Record<RenderQuality, number> = { high: 2048, medium: 1024, low: 512 };
@@ -325,13 +325,13 @@ function SunlightRig({ sunValue, quality, sunColor }: { sunValue: number; qualit
   });
   return (
     <>
-      <hemisphereLight args={["#ffffff", "#aaa8a4", 0.25]} />
+      <hemisphereLight args={["#ffedd6", "#9a8a70", 0.3]} />
       <directionalLight
         ref={sunRef}
         position={sunlightSunPosition(sunValue / 100)}
         target={sunTarget}
         intensity={2.6}
-        color={sunColor ?? "#fff0d8"}
+        color={sunColor ?? "#ffe6c2"}
         castShadow
         shadow-mapSize-width={SUN_SHADOW_MAP_SIZE[quality]}
         shadow-mapSize-height={SUN_SHADOW_MAP_SIZE[quality]}
@@ -3328,7 +3328,7 @@ function SunlightRoom({
     [],
   );
   useEffect(() => () => panelGeometries.forEach((g) => g.dispose()), [panelGeometries]);
-  const warmLight = useMemo(() => warmAmbient(0.5), []);
+  const warmLight = useMemo(() => warmAmbient(editable ? 0.5 : 0.2), [editable]);
   const sunlightSkirting = useMemo(() => {
     const faces: HangWallFace[] = [
       { id: "back", nx: 0, nz: 1, cx: 0, cz: -14, ax: 1, az: 0, halfLen: 11, minY: 0, maxY: 5 },

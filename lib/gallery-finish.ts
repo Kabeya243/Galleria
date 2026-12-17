@@ -61,42 +61,51 @@ function canvasTex(
 }
 
 let plasterBumpBase: CanvasTexture | null = null;
-// Fine plaster / roller grain as a bump map: dense speckle plus faint
-// vertical roller streaks and broad mottling. One shared 512 canvas,
-// cloned per repeat so walls of any size keep the same grain scale
-// (one tile = 2 m).
+// Photographic plaster, v2 (Dec 2026): seamless 1024 tile (one tile =
+// 2 m) drawn with wrap-around so no repeat grid ever shows. Fine
+// multi-octave grain and speckle like the reference close-up, faint
+// roller streaks, very low-contrast broad undulation (the v1 blobs
+// read as stains at wall scale and are gone).
+function wrappedBlob(g: CanvasRenderingContext2D, s: number, x: number, y: number, r: number, rgba: string) {
+  for (const dx of [-s, 0, s]) for (const dy of [-s, 0, s]) {
+    const grad = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+    grad.addColorStop(0, rgba);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill();
+  }
+}
+
 export function plasterBump(repeatX: number, repeatY: number): CanvasTexture {
   if (!plasterBumpBase) {
     const rand = rng(20261217);
-    plasterBumpBase = canvasTex(512, (g, s) => {
+    plasterBumpBase = canvasTex(1024, (g, s) => {
       g.fillStyle = "#808080";
       g.fillRect(0, 0, s, s);
-      // Broad soft mottling (hand-troweled plaster undulation).
-      for (let i = 0; i < 90; i++) {
-        const x = rand() * s, y = rand() * s, r = 30 + rand() * 110;
-        const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      // Broad hand-troweled undulation, barely there.
+      for (let i = 0; i < 70; i++) {
         const v = rand() < 0.5 ? "255,255,255" : "40,40,40";
-        grad.addColorStop(0, `rgba(${v},${0.05 + rand() * 0.06})`);
-        grad.addColorStop(1, `rgba(${v},0)`);
-        g.fillStyle = grad;
-        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        wrappedBlob(g, s, rand() * s, rand() * s, 60 + rand() * 220, `rgba(${v},${0.02 + rand() * 0.025})`);
       }
-      // Roller streaks: faint vertical bands.
-      for (let i = 0; i < 46; i++) {
-        const x = rand() * s;
-        g.fillStyle = `rgba(${rand() < 0.5 ? "255,255,255" : "50,50,50"},${0.03 + rand() * 0.04})`;
-        g.fillRect(x, 0, 2 + rand() * 7, s);
+      // Roller streaks: faint vertical bands, wrapped.
+      for (let i = 0; i < 60; i++) {
+        const x = rand() * s, w = 3 + rand() * 12;
+        g.fillStyle = `rgba(${rand() < 0.5 ? "255,255,255" : "50,50,50"},${0.015 + rand() * 0.025})`;
+        for (const dx of [-s, 0, s]) g.fillRect(x + dx, 0, w, s);
       }
-      // Dense fine speckle, the grain seen up close in the reference.
-      for (let i = 0; i < 26000; i++) {
+      // Dense fine speckle at photographic scale, wrapped by modulo.
+      for (let i = 0; i < 90000; i++) {
         const v = rand();
-        g.fillStyle = v < 0.5 ? `rgba(255,255,255,${0.08 + rand() * 0.16})` : `rgba(30,28,25,${0.08 + rand() * 0.16})`;
-        g.fillRect(rand() * s, rand() * s, 1.3, 1.3);
+        g.fillStyle = v < 0.5 ? `rgba(255,255,255,${0.05 + rand() * 0.11})` : `rgba(30,28,25,${0.05 + rand() * 0.11})`;
+        const x = rand() * s, y = rand() * s, r = 0.7 + rand() * 0.9;
+        g.fillRect(x, y, r, r);
+        if (x < 2) g.fillRect(x + s, y, r, r);
+        if (y < 2) g.fillRect(x, y + s, r, r);
       }
-      // A few tiny pits.
-      for (let i = 0; i < 500; i++) {
-        g.fillStyle = `rgba(35,32,28,${0.12 + rand() * 0.15})`;
-        g.beginPath(); g.arc(rand() * s, rand() * s, 0.6 + rand() * 1.1, 0, 7); g.fill();
+      // Tiny pits and mineral flecks.
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = `rgba(35,32,28,${0.08 + rand() * 0.1})`;
+        g.beginPath(); g.arc(rand() * s, rand() * s, 0.5 + rand() * 0.9, 0, 7); g.fill();
       }
     }, false);
   }
@@ -106,26 +115,31 @@ export function plasterBump(repeatX: number, repeatY: number): CanvasTexture {
   return t;
 }
 
-// Warm plaster colour map: the base colour with the same mottling in
-// colour space, so large walls are never one flat RGB value.
+// Warm plaster colour map v2: seamless 1024, photographic subtlety.
+// Almost flat warm off-white with whisper-low mottling, fine mineral
+// speckle and the faintest warm stains, so the baked light (not the
+// albedo) carries the modelling, like the reference.
 export function plasterMap(baseHex: string, repeatX: number, repeatY: number): CanvasTexture {
   const rand = rng(99173);
   const base = new Color(baseHex);
-  const t = canvasTex(512, (g, s) => {
+  const t = canvasTex(1024, (g, s) => {
     g.fillStyle = `#${base.getHexString()}`;
     g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 110; i++) {
-      const x = rand() * s, y = rand() * s, r = 26 + rand() * 120;
+    for (let i = 0; i < 80; i++) {
       const warm = rand() < 0.62;
-      const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, warm ? `rgba(214,192,158,${0.02 + rand() * 0.03})` : `rgba(255,255,252,${0.02 + rand() * 0.03})`);
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = grad;
-      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      wrappedBlob(g, s, rand() * s, rand() * s, 50 + rand() * 240,
+        warm ? `rgba(214,192,158,${0.008 + rand() * 0.016})` : `rgba(255,255,252,${0.008 + rand() * 0.016})`);
     }
-    for (let i = 0; i < 15000; i++) {
-      g.fillStyle = rand() < 0.5 ? `rgba(120,104,82,${0.03 + rand() * 0.06})` : `rgba(255,255,255,${0.03 + rand() * 0.06})`;
-      g.fillRect(rand() * s, rand() * s, 1.4, 1.4);
+    // Faint warm age stains, very dilute.
+    for (let i = 0; i < 14; i++) {
+      wrappedBlob(g, s, rand() * s, rand() * s, 30 + rand() * 90, `rgba(186,160,120,${0.01 + rand() * 0.015})`);
+    }
+    for (let i = 0; i < 60000; i++) {
+      g.fillStyle = rand() < 0.5 ? `rgba(120,104,82,${0.015 + rand() * 0.035})` : `rgba(255,255,255,${0.015 + rand() * 0.035})`;
+      const x = rand() * s, y = rand() * s, r = 0.7 + rand() * 0.8;
+      g.fillRect(x, y, r, r);
+      if (x < 2) g.fillRect(x + s, y, r, r);
+      if (y < 2) g.fillRect(x, y + s, r, r);
     }
   });
   t.repeat.set(Math.max(0.5, repeatX), Math.max(0.5, repeatY));

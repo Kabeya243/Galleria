@@ -1,6 +1,6 @@
 // Baked lightmaps (Level 2, Dec 2026): per-layout architectural
-// lighting baked offline by scripts/bake_lightmaps.py into
-// public/lightmaps/v1/. The public exhibition view loads them as
+// lighting baked offline by scripts/bake_lightmaps_v2.py (radiosity GI + analytic spot/diffuser direct light) into
+// public/lightmaps/v2/. The public exhibition view loads them as
 // lightMap on channel 0 (the geometry uv: box and plane faces span
 // 0..1, so arches, skirting shading and diffuser glow land exactly
 // where the bake put them), plus realtime accent spots on artworks.
@@ -20,7 +20,7 @@ export function bakedLightmap(layout: string, surface: BakedSurface): Texture | 
   const hit = cache.get(key);
   if (hit) return hit;
   const tex = loader.load(
-    `/lightmaps/v1/${key}.jpg`,
+    `/lightmaps/v2/${key}.jpg`,
     (t) => {
       t.colorSpace = SRGBColorSpace;
       t.channel = 0;
@@ -34,4 +34,4 @@ export function bakedLightmap(layout: string, surface: BakedSurface): Texture | 
   return tex;
 }
 
-export const BAKED_INTENSITY = { wall: 1.35, floor: 0.9, ceiling: 1.1, partition: 1.25 } as const;
+export const BAKED_INTENSITY = { wall: 1.38, floor: 1.0, ceiling: 1.18, partition: 1.28 } as const;

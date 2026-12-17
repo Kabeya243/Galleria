@@ -3248,11 +3248,14 @@ export function applyRoomFinishes(
       const heads: number[] = [];
       const step = 3.4;
       for (let off = -face.halfLen + 1.7; off <= face.halfLen - 1.2; off += step) heads.push(off);
+      // Fixtures only: the baked lightmap (public) or the artwork
+      // spots (editor) carry the light, these carry the look.
+      finishGroup.add(trackForFace(face, railY, heads, { lights: false, intensity: 0, archOpacity: baked ? 0.16 : 0.3 }));
     }
     if (!ceilingHidden && room.ceilingTexture === "plaster" && H >= 3) {
       finishGroup.add(ceilingCoffers(W, D, H, FCZ));
     }
-    finishGroup.add(warmAmbient(0.46));
+    finishGroup.add(warmAmbient(baked ? 0.16 : 0.46));
   }
   group.add(finishGroup);
 

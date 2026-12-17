@@ -3361,7 +3361,7 @@ function SunlightRoom({
   // the colour, so the default grey keeps the reference look).
   const floorFinish = useMemo(() => {
     if (floorPattern) return { map: floorPattern, color: "#ffffff" };
-    return { map: textures.floor, color: room.floorColor ?? SUNLIGHT_FLOOR_COLOR };
+    return { map: textures.floor, color: !room.floorColor || room.floorColor === "#a9aaad" ? SUNLIGHT_FLOOR_COLOR : room.floorColor };
   }, [floorPattern, room.floorColor, textures.floor]);
   // Wall finishes: a texture map for the Room settings wall texture
   // (plaster grain tinted to the wall colour, concrete, or planks for

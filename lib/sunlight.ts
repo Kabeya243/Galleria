@@ -22,9 +22,9 @@ export const SUNLIGHT_HEIGHT = 5;
 // z = −1), so the back wall sits at z = −14.15 and the front at +12.15.
 export const SUNLIGHT_FLOOR_CENTER_Z = -1;
 
-export const SUNLIGHT_WALL_COLOR = "#f6f6f4";
-export const SUNLIGHT_FLOOR_COLOR = "#a9aaad";
-export const SUNLIGHT_CEILING_COLOR = "#fafaf8";
+export const SUNLIGHT_WALL_COLOR = "#f4eee3";
+export const SUNLIGHT_FLOOR_COLOR = "#bfae94";
+export const SUNLIGHT_CEILING_COLOR = "#f1eadd";
 export const SUNLIGHT_BACKGROUND = "#dfe6ee";
 
 // Ceiling openings: [centre x, centre z, width, depth, kind] — "d" is a

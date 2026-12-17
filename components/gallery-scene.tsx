@@ -144,10 +144,10 @@ function getSunlightTextures(): SunlightTextures {
     512,
     512,
     (g, w, h) => {
-      g.fillStyle = "#a9aaad";
+      g.fillStyle = "#c9b797";
       g.fillRect(0, 0, w, h);
       for (let i = 0; i < 900; i++) {
-        g.fillStyle = `rgba(${Math.random() < 0.5 ? "255,255,255" : "60,60,64"},${R(0.015, 0.05)})`;
+        g.fillStyle = `rgba(${Math.random() < 0.5 ? "255,246,230" : "92,76,58"},${R(0.015, 0.05)})`;
         g.beginPath();
         g.arc(R(0, w), R(0, h), R(4, 60), 0, 7);
         g.fill();

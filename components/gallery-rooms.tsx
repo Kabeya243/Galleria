@@ -81,6 +81,20 @@ import { galleryDef, roomFloorCenterZ } from "@/lib/gallery-defs";
 import { CAMERA_HEIGHT_EASE, VIEW_PRESETS, WALK_ACCEL, WALK_ARRIVE_DIST, WALK_DECEL, WALK_STOP_EPS, type CameraViewPreset } from "@/lib/editor-params";
 import { PHOTO, photoTexture } from "@/lib/gallery-photos";
 import { sunlightHitWith } from "@/lib/sunlight";
+import {
+  ceilingCoffers,
+  disposeFinishGroup,
+  parquetMap,
+  plasterBump,
+  plasterMap,
+  skirtingForFace,
+  trackForFace,
+  warmAmbient,
+  WARM_CEILING,
+  WARM_WALL,
+} from "@/lib/gallery-finish";
+import type { RenderQuality } from "@/lib/render-quality";
+import { bakedLightmap, BAKED_INTENSITY } from "@/lib/gallery-baked";
 
 // ---- Shared helpers (the sources' tex / M / bx / pl) ------------------
 const R = (a: number, b: number) => a + Math.random() * (b - a);
@@ -2942,9 +2956,10 @@ function darkenHex(hex: string, factor: number): string {
 // marble have no dedicated generator here, so they reuse the plaster
 // grain — the colour is exact, the grain is a stand-in.
 function finishMap(texture: string, color: string, w: number, h: number): CanvasTexture | null {
-  const rep: [number, number] = [Math.max(1, w / 3), Math.max(1, h / 3)];
+  const rep: [number, number] = [Math.max(1, w / 2), Math.max(1, h / 2)];
   switch (texture) {
     case "plaster":
+      return plasterMap(color, rep[0], rep[1]);
     case "stone-plaster":
     case "brick":
     case "marble":
@@ -2959,7 +2974,7 @@ function finishMap(texture: string, color: string, w: number, h: number): Canvas
   }
 }
 
-export type FinishProps = { map: CanvasTexture | null; color: string; roughness: number; mapOwned: boolean };
+export type FinishProps = { map: CanvasTexture | null; bumpMap?: CanvasTexture | null; lightMap?: Texture | null; lightMapIntensity?: number; color: string; roughness: number; mapOwned: boolean };
 
 // The floor's material props for a room: the floor pattern wins, then
 // the floor texture + colour, with the shine as roughness.
@@ -2971,12 +2986,11 @@ export function floorFinishProps(room: GalleryRoom, w: number, d: number): Finis
   }
   const color = room.floorColor;
   switch (room.floorTexture) {
-    case "parquet": {
-      const { h, s, l } = hexToHsl(color);
-      return { map: herring(h, s, Math.max(40, Math.min(70, l)), [w / 5.1, d / 5.1]), color: "#ffffff", roughness, mapOwned: true };
-    }
+    case "parquet":
     case "wood":
-      return { map: floorPatternTexture("parquet"), color: "#ffffff", roughness, mapOwned: false };
+      // Satin staggered-plank parquet (Artplacer pass): one 4 m tile,
+      // roughness capped so the floor keeps a soft sheen.
+      return { map: parquetMap(w / 4, d / 4), color: "#ffffff", roughness: Math.min(roughness, 0.46), mapOwned: true };
     case "concrete":
     case "stone-concrete":
     case "stone":
@@ -2991,18 +3005,22 @@ export function floorFinishProps(room: GalleryRoom, w: number, d: number): Finis
 // A wall's material props for a colour + texture.
 export function wallFinishProps(color: string, texture: string, w: number, h: number): FinishProps {
   const map = finishMap(texture, color, w, h);
-  return { map, color: map ? "#ffffff" : color, roughness: texture === "marble" ? 0.4 : 0.92, mapOwned: true };
+  const bumpMap = texture === "plaster" ? plasterBump(w / 2, h / 2) : null;
+  return { map, bumpMap, color: map ? "#ffffff" : color, roughness: texture === "marble" ? 0.4 : 0.94, mapOwned: true };
 }
 
 // A ceiling's material props for a room.
 export function ceilingFinishProps(room: GalleryRoom, w: number, d: number): FinishProps {
   const map = finishMap(room.ceilingTexture, room.ceilingColor, w, d);
-  return { map, color: map ? "#ffffff" : room.ceilingColor, roughness: room.ceilingRoughness ?? 0.95, mapOwned: true };
+  const bumpMap = room.ceilingTexture === "plaster" ? plasterBump(w / 2, d / 2) : null;
+  return { map, bumpMap, color: map ? "#ffffff" : room.ceilingColor, roughness: room.ceilingRoughness ?? 0.95, mapOwned: true };
 }
 
 export function applyRoomFinishes(
   group: Group,
   room: GalleryRoom,
+  quality: RenderQuality = "high",
+  baked = false,
 ): { cleanup: () => void; hasSpotlights: boolean } {
   const preset = roomLayouts[room.layout];
   const def = galleryDef(room.layout);
@@ -3035,6 +3053,8 @@ export function applyRoomFinishes(
     map: Texture | null;
     bumpMap: Texture | null;
     bumpScale: number;
+    lightMap: Texture | null;
+    lightMapIntensity: number;
     color: string;
     roughness: number;
     visible: boolean;
@@ -3066,6 +3086,8 @@ export function applyRoomFinishes(
         map: mat.map ?? null,
         bumpMap: mat.bumpMap ?? null,
         bumpScale: mat.bumpScale ?? 0,
+        lightMap: mat.lightMap ?? null,
+        lightMapIntensity: mat.lightMapIntensity ?? 1,
         color: `#${mat.color.getHexString()}`,
         roughness: mat.roughness ?? 0.9,
         visible: mesh.visible,
@@ -3078,11 +3100,16 @@ export function applyRoomFinishes(
       }
     }
     if (props.map && props.mapOwned) ownedMaps.push(props.map);
+    if (props.bumpMap) ownedMaps.push(props.bumpMap);
     mat.map = props.map;
-    mat.bumpMap = props.map;
-    mat.bumpScale = props.map ? 0.3 : 0;
+    mat.bumpMap = props.bumpMap ?? props.map;
+    mat.bumpScale = props.bumpMap ? 0.55 : props.map ? 0.3 : 0;
     mat.color.set(props.color);
     mat.roughness = props.roughness;
+    if (props.lightMap !== undefined) {
+      mat.lightMap = props.lightMap;
+      mat.lightMapIntensity = props.lightMapIntensity ?? 1;
+    }
     mat.needsUpdate = true;
   };
 
@@ -3095,6 +3122,8 @@ export function applyRoomFinishes(
         map: mat.map ?? null,
         bumpMap: mat.bumpMap ?? null,
         bumpScale: mat.bumpScale ?? 0,
+        lightMap: mat.lightMap ?? null,
+        lightMapIntensity: mat.lightMapIntensity ?? 1,
         color: `#${mat.color.getHexString()}`,
         roughness: mat.roughness ?? 0.9,
         visible: mesh.visible,
@@ -3139,20 +3168,20 @@ export function applyRoomFinishes(
   });
 
   // Floor: the large flat plane at y = 0 spanning the room.
-  if (floorDiffers) {
+  if (floorDiffers || baked || room.floorTexture === "parquet" || room.floorTexture === "wood") {
     const floor = candidates
       .filter((c) => c.sy < 0.3 && close(c.cy, 0, 0.15) && close(c.sx, W, W * 0.15) && close(c.sz, D, D * 0.15) && close(c.cz, FCZ, 1))
       .sort((a, b) => b.sx * b.sz - a.sx * a.sz)[0];
-    if (floor) apply(floor.mesh, floorFinishProps(room, floor.sx, floor.sz));
+    if (floor) apply(floor.mesh, { ...floorFinishProps(room, floor.sx, floor.sz), lightMap: baked ? bakedLightmap(room.layout, "floor") : null, lightMapIntensity: BAKED_INTENSITY.floor });
   }
 
   // Ceiling: the large flat plane at y = height spanning the room.
-  if (ceilingDiffers || ceilingHidden) {
+  if (ceilingDiffers || ceilingHidden || room.ceilingTexture === "plaster") {
     const ceiling = candidates
       .filter((c) => c.sy < 0.3 && close(c.cy, H, 0.6) && close(c.sx, W, W * 0.15) && close(c.sz, D, D * 0.15) && close(c.cz, FCZ, 1))
       .sort((a, b) => b.sx * b.sz - a.sx * a.sz)[0];
     if (ceiling) {
-      if (ceilingDiffers) apply(ceiling.mesh, ceilingFinishProps(room, ceiling.sx, ceiling.sz));
+      if (ceilingDiffers || room.ceilingTexture === "plaster") apply(ceiling.mesh, { ...ceilingFinishProps(room, ceiling.sx, ceiling.sz), lightMap: baked ? bakedLightmap(room.layout, "ceiling") : null, lightMapIntensity: BAKED_INTENSITY.ceiling });
       setVisible(ceiling.mesh, !ceilingHidden);
     }
   }
@@ -3161,7 +3190,7 @@ export function applyRoomFinishes(
   // (authoritative for hanging and collisions). The back wall takes
   // the back-wall colour, the other three the side-wall colour, each
   // with its per-wall paint override where one was painted.
-  if (wallDiffers && def?.hangWalls) {
+  if ((wallDiffers || room.wallTexture === "plaster") && def?.hangWalls) {
     for (const face of def.hangWalls) {
       if (face.id !== "back" && face.id !== "left" && face.id !== "right" && face.id !== "front") continue;
       const isBack = face.id === "back";
@@ -3179,7 +3208,12 @@ export function applyRoomFinishes(
       });
       for (const match of matches) {
         const w = alongX ? match.sx : match.sz;
-        apply(match.mesh, wallFinishProps(color, room.wallTexture, w, match.sy));
+        // Uncustomised near-white plaster walls take the warm
+        // off-white of the reference; a painted colour stays exact.
+        const warm = room.wallTexture === "plaster" && color === (isBack ? preset.wallColor : preset.sideWallColor) && !room.wallPaint?.[face.id as "back" | "left" | "right" | "front"]
+          ? WARM_WALL
+          : color;
+        apply(match.mesh, { ...wallFinishProps(warm, room.wallTexture, w, match.sy), lightMap: baked ? bakedLightmap(room.layout, "wall") : null, lightMapIntensity: BAKED_INTENSITY.wall });
       }
     }
   }
@@ -3194,12 +3228,61 @@ export function applyRoomFinishes(
     }
   });
 
+  // Finish layer overlay (Artplacer pass): skirting boards on every
+  // hang-wall face, black track rails with spot heads high on the
+  // outer walls, ceiling coffers with diffusers, and a warm ambient
+  // wash. Skipped for the outdoor serpentine. Real SpotLights are
+  // capped by quality (High 8, Medium 4, Low arch decals only);
+  // artwork-level spots are added by the scene on top of these.
+  const finishGroup = new Group();
+  finishGroup.name = "gallery-finish-layer";
+  if (room.layout !== "serpentine" && def?.hangWalls) {
+    const spotCap = quality === "high" ? 8 : quality === "medium" ? 4 : 0;
+    let spotsUsed = 0;
+    for (const face of def.hangWalls) {
+      if (face.minY > 0.2) continue; // suspended panels get no skirting
+      finishGroup.add(skirtingForFace(face));
+    }
+    for (const face of def.hangWalls) {
+      if (face.id !== "back" && face.id !== "left" && face.id !== "right" && face.id !== "front") continue;
+      const railY = Math.min(face.maxY - 0.32, H - 0.42);
+      if (railY < 2.3) continue;
+      const heads: number[] = [];
+      const step = 3.4;
+      for (let off = -face.halfLen + 1.7; off <= face.halfLen - 1.2; off += step) heads.push(off);
+      const litHeads = heads.slice(0, Math.max(0, spotCap - spotsUsed));
+      spotsUsed += litHeads.length;
+      finishGroup.add(trackForFace(face, railY, heads, {
+        lights: false,
+        intensity: 0,
+        archOpacity: quality === "low" ? 0.5 : 0.34,
+      }));
+      if (litHeads.length) {
+        finishGroup.add(trackForFace(face, railY, litHeads, { lights: true, intensity: 26, archOpacity: 0 }));
+        // The second call re-adds rail and heads; hide its duplicates
+        // by keeping only the lights: traverse and drop meshes.
+        const dup = finishGroup.children[finishGroup.children.length - 1] as Group;
+        const meshes: Mesh[] = [];
+        dup.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
+        for (const m of meshes) m.visible = false;
+      }
+    }
+    if (!ceilingHidden && room.ceilingTexture === "plaster" && H >= 3) {
+      finishGroup.add(ceilingCoffers(W, D, H, FCZ));
+    }
+    finishGroup.add(warmAmbient(0.3));
+  }
+  group.add(finishGroup);
+
   const cleanup = () => {
+    disposeFinishGroup(finishGroup);
     for (const [mesh, orig] of originals) {
       if (mesh.material !== orig.material) mesh.material = orig.material;
       orig.material.map = orig.map;
       orig.material.bumpMap = orig.bumpMap;
       orig.material.bumpScale = orig.bumpScale;
+      orig.material.lightMap = orig.lightMap;
+      orig.material.lightMapIntensity = orig.lightMapIntensity;
       orig.material.color.set(orig.color);
       orig.material.roughness = orig.roughness;
       orig.material.needsUpdate = true;

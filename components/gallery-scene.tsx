@@ -63,6 +63,18 @@ import {
 } from "@/lib/sculpture";
 import { VrDolly, VrRig } from "@/components/vr-rig";
 import { useTranslatedTexts } from "@/lib/translate-client";
+import {
+  archTexture,
+  ceilingCoffers,
+  plasterBump,
+  skirtingForFace,
+  warmAmbient,
+  SPOT_WARM,
+  TRACK_BLACK,
+  WARM_WALL,
+} from "@/lib/gallery-finish";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { bakedLightmap, BAKED_INTENSITY } from "@/lib/gallery-baked";
 
 // --- Sunlight Gallery (Nov 2026) -----------------------------------------
 // The renderer is Three.js in the browser: ACES tone mapping, a locally
@@ -2305,8 +2317,8 @@ function ElementMesh({
             <meshStandardMaterial color={element.color} roughness={0.85} />
           </mesh>
           <mesh position={[0, 0.22 + (partitionDims!.height - 0.35) / 2, 0]} receiveShadow castShadow>
-            <boxGeometry args={[partitionDims!.length, partitionDims!.height - 0.35, partitionDims!.thickness]} />
-            <meshStandardMaterial color={element.color} roughness={0.85} />
+            <primitive object={new RoundedBoxGeometry(partitionDims!.length, partitionDims!.height - 0.35, partitionDims!.thickness, 3, 0.03)} attach="geometry" />
+            <meshStandardMaterial color={element.color} roughness={0.94} />
           </mesh>
         </group>
       )}
@@ -2790,10 +2802,16 @@ function SunlightElementMesh({
       }}
     >
       {element.type === "cloison" && (
-        <mesh position={[0, partitionDims!.height / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[partitionDims!.length, partitionDims!.height, partitionDims!.thickness]} />
-          <meshStandardMaterial color={element.color} roughness={0.7} side={DoubleSide} />
-        </mesh>
+        <group>
+          <mesh position={[0, partitionDims!.height / 2, 0]} castShadow receiveShadow>
+            <primitive object={new RoundedBoxGeometry(partitionDims!.length, partitionDims!.height, partitionDims!.thickness, 3, 0.03)} attach="geometry" />
+            <meshStandardMaterial color={element.color} roughness={0.94} side={DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.045, 0]} receiveShadow>
+            <boxGeometry args={[partitionDims!.length + 0.03, 0.09, partitionDims!.thickness + 0.05]} />
+            <meshStandardMaterial color="#8f8c86" roughness={0.62} />
+          </mesh>
+        </group>
       )}
       {element.type === "suspendu" && (
         <>
@@ -3097,19 +3115,87 @@ function PartitionWallMeshes({ walls, fallbackColor }: { walls: GalleryRoom["par
         const thickness = PARTITION_DIMS.thickness.default;
         const horizontal = wall.orientation === "horizontal";
         return (
-          <mesh
-            key={wall.id}
-            position={[wall.x, height / 2, wall.z]}
-            rotation={[0, horizontal ? 0 : Math.PI / 2, 0]}
-            castShadow
-            receiveShadow
-          >
-            <boxGeometry args={[wall.length, height, thickness]} />
-            <meshStandardMaterial color={wall.color ?? fallbackColor} roughness={0.92} />
-          </mesh>
+          <group key={wall.id} position={[wall.x, 0, wall.z]} rotation={[0, horizontal ? 0 : Math.PI / 2, 0]}>
+            <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
+              <primitive object={new RoundedBoxGeometry(wall.length, height, thickness, 3, 0.03)} attach="geometry" />
+              <meshStandardMaterial color={wall.color ?? fallbackColor} roughness={0.94} />
+            </mesh>
+            <mesh position={[0, 0.045, 0]} receiveShadow>
+              <boxGeometry args={[wall.length + 0.03, 0.09, thickness + 0.05]} />
+              <meshStandardMaterial color="#8f8c86" roughness={0.62} />
+            </mesh>
+          </group>
         );
       })}
     </>
+  );
+}
+
+
+// Artwork track spots (Artplacer pass): a short black rail high above
+// each hanging artwork, a cylindrical head tilted at the piece, a
+// real warm SpotLight (capped by quality) and a soft arch patch on
+// the wall so the work reads brighter than the wall around it.
+function ArtworkTrackLights({ artworks, height, quality }: { artworks: Artwork[]; height: number; quality: RenderQuality }) {
+  const railY = Math.max(2.45, height - 0.42);
+  const cap = quality === "high" ? 14 : quality === "medium" ? 8 : 0;
+  const hanging = artworks.filter((a) => !a.sculptureUrl);
+  const targets = useMemo(() => hanging.map(() => new Object3D()), [hanging.length]);
+  return (
+    <group>
+      {hanging.map((artwork, i) => {
+        const [x, y, z] = artwork.position;
+        const nx = Math.sin(artwork.rotation);
+        const nz = Math.cos(artwork.rotation);
+        const headX = x + nx * 0.85;
+        const headZ = z + nz * 0.85;
+        return (
+          <group key={artwork.id}>
+            {/* Rail segment on the wall above the piece */}
+            <mesh position={[x + nx * 0.14, railY, z + nz * 0.14]} rotation={[0, artwork.rotation, 0]}>
+              <boxGeometry args={[1.5, 0.035, 0.035]} />
+              <meshStandardMaterial color={TRACK_BLACK} roughness={0.42} metalness={0.55} />
+            </mesh>
+            {/* Arm from rail to head */}
+            <mesh position={[x + nx * 0.5, railY - 0.02, z + nz * 0.5]} rotation={[0, artwork.rotation, 0]}>
+              <boxGeometry args={[0.025, 0.025, 0.75]} />
+              <meshStandardMaterial color={TRACK_BLACK} roughness={0.42} metalness={0.55} />
+            </mesh>
+            {/* Cylindrical head tilted at the artwork */}
+            <group position={[headX, railY - 0.1, headZ]} rotation={[0, artwork.rotation, 0]}>
+              <mesh rotation={[0.95, 0, 0]} castShadow>
+                <cylinderGeometry args={[0.045, 0.056, 0.18, 20]} />
+                <meshStandardMaterial color={TRACK_BLACK} roughness={0.4} metalness={0.55} />
+              </mesh>
+              <mesh position={[0, -0.055, -0.062]} rotation={[0.95, 0, 0]}>
+                <cylinderGeometry args={[0.04, 0.04, 0.012, 20]} />
+                <meshBasicMaterial color="#fff1d6" />
+              </mesh>
+            </group>
+            {/* Arch light patch on the wall */}
+            <mesh position={[x - nx * 0.06, Math.max(1.2, railY - 1.25), z - nz * 0.06]} rotation={[0, artwork.rotation, 0]} renderOrder={2}>
+              <planeGeometry args={[2.6, 3]} />
+              <meshBasicMaterial map={archTexture()} transparent opacity={quality === "low" ? 0.5 : 0.3} blending={AdditiveBlending} depthWrite={false} />
+            </mesh>
+            {i < cap && (
+              <>
+                <primitive object={targets[i]} position={[x, y, z]} />
+                <spotLight
+                  position={[headX, railY - 0.14, headZ]}
+                  target={targets[i]}
+                  angle={0.58}
+                  penumbra={0.95}
+                  intensity={30}
+                  distance={9}
+                  decay={1.35}
+                  color={SPOT_WARM}
+                />
+              </>
+            )}
+          </group>
+        );
+      })}
+    </group>
   );
 }
 
@@ -3237,6 +3323,21 @@ function SunlightRoom({
   onWallSelect?: (wallId: WallId | string) => void;
 }) {
   const textures = useMemo(() => getSunlightTextures(), []);
+  const panelGeometries = useMemo(
+    () => SUNLIGHT_PANELS.map((panel) => new RoundedBoxGeometry(panel.len, 4.4, 0.3, 3, 0.035)),
+    [],
+  );
+  useEffect(() => () => panelGeometries.forEach((g) => g.dispose()), [panelGeometries]);
+  const warmLight = useMemo(() => warmAmbient(0.34), []);
+  const sunlightSkirting = useMemo(() => {
+    const faces: HangWallFace[] = [
+      { id: "back", nx: 0, nz: 1, cx: 0, cz: -14, ax: 1, az: 0, halfLen: 11, minY: 0, maxY: 5 },
+      { id: "front", nx: 0, nz: -1, cx: 0, cz: 12, ax: 1, az: 0, halfLen: 11, minY: 0, maxY: 5 },
+      { id: "left", nx: 1, nz: 0, cx: -11, cz: -1, ax: 0, az: 1, halfLen: 13, minY: 0, maxY: 5 },
+      { id: "right", nx: -1, nz: 0, cx: 11, cz: -1, ax: 0, az: 1, halfLen: 13, minY: 0, maxY: 5 },
+    ];
+    return faces.map((face) => skirtingForFace(face));
+  }, []);
   // Floor pattern (Claude's fpat): a procedural parquet, herringbone
   // or checkerboard instead of the room's concrete, with the floor
   // shine (roughness = 1 − shine / 100) from the editor.
@@ -3384,6 +3485,8 @@ function SunlightRoom({
         <planeGeometry args={[SUNLIGHT_WIDTH, SUNLIGHT_DEPTH]} />
         <meshStandardMaterial
           map={floorFinish.map ?? undefined}
+          lightMap={!editable ? bakedLightmap("sunlight", "floor") ?? undefined : undefined}
+          lightMapIntensity={BAKED_INTENSITY.floor}
           color={floorFinish.color}
           roughness={1 - floorShine / 100}
           metalness={0.05}
@@ -3397,19 +3500,19 @@ function SunlightRoom({
           a wall in the editor to select it for painting. */}
       <mesh position={[0, 2.5, -14.15]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("back")}>
         <boxGeometry args={[22, 5, 0.3]} />
-        <meshStandardMaterial map={wallFinishes.back.map ?? undefined} color={wallFinishes.back.color} roughness={wallFinishes.back.roughness} />
+        <meshStandardMaterial map={wallFinishes.back.map ?? undefined} bumpMap={wallFinishes.back.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.back.color} roughness={wallFinishes.back.roughness} />
       </mesh>
       <mesh position={[0, 2.5, 12.15]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("front")}>
         <boxGeometry args={[22, 5, 0.3]} />
-        <meshStandardMaterial map={wallFinishes.front.map ?? undefined} color={wallFinishes.front.color} roughness={wallFinishes.front.roughness} />
+        <meshStandardMaterial map={wallFinishes.front.map ?? undefined} bumpMap={wallFinishes.front.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.front.color} roughness={wallFinishes.front.roughness} />
       </mesh>
       <mesh position={[-11.15, 2.5, -1]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("left")}>
         <boxGeometry args={[0.3, 5, 26]} />
-        <meshStandardMaterial map={wallFinishes.left.map ?? undefined} color={wallFinishes.left.color} roughness={wallFinishes.left.roughness} />
+        <meshStandardMaterial map={wallFinishes.left.map ?? undefined} bumpMap={wallFinishes.left.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.left.color} roughness={wallFinishes.left.roughness} />
       </mesh>
       <mesh position={[11.15, 2.5, -1]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("right")}>
         <boxGeometry args={[0.3, 5, 26]} />
-        <meshStandardMaterial map={wallFinishes.right.map ?? undefined} color={wallFinishes.right.color} roughness={wallFinishes.right.roughness} />
+        <meshStandardMaterial map={wallFinishes.right.map ?? undefined} bumpMap={wallFinishes.right.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.right.color} roughness={wallFinishes.right.roughness} />
       </mesh>
       {/* The selected wall's edge frame (editor only, Sunlight). */}
       {selectedWallPosition && selectedWallEdges && (
@@ -3422,7 +3525,7 @@ function SunlightRoom({
           hidden when the ceiling is hidden (checkbox or a top-down
           camera view). */}
       <mesh geometry={slabGeometry} position={[0, SUNLIGHT_HEIGHT, 0]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow visible={!ceilingHidden}>
-        <meshStandardMaterial map={ceilingFinish.map ?? undefined} color={ceilingFinish.color} roughness={ceilingFinish.roughness} />
+        <meshStandardMaterial map={ceilingFinish.map ?? undefined} bumpMap={ceilingFinish.bumpMap ?? undefined} bumpScale={0.4} lightMap={!editable ? bakedLightmap("sunlight", "ceiling") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.ceiling} color={ceilingFinish.color} roughness={ceilingFinish.roughness} />
       </mesh>
       {/* Cloud sky, 30 m above the ceiling */}
       <mesh position={[0, SUNLIGHT_HEIGHT + 30, -2]} rotation={[Math.PI / 2, 0, 0]}>
@@ -3488,11 +3591,16 @@ function SunlightRoom({
       </group>
       {/* Three freestanding panels, with contact shadows and LEDs on
           both sides. Artworks hang on them. */}
-      {SUNLIGHT_PANELS.map((panel) => (
+      {SUNLIGHT_PANELS.map((panel, panelIndex) => (
         <group key={`${panel.x},${panel.z}`} position={[panel.x, 0, panel.z]} rotation={[0, panel.ry, 0]}>
           <mesh position={[0, 2.2, 0]} castShadow receiveShadow onClick={handleWalkClick}>
-            <boxGeometry args={[panel.len, 4.4, 0.3]} />
-            <meshStandardMaterial color={SUNLIGHT_WALL_COLOR} roughness={0.92} />
+            <primitive object={panelGeometries[panelIndex]} attach="geometry" />
+            <meshStandardMaterial color={WARM_WALL} roughness={0.94} lightMap={!editable ? bakedLightmap("sunlight", "partition") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.partition} />
+          </mesh>
+          {/* Grey plinth at the panel foot, thin shadow line */}
+          <mesh position={[0, 0.045, 0]} receiveShadow>
+            <boxGeometry args={[panel.len + 0.04, 0.09, 0.36]} />
+            <meshStandardMaterial color="#8f8c86" roughness={0.62} />
           </mesh>
           <SunlightAoWall len={panel.len} z={0.15} dir={1} aoLin={textures.aoLin} />
           <SunlightAoWall len={panel.len} z={-0.15} dir={-1} aoLin={textures.aoLin} />
@@ -3585,6 +3693,12 @@ function SunlightRoom({
           />
         </mesh>
       </group>
+      {/* Finish layer: skirting, warm ambient, artwork track spots */}
+      {sunlightSkirting.map((g, i) => (
+        <primitive key={`skirt-${i}`} object={g} />
+      ))}
+      <primitive object={warmLight} />
+      <ArtworkTrackLights artworks={artworks} height={SUNLIGHT_HEIGHT} quality={quality} />
       {/* Artworks — the SANAA frame system, unchanged. A click selects
           the artwork (editor inspector, or public detail sheet); the
           walk up to a piece is via the mini-plan stand point. */}
@@ -3762,7 +3876,7 @@ function GenericRoom({
   // shared across rooms of the same layout).
   const [hasShellSpots, setHasShellSpots] = useState(false);
   useEffect(() => {
-    const { cleanup, hasSpotlights } = applyRoomFinishes(shell.group, room);
+    const { cleanup, hasSpotlights } = applyRoomFinishes(shell.group, room, quality, !editable);
     setHasShellSpots(hasSpotlights);
     return cleanup;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3783,6 +3897,7 @@ function GenericRoom({
     room.ceilingRoughness,
     room.ceilingHidden,
     room.spotlights,
+    quality,
   ]);
   const qualityCfg = RENDER_QUALITY_CONFIG[quality ?? "high"];
   // Fallback shadow sun for shells lit by hemisphere + points only
@@ -3864,6 +3979,7 @@ function GenericRoom({
         <planeGeometry args={[layout.width, layout.depth]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
+      <ArtworkTrackLights artworks={artworks} height={layout.height} quality={quality} />
       {/* Artworks — the SANAA frame system, unchanged. */}
       {artworks.map((artwork) => (
         <ArtworkFrame

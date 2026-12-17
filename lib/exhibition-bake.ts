@@ -74,10 +74,17 @@ export const EXHIBITION_BAKE_KEYS: ExhibitionBakeKey[] = [
   "partition",
 ];
 
-export type ExhibitionBakeResult = Record<ExhibitionBakeKey, HTMLCanvasElement>;
+export type ExhibitionBakeResult = Record<string, HTMLCanvasElement>;
+
+// Per-partition bake key: each added partition gets its own texture,
+// so artwork shadows on different partitions no longer accumulate
+// on one shared canvas in normalised coordinates.
+export function partitionBakeKey(partitionId: string): string {
+  return `partition:${partitionId}`;
+}
 
 // Bump when the algorithm changes so cached bakes are invalidated.
-const BAKE_VERSION = "exb1";
+const BAKE_VERSION = "exb2-ray";
 
 // AO influence radius in metres. Beyond it a partition no longer
 // darkens a surface point in any visible way.
@@ -515,6 +522,7 @@ type ArtworkShadow = {
   // shadow padding can be sized in metres.
   faceLengthM: number;
   faceHeightM: number;
+  partitionId?: string;
 };
 
 // Real size of a hanging work in metres, from its dimensions string
@@ -590,6 +598,7 @@ function collectArtworkShadows(room: GalleryRoom, artworks: Artwork[]): ArtworkS
         heightM: size.height,
         faceLengthM: faceLength,
         faceHeightM: faceHeight,
+        partitionId: best.face.id.replace(/[+-]$/, ""),
       });
     }
   }
@@ -649,7 +658,7 @@ type WallSurface = {
   normalZ: number;
 };
 
-export async function bakeExhibitionOcclusion(
+async function bakeExhibitionOcclusionAnalytic(
   room: GalleryRoom,
   artworks: Artwork[],
 ): Promise<ExhibitionBakeResult> {
@@ -926,6 +935,377 @@ export async function bakeExhibitionOcclusion(
       }
     }
     result.partition = canvas;
+  }
+
+  return result;
+}
+
+
+// ---------------------------------------------------------------------
+// Ray-traced occlusion bake (Dec 2026, march to 95%)
+//
+// True ray casting from surface texels: cosine-weighted hemisphere
+// rays for ambient occlusion plus shadow rays to sampled ceiling
+// light points for soft penumbra, against oriented boxes for the
+// exhibition's partitions and hanging artworks, accelerated by a
+// uniform spatial grid. Each added partition is baked into its own
+// texture. Low quality keeps the analytic bake above; any failure
+// here falls back to it, so the public view never breaks.
+// ---------------------------------------------------------------------
+
+type RayBox = Occluder & { artwork: boolean };
+
+function collectRayBoxes(room: GalleryRoom, artworks: Artwork[]): RayBox[] {
+  const boxes: RayBox[] = collectOccluders(room).map((o) => ({ ...o, artwork: false }));
+  for (const artwork of artworks) {
+    if (artwork.roomId && artwork.roomId !== room.id) continue;
+    if (artwork.sculptureUrl) continue;
+    const [x, y, z] = artwork.position;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+    const size = artworkSizeM(artwork);
+    boxes.push({
+      ...occluderFromRotation(artwork.id, x, z, artwork.rotation, size.width, 0.09, y - size.height / 2, y + size.height / 2, 1),
+      artwork: true,
+    });
+  }
+  return boxes;
+}
+
+class RayGrid {
+  private cells = new Map<string, number[]>();
+  private stamp: Int32Array;
+  private stampValue = 0;
+  constructor(private boxes: RayBox[], private cell = 2.5) {
+    this.stamp = new Int32Array(boxes.length);
+    boxes.forEach((box, index) => {
+      const ex = Math.abs(box.ax) * box.halfLen + Math.abs(box.nx) * box.halfThick;
+      const ez = Math.abs(box.az) * box.halfLen + Math.abs(box.nz) * box.halfThick;
+      const x0 = Math.floor((box.cx - ex) / cell), x1 = Math.floor((box.cx + ex) / cell);
+      const z0 = Math.floor((box.cz - ez) / cell), z1 = Math.floor((box.cz + ez) / cell);
+      for (let ix = x0; ix <= x1; ix += 1) {
+        for (let iz = z0; iz <= z1; iz += 1) {
+          const key = `${ix},${iz}`;
+          const list = this.cells.get(key);
+          if (list) list.push(index); else this.cells.set(key, [index]);
+        }
+      }
+    });
+  }
+
+  // Nearest hit distance along the ray, or Infinity. Partial
+  // occluders (curtain, arch) return their strength-scaled effect
+  // through hitStrength.
+  cast(
+    ox: number, oy: number, oz: number,
+    dx: number, dy: number, dz: number,
+    maxDist: number,
+    excludeId: string | null,
+  ): { dist: number; strength: number } {
+    this.stampValue += 1;
+    const stamp = this.stampValue;
+    let best = Infinity;
+    let bestStrength = 0;
+    const steps = Math.max(1, Math.ceil(maxDist / (this.cell * 0.5)));
+    for (let step = 0; step <= steps; step += 1) {
+      const t = (step / steps) * maxDist;
+      if (t > best) break;
+      const ix = Math.floor((ox + dx * t) / this.cell);
+      const iz = Math.floor((oz + dz * t) / this.cell);
+      const list = this.cells.get(`${ix},${iz}`);
+      if (!list) continue;
+      for (const index of list) {
+        if (this.stamp[index] === stamp) continue;
+        this.stamp[index] = stamp;
+        const box = this.boxes[index];
+        if (box.id === excludeId) continue;
+        const hit = rayBoxHit(box, ox, oy, oz, dx, dy, dz, Math.min(maxDist, best));
+        if (hit !== null && hit < best) {
+          best = hit;
+          bestStrength = box.strength;
+        }
+      }
+    }
+    return { dist: best, strength: bestStrength };
+  }
+}
+
+// Slab test against an oriented box (footprint axes a/n plus y).
+function rayBoxHit(
+  box: RayBox,
+  ox: number, oy: number, oz: number,
+  dx: number, dy: number, dz: number,
+  maxDist: number,
+): number | null {
+  const relX = ox - box.cx;
+  const relZ = oz - box.cz;
+  const o = [relX * box.ax + relZ * box.az, relX * box.nx + relZ * box.nz, oy];
+  const d = [dx * box.ax + dz * box.az, dx * box.nx + dz * box.nz, dy];
+  const lo = [-box.halfLen, -box.halfThick, box.y0];
+  const hi = [box.halfLen, box.halfThick, box.y1];
+  let tMin = 0.015;
+  let tMax = maxDist;
+  for (let axis = 0; axis < 3; axis += 1) {
+    if (Math.abs(d[axis]) < 1e-8) {
+      if (o[axis] < lo[axis] || o[axis] > hi[axis]) return null;
+    } else {
+      let t1 = (lo[axis] - o[axis]) / d[axis];
+      let t2 = (hi[axis] - o[axis]) / d[axis];
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return null;
+    }
+  }
+  return tMin;
+}
+
+// Deterministic cosine-weighted hemisphere directions in tangent
+// space (z = normal), stratified by golden angle.
+function hemisphereDirs(count: number): [number, number, number][] {
+  const dirs: [number, number, number][] = [];
+  for (let i = 0; i < count; i += 1) {
+    const r = Math.sqrt((i + 0.5) / count);
+    const phi = i * 2.399963;
+    dirs.push([r * Math.cos(phi), r * Math.sin(phi), Math.sqrt(Math.max(0, 1 - r * r))]);
+  }
+  return dirs;
+}
+
+type RaySurfacePoint = { x: number; y: number; z: number; nx: number; ny: number; nz: number };
+
+function rayOcclusionAt(
+  grid: RayGrid,
+  point: RaySurfacePoint,
+  dirs: [number, number, number][],
+  lights: [number, number, number][],
+  excludeId: string | null,
+  aoStrength: number,
+  shadowStrength: number,
+): number {
+  // Tangent basis around the normal.
+  const up: [number, number, number] = Math.abs(point.ny) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  let tx = up[1] * point.nz - up[2] * point.ny;
+  let ty = up[2] * point.nx - up[0] * point.nz;
+  let tz = up[0] * point.ny - up[1] * point.nx;
+  const tLen = Math.hypot(tx, ty, tz) || 1;
+  tx /= tLen; ty /= tLen; tz /= tLen;
+  const bx = point.ny * tz - point.nz * ty;
+  const by = point.nz * tx - point.nx * tz;
+  const bz = point.nx * ty - point.ny * tx;
+
+  const ox = point.x + point.nx * 0.03;
+  const oy = point.y + point.ny * 0.03;
+  const oz = point.z + point.nz * 0.03;
+  const maxDist = 4.2;
+  let occlusion = 0;
+  for (const [du, dv, dn] of dirs) {
+    const dx = tx * du + bx * dv + point.nx * dn;
+    const dy = ty * du + by * dv + point.ny * dn;
+    const dz = tz * du + bz * dv + point.nz * dn;
+    const hit = grid.cast(ox, oy, oz, dx, dy, dz, maxDist, excludeId);
+    if (hit.dist < maxDist) {
+      const falloff = 1 - hit.dist / maxDist;
+      occlusion += dn * falloff * falloff * hit.strength;
+    }
+  }
+  // Cosine-weighted dirs: mean dn is about 2/3, normalise by it.
+  occlusion /= dirs.length * 0.66;
+
+  let blocked = 0;
+  for (const [lx, ly, lz] of lights) {
+    const vx = lx - ox, vy = ly - oy, vz = lz - oz;
+    const dist = Math.hypot(vx, vy, vz);
+    if (dist < 0.1) continue;
+    const hit = grid.cast(ox, oy, oz, vx / dist, vy / dist, vz / dist, dist - 0.05, excludeId);
+    if (hit.dist < dist - 0.05) blocked += hit.strength;
+  }
+  const shadow = lights.length ? blocked / lights.length : 0;
+  return clamp(1 - aoStrength * clamp(occlusion, 0, 1) - shadowStrength * shadow, MIN_MULTIPLIER, 1);
+}
+
+async function rayBakeSurface(
+  width: number,
+  height: number,
+  pointAt: (col: number, row: number) => RaySurfacePoint,
+  grid: RayGrid,
+  dirs: [number, number, number][],
+  lights: [number, number, number][],
+  excludeId: string | null,
+  aoStrength: number,
+  shadowStrength: number,
+  yielder: Yielder,
+): Promise<HTMLCanvasElement> {
+  const transmittance = new Float32Array(width * height).fill(1);
+  for (let row = 0; row < height; row += 1) {
+    if ((row & 7) === 0) await maybeYield(yielder);
+    for (let col = 0; col < width; col += 1) {
+      transmittance[row * width + col] = rayOcclusionAt(
+        grid, pointAt(col, row), dirs, lights, excludeId, aoStrength, shadowStrength,
+      );
+    }
+  }
+  const canvas = transmittanceCanvas(transmittance, width, height);
+  // Gentle blur removes ray-sampling grain, keeps penumbra soft.
+  const blurred = makeCanvas(width, height);
+  const ctx = blurred.getContext("2d");
+  if (ctx) {
+    ctx.filter = "blur(1.6px)";
+    ctx.drawImage(canvas, 0, 0);
+    ctx.filter = "none";
+    return blurred;
+  }
+  return canvas;
+}
+
+export async function bakeExhibitionOcclusion(
+  room: GalleryRoom,
+  artworks: Artwork[],
+  quality: "high" | "medium" | "low" = "high",
+): Promise<ExhibitionBakeResult> {
+  if (quality === "low") return bakeExhibitionOcclusionAnalytic(room, artworks);
+  try {
+    return await bakeExhibitionOcclusionRay(room, artworks, quality);
+  } catch {
+    return bakeExhibitionOcclusionAnalytic(room, artworks);
+  }
+}
+
+async function bakeExhibitionOcclusionRay(
+  room: GalleryRoom,
+  artworks: Artwork[],
+  quality: "high" | "medium",
+): Promise<ExhibitionBakeResult> {
+  if (typeof document === "undefined") throw new Error("browser only");
+  const preset = roomLayouts[room.layout];
+  const W = preset.width, D = preset.depth, H = preset.height, FCZ = preset.floorCenterZ;
+  const yielder: Yielder = { last: performance.now() };
+  const boxes = collectRayBoxes(room, artworks);
+  const grid = new RayGrid(boxes);
+  const dirs = hemisphereDirs(quality === "high" ? 20 : 12);
+  // Sampled ceiling light points: diffuser/spot grid, jittered by
+  // construction (offset rows) for soft penumbra.
+  const lights: [number, number, number][] = [];
+  for (const fx of [-0.28, 0, 0.28]) {
+    for (const fz of [-0.28, 0.05, 0.32]) {
+      lights.push([fx * W, H - 0.15, FCZ + fz * D]);
+    }
+  }
+  const lightSample = quality === "high" ? lights : lights.filter((_, i) => i % 2 === 0);
+  const result: ExhibitionBakeResult = {};
+  const artworkShadows = collectArtworkShadows(room, artworks);
+
+  // Floor.
+  {
+    const long = quality === "high" ? 320 : 256;
+    const aspect = W / D;
+    const width = aspect >= 1 ? long : Math.max(128, Math.round(long * aspect));
+    const height = aspect >= 1 ? Math.max(128, Math.round(long / aspect)) : long;
+    result.floor = await rayBakeSurface(width, height, (col, row) => ({
+      x: -W / 2 + ((col + 0.5) / width) * W,
+      y: 0,
+      z: FCZ - D / 2 + ((row + 0.5) / height) * D,
+      nx: 0, ny: 1, nz: 0,
+    }), grid, dirs, lightSample, null, 0.5, 0.34, yielder);
+  }
+
+  // Room walls.
+  const faces: HangWallFace[] =
+    room.layout === "sunlight" ? sunlightHangWalls(room.sunlightElements) : galleryHangWalls(room.layout, room.elements);
+  const facePlane = (id: string) => faces.find((face) => face.id === id);
+  const walls: WallSurface[] = [
+    { key: "wall-back", lengthM: W, originX: 0, originZ: facePlane("back")?.cz ?? FCZ - D / 2, axisX: 1, axisZ: 0, normalX: 0, normalZ: 1 },
+    { key: "wall-front", lengthM: W, originX: 0, originZ: facePlane("front")?.cz ?? FCZ + D / 2, axisX: -1, axisZ: 0, normalX: 0, normalZ: -1 },
+    { key: "wall-left", lengthM: D, originX: facePlane("left")?.cx ?? -W / 2, originZ: FCZ, axisX: 0, axisZ: -1, normalX: 1, normalZ: 0 },
+    { key: "wall-right", lengthM: D, originX: facePlane("right")?.cx ?? W / 2, originZ: FCZ, axisX: 0, axisZ: 1, normalX: -1, normalZ: 0 },
+  ];
+  for (const wall of walls) {
+    const width = quality === "high" ? 512 : 384;
+    const height = quality === "high" ? 256 : 192;
+    const canvas = await rayBakeSurface(width, height, (col, row) => {
+      const along = -wall.lengthM / 2 + ((col + 0.5) / width) * wall.lengthM;
+      return {
+        x: wall.originX + wall.axisX * along,
+        y: (1 - (row + 0.5) / height) * H,
+        z: wall.originZ + wall.axisZ * along,
+        nx: wall.normalX, ny: 0, nz: wall.normalZ,
+      };
+    }, grid, dirs, lightSample, null, 0.46, 0.2, yielder);
+    const shadows = artworkShadows.filter((shadow) => shadow.key === wall.key);
+    if (shadows.length) {
+      const layer = makeCanvas(width, height);
+      const ctx = layer.getContext("2d");
+      if (ctx) {
+        const pxX = width / wall.lengthM, pxY = height / H;
+        for (const shadow of shadows) {
+          drawArtworkShadow(ctx, (shadow.along / wall.lengthM + 0.5) * width, (1 - shadow.y / H) * height, shadow.widthM * pxX, shadow.heightM * pxY, pxX, pxY);
+        }
+      }
+      compositeShadowLayer(canvas, layer, 3);
+    }
+    result[wall.key] = canvas;
+  }
+
+  // Shared partition surface (fixed panels) from the analytic bake,
+  // plus one ray-baked texture per added partition.
+  const analytic = await bakeExhibitionOcclusionAnalytic(room, artworks);
+  result.partition = analytic.partition;
+
+  const partitions = boxes.filter((box) => !box.artwork && box.strength >= 0.9).slice(0, 14);
+  for (const partition of partitions) {
+    const width = quality === "high" ? 384 : 256;
+    const height = quality === "high" ? 192 : 128;
+    const length = partition.halfLen * 2;
+    const pHeight = partition.y1 - partition.y0;
+    // Both faces ray-baked, averaged into the partition's own
+    // texture (box uv shows one texture on both faces).
+    const faceCanvas = async (side: 1 | -1) =>
+      rayBakeSurface(width, height, (col, row) => {
+        const along = -length / 2 + ((col + 0.5) / width) * length;
+        const off = side * (partition.halfThick + 0.01);
+        return {
+          x: partition.cx + partition.ax * along * side + partition.nx * off,
+          y: partition.y0 + (1 - (row + 0.5) / height) * pHeight,
+          z: partition.cz + partition.az * along * side + partition.nz * off,
+          nx: partition.nx * side, ny: 0, nz: partition.nz * side,
+        };
+      }, grid, dirs, lightSample, partition.id, 0.46, 0.2, yielder);
+    const canvasA = await faceCanvas(1);
+    const canvasB = await faceCanvas(-1);
+    const canvas = makeCanvas(width, height);
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.drawImage(canvasA, 0, 0);
+      ctx.globalAlpha = 0.5;
+      ctx.drawImage(canvasB, 0, 0);
+      ctx.globalAlpha = 1;
+      // Only this partition's own artwork contact shadows.
+      const shadows = artworkShadows.filter(
+        (shadow) => shadow.key === "partition" && shadow.partitionId === partition.id,
+      );
+      if (shadows.length) {
+        const layer = makeCanvas(width, height);
+        const layerCtx = layer.getContext("2d");
+        if (layerCtx) {
+          for (const shadow of shadows) {
+            const pxX = width / Math.max(0.2, shadow.faceLengthM);
+            const pxY = height / Math.max(0.2, shadow.faceHeightM);
+            drawArtworkShadow(layerCtx, shadow.along * width, (1 - shadow.y) * height, shadow.widthM * pxX, shadow.heightM * pxY, pxX, pxY);
+          }
+        }
+        compositeShadowLayer(canvas, layer, 3);
+      }
+      // Base contact band for floor-standing partitions.
+      if (partition.floorStanding) {
+        const band = Math.min(height * 0.4, (0.45 / pHeight) * height);
+        const gradient = ctx.createLinearGradient(0, height, 0, height - band);
+        gradient.addColorStop(0, "rgba(0,0,0,0.28)");
+        gradient.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, height - band, width, band);
+      }
+    }
+    result[partitionBakeKey(partition.id)] = canvas;
+    await maybeYield(yielder);
   }
 
   return result;

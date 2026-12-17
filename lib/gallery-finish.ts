@@ -30,7 +30,7 @@ import type { HangWallFace } from "@/lib/sunlight-elements";
 
 export const WARM_WALL = "#f4eee3";
 export const WARM_CEILING = "#f1eadd";
-export const SKIRTING_GREY = "#8f8c86";
+export const SKIRTING_GREY = "#7d7a73";
 export const TRACK_BLACK = "#17181a";
 export const SPOT_WARM = "#ffe3ba";
 
@@ -118,7 +118,7 @@ export function plasterMap(baseHex: string, repeatX: number, repeatY: number): C
       const x = rand() * s, y = rand() * s, r = 26 + rand() * 120;
       const warm = rand() < 0.62;
       const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, warm ? `rgba(214,192,158,${0.04 + rand() * 0.05})` : `rgba(255,255,252,${0.04 + rand() * 0.05})`);
+      grad.addColorStop(0, warm ? `rgba(214,192,158,${0.02 + rand() * 0.03})` : `rgba(255,255,252,${0.02 + rand() * 0.03})`);
       grad.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = grad;
       g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
@@ -213,13 +213,13 @@ export function skirtingForFace(face: HangWallFace): Group {
   const group = new Group();
   const len = face.halfLen * 2;
   const angle = Math.atan2(face.nz, face.nx); // rotation so +z faces along normal
-  const board = new Mesh(new BoxGeometry(len, 0.09, 0.018), skirtingMat());
-  board.position.set(face.cx + face.nx * 0.009, 0.045, face.cz + face.nz * 0.009);
+  const board = new Mesh(new BoxGeometry(len, 0.12, 0.02), skirtingMat());
+  board.position.set(face.cx + face.nx * 0.01, 0.06, face.cz + face.nz * 0.01);
   board.rotation.y = Math.PI / 2 - angle;
   board.receiveShadow = true;
   group.add(board);
   const lip = new Mesh(new BoxGeometry(len, 0.012, 0.024), new MeshStandardMaterial({ color: "#76736c", roughness: 0.55 }));
-  lip.position.set(face.cx + face.nx * 0.012, 0.093, face.cz + face.nz * 0.012);
+  lip.position.set(face.cx + face.nx * 0.013, 0.123, face.cz + face.nz * 0.013);
   lip.rotation.y = board.rotation.y;
   group.add(lip);
   return group;

@@ -3252,7 +3252,7 @@ export function applyRoomFinishes(
     if (!ceilingHidden && room.ceilingTexture === "plaster" && H >= 3) {
       finishGroup.add(ceilingCoffers(W, D, H, FCZ));
     }
-    finishGroup.add(warmAmbient(0.3));
+    finishGroup.add(warmAmbient(0.46));
   }
   group.add(finishGroup);
 

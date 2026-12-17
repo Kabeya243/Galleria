@@ -34,4 +34,4 @@ export function bakedLightmap(layout: string, surface: BakedSurface): Texture | 
   return tex;
 }
 
-export const BAKED_INTENSITY = { wall: 0.85, floor: 0.55, ceiling: 0.7, partition: 0.8 } as const;
+export const BAKED_INTENSITY = { wall: 1.35, floor: 0.9, ceiling: 1.1, partition: 1.25 } as const;

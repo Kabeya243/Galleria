@@ -3175,7 +3175,7 @@ function ArtworkTrackLights({ artworks, height, quality }: { artworks: Artwork[]
             {/* Arch light patch on the wall */}
             <mesh position={[x - nx * 0.06, Math.max(1.2, railY - 1.25), z - nz * 0.06]} rotation={[0, artwork.rotation, 0]} renderOrder={2}>
               <planeGeometry args={[2.6, 3]} />
-              <meshBasicMaterial map={archTexture()} transparent opacity={quality === "low" ? 0.5 : 0.3} blending={AdditiveBlending} depthWrite={false} />
+              <meshBasicMaterial map={archTexture()} transparent opacity={quality === "low" ? 0.6 : 0.48} blending={AdditiveBlending} depthWrite={false} />
             </mesh>
             {i < cap && (
               <>
@@ -3185,7 +3185,7 @@ function ArtworkTrackLights({ artworks, height, quality }: { artworks: Artwork[]
                   target={targets[i]}
                   angle={0.58}
                   penumbra={0.95}
-                  intensity={30}
+                  intensity={55}
                   distance={9}
                   decay={1.35}
                   color={SPOT_WARM}
@@ -3328,7 +3328,7 @@ function SunlightRoom({
     [],
   );
   useEffect(() => () => panelGeometries.forEach((g) => g.dispose()), [panelGeometries]);
-  const warmLight = useMemo(() => warmAmbient(0.34), []);
+  const warmLight = useMemo(() => warmAmbient(0.5), []);
   const sunlightSkirting = useMemo(() => {
     const faces: HangWallFace[] = [
       { id: "back", nx: 0, nz: 1, cx: 0, cz: -14, ax: 1, az: 0, halfLen: 11, minY: 0, maxY: 5 },

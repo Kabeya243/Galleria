@@ -74,7 +74,8 @@ import {
   WARM_WALL,
 } from "@/lib/gallery-finish";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { bakedLightmap, BAKED_INTENSITY } from "@/lib/gallery-baked";
+import { bakedLightmap, exhibitionLightmap, registerExhibitionLightmaps, BAKED_INTENSITY } from "@/lib/gallery-baked";
+import { bakeExhibitionOcclusion, compositeLightmap, hashExhibitionBake, EXHIBITION_BAKE_KEYS } from "@/lib/exhibition-bake";
 
 // --- Sunlight Gallery (Nov 2026) -----------------------------------------
 // The renderer is Three.js in the browser: ACES tone mapping, a locally
@@ -1351,6 +1352,46 @@ function SculptureArtworkFrame({
   );
 }
 
+// Fine contact shadow behind every hung work (Artplacer pass): a
+// soft dark halo plane just off the wall, slightly larger than the
+// frame and dropped a few centimetres, so the work reads mounted
+// with real depth instead of printed on the wall. One shared
+// gradient texture for every artwork.
+let contactShadowTexture: CanvasTexture | null = null;
+function getContactShadowTexture(): CanvasTexture {
+  if (contactShadowTexture) return contactShadowTexture;
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 256;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(128, 128, 40, 128, 128, 128);
+  grad.addColorStop(0, "rgba(38,30,22,0.42)");
+  grad.addColorStop(0.72, "rgba(38,30,22,0.30)");
+  grad.addColorStop(1, "rgba(38,30,22,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  // Square the falloff so the halo follows the frame rectangle.
+  g.globalCompositeOperation = "destination-in";
+  const sq = g.createLinearGradient(0, 0, 0, 256);
+  sq.addColorStop(0, "rgba(0,0,0,0)");
+  sq.addColorStop(0.12, "rgba(0,0,0,1)");
+  sq.addColorStop(0.88, "rgba(0,0,0,1)");
+  sq.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = sq;
+  g.fillRect(0, 0, 256, 256);
+  contactShadowTexture = new CanvasTexture(c);
+  return contactShadowTexture;
+}
+
+function ArtworkContactShadow({ width, height }: { width: number; height: number }) {
+  const texture = useMemo(() => getContactShadowTexture(), []);
+  return (
+    <mesh position={[0, -0.045, -0.048]} renderOrder={-1}>
+      <planeGeometry args={[width + 0.22, height + 0.22]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
 function ArtworkFrame({
   artwork,
   selected,
@@ -1530,6 +1571,16 @@ function ArtworkFrame({
         onDragStart?.(artwork.id, "move", event);
       }}
     >
+      <ArtworkContactShadow width={frameOuter.width} height={frameOuter.height} />
+      {frameValue === "none" && !artwork.text && (
+        // Canvas edge: an unframed work is a stretched canvas, not a
+        // flat print. A shallow warm-white box behind the image
+        // gives the visible side edge of the reference hang.
+        <mesh position={[0, 0, -0.005]}>
+          <boxGeometry args={[width, height, 0.04]} />
+          <meshStandardMaterial color="#f1ebdf" roughness={0.92} />
+        </mesh>
+      )}
       {frameValue !== "none" && <FrameAssembly width={width} height={height} spec={frame} selected={selected} />}
       {/* Frameless prints sit almost flat on the wall; framed works sit at
           the frame's front face, recessed inside a shadow box. A text
@@ -3275,6 +3326,7 @@ function SunlightRoom({
   showGrid,
   showMeasure,
   quality,
+  bakeVersion,
   hideCeiling,
   appearingId,
   // Editor only: wall painting — the wall double-clicked in the 3D
@@ -3309,6 +3361,7 @@ function SunlightRoom({
   showGrid?: boolean;
   showMeasure?: boolean;
   quality: RenderQuality;
+  bakeVersion?: number;
   // Transient ceiling hide (the High / Plan camera views): the ceiling
   // assembly is hidden so the room reads from above. The persistent
   // room.ceilingHidden (the "Hide ceiling" checkbox) does the same.
@@ -3322,13 +3375,14 @@ function SunlightRoom({
   selectedWallId?: string | null;
   onWallSelect?: (wallId: WallId | string) => void;
 }) {
+  void bakeVersion; // re-render picks up exhibition lightmaps when baked
   const textures = useMemo(() => getSunlightTextures(), []);
   const panelGeometries = useMemo(
     () => SUNLIGHT_PANELS.map((panel) => new RoundedBoxGeometry(panel.len, 4.4, 0.3, 3, 0.035)),
     [],
   );
   useEffect(() => () => panelGeometries.forEach((g) => g.dispose()), [panelGeometries]);
-  const warmLight = useMemo(() => warmAmbient(editable ? 0.5 : 0.2), [editable]);
+  const warmLight = useMemo(() => warmAmbient(editable ? 0.5 : 0.08), [editable]);
   const sunlightSkirting = useMemo(() => {
     const faces: HangWallFace[] = [
       { id: "back", nx: 0, nz: 1, cx: 0, cz: -14, ax: 1, az: 0, halfLen: 11, minY: 0, maxY: 5 },
@@ -3485,7 +3539,7 @@ function SunlightRoom({
         <planeGeometry args={[SUNLIGHT_WIDTH, SUNLIGHT_DEPTH]} />
         <meshStandardMaterial
           map={floorFinish.map ?? undefined}
-          lightMap={!editable ? bakedLightmap("sunlight", "floor") ?? undefined : undefined}
+          lightMap={!editable ? exhibitionLightmap(room.id, "floor") ?? bakedLightmap("sunlight", "floor") ?? undefined : undefined}
           lightMapIntensity={BAKED_INTENSITY.floor}
           color={floorFinish.color}
           roughness={1 - floorShine / 100}
@@ -3500,19 +3554,19 @@ function SunlightRoom({
           a wall in the editor to select it for painting. */}
       <mesh position={[0, 2.5, -14.15]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("back")}>
         <boxGeometry args={[22, 5, 0.3]} />
-        <meshStandardMaterial map={wallFinishes.back.map ?? undefined} bumpMap={wallFinishes.back.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.back.color} roughness={wallFinishes.back.roughness} />
+        <meshStandardMaterial map={wallFinishes.back.map ?? undefined} bumpMap={wallFinishes.back.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-back") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.back.color} roughness={wallFinishes.back.roughness} />
       </mesh>
       <mesh position={[0, 2.5, 12.15]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("front")}>
         <boxGeometry args={[22, 5, 0.3]} />
-        <meshStandardMaterial map={wallFinishes.front.map ?? undefined} bumpMap={wallFinishes.front.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.front.color} roughness={wallFinishes.front.roughness} />
+        <meshStandardMaterial map={wallFinishes.front.map ?? undefined} bumpMap={wallFinishes.front.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-front") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.front.color} roughness={wallFinishes.front.roughness} />
       </mesh>
       <mesh position={[-11.15, 2.5, -1]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("left")}>
         <boxGeometry args={[0.3, 5, 26]} />
-        <meshStandardMaterial map={wallFinishes.left.map ?? undefined} bumpMap={wallFinishes.left.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.left.color} roughness={wallFinishes.left.roughness} />
+        <meshStandardMaterial map={wallFinishes.left.map ?? undefined} bumpMap={wallFinishes.left.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-left") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.left.color} roughness={wallFinishes.left.roughness} />
       </mesh>
       <mesh position={[11.15, 2.5, -1]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("right")}>
         <boxGeometry args={[0.3, 5, 26]} />
-        <meshStandardMaterial map={wallFinishes.right.map ?? undefined} bumpMap={wallFinishes.right.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.right.color} roughness={wallFinishes.right.roughness} />
+        <meshStandardMaterial map={wallFinishes.right.map ?? undefined} bumpMap={wallFinishes.right.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-right") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.right.color} roughness={wallFinishes.right.roughness} />
       </mesh>
       {/* The selected wall's edge frame (editor only, Sunlight). */}
       {selectedWallPosition && selectedWallEdges && (
@@ -3595,7 +3649,7 @@ function SunlightRoom({
         <group key={`${panel.x},${panel.z}`} position={[panel.x, 0, panel.z]} rotation={[0, panel.ry, 0]}>
           <mesh position={[0, 2.2, 0]} castShadow receiveShadow onClick={handleWalkClick}>
             <primitive object={panelGeometries[panelIndex]} attach="geometry" />
-            <meshStandardMaterial color={WARM_WALL} roughness={0.94} lightMap={!editable ? bakedLightmap("sunlight", "partition") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.partition} />
+            <meshStandardMaterial color={WARM_WALL} roughness={0.94} lightMap={!editable ? exhibitionLightmap(room.id, "partition") ?? bakedLightmap("sunlight", "partition") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.partition} />
           </mesh>
           {/* Grey plinth at the panel foot, thin shadow line */}
           <mesh position={[0, 0.045, 0]} receiveShadow>
@@ -3818,6 +3872,7 @@ function GenericRoom({
   showGrid,
   showMeasure,
   quality,
+  bakeVersion,
   appearingId,
 }: {
   room: GalleryRoom;
@@ -3846,6 +3901,7 @@ function GenericRoom({
   showGrid?: boolean;
   showMeasure?: boolean;
   quality: RenderQuality;
+  bakeVersion?: number;
   // Transient ceiling hide (the High / Plan camera views): declared
   // for call-site parity with SunlightRoom, but ignored here — a
   // generic shell is a closed box whose ceiling is part of its fixed
@@ -3898,6 +3954,7 @@ function GenericRoom({
     room.ceilingHidden,
     room.spotlights,
     quality,
+    bakeVersion,
   ]);
   const qualityCfg = RENDER_QUALITY_CONFIG[quality ?? "high"];
   // Fallback shadow sun for shells lit by hemisphere + points only
@@ -4784,6 +4841,13 @@ export function artworkStandPoint(artwork: Artwork): { x: number; z: number; yaw
   };
 }
 
+// Per-exhibition occlusion bake (Dec 2026, Artplacer 95% pass):
+// public view only. The layout bake v2 shows immediately; then the
+// exhibition's own partitions and artworks bake their occlusion
+// over it (lib/exhibition-bake.ts), cached for the session by hash
+// so room switches and revisits do not rebake. Any failure keeps v2.
+const exhibitionBakeCache = new Map<string, Partial<Record<string, Texture>>>();
+
 export default function GalleryScene({
   artworks,
   selectedId,
@@ -5043,6 +5107,48 @@ export default function GalleryScene({
   // may still pass a quality; otherwise High is used everywhere.
   const quality = controlledQuality ?? "high";
   const qualityCfg = RENDER_QUALITY_CONFIG[quality];
+
+  const [bakeVersion, setBakeVersion] = useState(0);
+  useEffect(() => {
+    if (editable) return;
+    let cancelled = false;
+    (async () => {
+      for (const sceneRoom of sceneRooms) {
+        if (cancelled) return;
+        const roomArtworks = artworks.filter((a) => a.roomId === sceneRoom.id);
+        const hash = hashExhibitionBake(sceneRoom, roomArtworks);
+        const cached = exhibitionBakeCache.get(hash);
+        if (cached) {
+          registerExhibitionLightmaps(sceneRoom.id, cached);
+          if (!cancelled) setBakeVersion((v) => v + 1);
+          continue;
+        }
+        try {
+          const multipliers = await bakeExhibitionOcclusion(sceneRoom, roomArtworks);
+          if (cancelled) return;
+          const baseFor = (key: string) =>
+            key === "floor"
+              ? `/lightmaps/v2/${sceneRoom.layout}-floor.jpg`
+              : key === "partition"
+                ? "/lightmaps/v2/partition.jpg"
+                : `/lightmaps/v2/${sceneRoom.layout}-wall.jpg`;
+          const textures: Partial<Record<string, Texture>> = {};
+          for (const key of EXHIBITION_BAKE_KEYS) {
+            textures[key] = await compositeLightmap(baseFor(key), multipliers[key]);
+            if (cancelled) return;
+          }
+          exhibitionBakeCache.set(hash, textures);
+          registerExhibitionLightmaps(sceneRoom.id, textures);
+          setBakeVersion((v) => v + 1);
+        } catch {
+          // Occlusion bake is an enhancement: v2 layout bake stays.
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+    // Bake once per exhibition content; hash guards repeats.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editable, sceneRooms, artworks]);
 
   // Sunlight: the sun slider (0-100, default 35) — the source's sun
   // control, moving the sun along its arc. Local state, like the
@@ -5346,6 +5452,7 @@ export default function GalleryScene({
       } : undefined}
       dragged={dragged}
       quality={quality}
+      bakeVersion={bakeVersion}
     />
     );
   });

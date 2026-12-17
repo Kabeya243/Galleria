@@ -90,6 +90,8 @@ import {
   plasterBump,
   plasterRoughness,
   plasterMap,
+  stuccoMaps,
+  parquetPhotoMaps,
   skirtingForFace,
   trackForFace,
   warmAmbient,
@@ -97,7 +99,7 @@ import {
   WARM_WALL,
 } from "@/lib/gallery-finish";
 import type { RenderQuality } from "@/lib/render-quality";
-import { bakedLightmap, exhibitionLightmap, BAKED_INTENSITY } from "@/lib/gallery-baked";
+import { bakedLightmap, exhibitionLightmap, bakedIntensity } from "@/lib/gallery-baked";
 
 // ---- Shared helpers (the sources' tex / M / bx / pl) ------------------
 const R = (a: number, b: number) => a + Math.random() * (b - a);
@@ -2977,7 +2979,7 @@ function finishMap(texture: string, color: string, w: number, h: number): Canvas
   }
 }
 
-export type FinishProps = { map: CanvasTexture | null; bumpMap?: CanvasTexture | null; roughnessMap?: CanvasTexture | null; lightMap?: Texture | null; lightMapIntensity?: number; color: string; roughness: number; mapOwned: boolean };
+export type FinishProps = { map: Texture | null; bumpMap?: CanvasTexture | null; normalMap?: Texture | null; roughnessMap?: Texture | null; lightMap?: Texture | null; lightMapIntensity?: number; color: string; roughness: number; mapOwned: boolean };
 
 // The floor's material props for a room: the floor pattern wins, then
 // the floor texture + colour, with the shine as roughness.
@@ -2993,7 +2995,8 @@ export function floorFinishProps(room: GalleryRoom, w: number, d: number): Finis
     case "wood":
       // Satin staggered-plank parquet (Artplacer pass): one 4 m tile,
       // roughness capped so the floor keeps a soft sheen.
-      return { map: parquetMap(w / 4, d / 4), bumpMap: parquetBump(w / 4, d / 4), roughnessMap: parquetRoughness(w / 4, d / 4), color: "#ffffff", roughness: Math.min(roughness, 0.46), mapOwned: true };
+      const photo = parquetPhotoMaps(w / 4.5, d / 4.5);
+      return { map: photo.map ?? parquetMap(w / 4, d / 4), normalMap: photo.normalMap, bumpMap: parquetBump(w / 4, d / 4), roughnessMap: parquetRoughness(w / 4, d / 4), color: "#b08a68", roughness: Math.min(roughness, 0.46), mapOwned: true };
     case "concrete":
     case "stone-concrete":
     case "stone":
@@ -3007,6 +3010,14 @@ export function floorFinishProps(room: GalleryRoom, w: number, d: number): Finis
 
 // A wall's material props for a colour + texture.
 export function wallFinishProps(color: string, texture: string, w: number, h: number): FinishProps {
+  if (texture === "plaster") {
+    // Photographic stucco (CC0) tinted by the wall colour: the map
+    // mean is light warm grey, so the tint carries the cream.
+    const photo = stuccoMaps(w / 2, h / 2);
+    if (photo.map) {
+      return { map: photo.map, normalMap: photo.normalMap, roughnessMap: photo.roughnessMap, color, roughness: 0.96, mapOwned: true };
+    }
+  }
   const map = finishMap(texture, color, w, h);
   const bumpMap = texture === "plaster" ? plasterBump(w / 2, h / 2) : null;
   const roughnessMap = texture === "plaster" ? plasterRoughness(w / 2, h / 2) : null;
@@ -3015,6 +3026,14 @@ export function wallFinishProps(color: string, texture: string, w: number, h: nu
 
 // A ceiling's material props for a room.
 export function ceilingFinishProps(room: GalleryRoom, w: number, d: number): FinishProps {
+  if (room.ceilingTexture === "plaster") {
+    const photo = stuccoMaps(w / 2, d / 2);
+    if (photo.map) {
+      // Ceiling tint sits deeper and warmer than the walls, like the
+      // reference beige ceiling (lum ~164 vs wall ~204).
+      return { map: photo.map, normalMap: photo.normalMap, roughnessMap: photo.roughnessMap, color: room.layout === "sunlight" ? "#f4ead6" : "#c4b294", roughness: 0.97, mapOwned: true };
+    }
+  }
   const map = finishMap(room.ceilingTexture, room.ceilingColor, w, d);
   const bumpMap = room.ceilingTexture === "plaster" ? plasterBump(w / 2, d / 2) : null;
   return { map, bumpMap, color: map ? "#ffffff" : room.ceilingColor, roughness: room.ceilingRoughness ?? 0.95, mapOwned: true };
@@ -3058,6 +3077,7 @@ export function applyRoomFinishes(
     bumpMap: Texture | null;
     bumpScale: number;
     roughnessMap: Texture | null;
+    normalMap: Texture | null;
     lightMap: Texture | null;
     lightMapIntensity: number;
     color: string;
@@ -3092,6 +3112,7 @@ export function applyRoomFinishes(
         bumpMap: mat.bumpMap ?? null,
         bumpScale: mat.bumpScale ?? 0,
         roughnessMap: mat.roughnessMap ?? null,
+        normalMap: mat.normalMap ?? null,
         lightMap: mat.lightMap ?? null,
         lightMapIntensity: mat.lightMapIntensity ?? 1,
         color: `#${mat.color.getHexString()}`,
@@ -3108,8 +3129,11 @@ export function applyRoomFinishes(
     if (props.map && props.mapOwned) ownedMaps.push(props.map);
     if (props.bumpMap) ownedMaps.push(props.bumpMap);
     if (props.roughnessMap) ownedMaps.push(props.roughnessMap);
+    if (props.normalMap) ownedMaps.push(props.normalMap);
     mat.map = props.map;
-    mat.bumpMap = props.bumpMap ?? props.map;
+    mat.normalMap = props.normalMap ?? null;
+    if (props.normalMap) mat.normalScale.set(0.55, 0.55);
+    mat.bumpMap = props.normalMap ? null : props.bumpMap ?? props.map;
     mat.bumpScale = props.bumpMap ? 0.55 : props.map ? 0.3 : 0;
     mat.roughnessMap = props.roughnessMap ?? null;
     mat.color.set(props.color);
@@ -3131,6 +3155,7 @@ export function applyRoomFinishes(
         bumpMap: mat.bumpMap ?? null,
         bumpScale: mat.bumpScale ?? 0,
         roughnessMap: mat.roughnessMap ?? null,
+        normalMap: mat.normalMap ?? null,
         lightMap: mat.lightMap ?? null,
         lightMapIntensity: mat.lightMapIntensity ?? 1,
         color: `#${mat.color.getHexString()}`,
@@ -3181,7 +3206,7 @@ export function applyRoomFinishes(
     const floor = candidates
       .filter((c) => c.sy < 0.3 && close(c.cy, 0, 0.15) && close(c.sx, W, W * 0.15) && close(c.sz, D, D * 0.15) && close(c.cz, FCZ, 1))
       .sort((a, b) => b.sx * b.sz - a.sx * a.sz)[0];
-    if (floor) apply(floor.mesh, { ...floorFinishProps(room, floor.sx, floor.sz), lightMap: baked ? exhibitionLightmap(room.id, "floor") ?? bakedLightmap(room.layout, "floor") : null, lightMapIntensity: BAKED_INTENSITY.floor });
+    if (floor) apply(floor.mesh, { ...floorFinishProps(room, floor.sx, floor.sz), lightMap: baked ? exhibitionLightmap(room.id, "floor") ?? bakedLightmap(room.layout, "floor") : null, lightMapIntensity: bakedIntensity(room.layout, "floor") });
   }
 
   // Ceiling: the large flat plane at y = height spanning the room.
@@ -3190,7 +3215,7 @@ export function applyRoomFinishes(
       .filter((c) => c.sy < 0.3 && close(c.cy, H, 0.6) && close(c.sx, W, W * 0.15) && close(c.sz, D, D * 0.15) && close(c.cz, FCZ, 1))
       .sort((a, b) => b.sx * b.sz - a.sx * a.sz)[0];
     if (ceiling) {
-      if (ceilingDiffers || room.ceilingTexture === "plaster") apply(ceiling.mesh, { ...ceilingFinishProps(room, ceiling.sx, ceiling.sz), lightMap: baked ? bakedLightmap(room.layout, "ceiling") : null, lightMapIntensity: BAKED_INTENSITY.ceiling });
+      if (ceilingDiffers || room.ceilingTexture === "plaster") apply(ceiling.mesh, { ...ceilingFinishProps(room, ceiling.sx, ceiling.sz), lightMap: baked ? bakedLightmap(room.layout, "ceiling") : null, lightMapIntensity: bakedIntensity(room.layout, "ceiling") });
       setVisible(ceiling.mesh, !ceilingHidden);
     }
   }
@@ -3220,9 +3245,9 @@ export function applyRoomFinishes(
         // Uncustomised near-white plaster walls take the warm
         // off-white of the reference; a painted colour stays exact.
         const warm = room.wallTexture === "plaster" && color === (isBack ? preset.wallColor : preset.sideWallColor) && !room.wallPaint?.[face.id as "back" | "left" | "right" | "front"]
-          ? WARM_WALL
+          ? "#e9e2d2"
           : color;
-        apply(match.mesh, { ...wallFinishProps(warm, room.wallTexture, w, match.sy), lightMap: baked ? exhibitionLightmap(room.id, `wall-${face.id}`) ?? bakedLightmap(room.layout, "wall") : null, lightMapIntensity: BAKED_INTENSITY.wall });
+        apply(match.mesh, { ...wallFinishProps(warm, room.wallTexture, w, match.sy), lightMap: baked ? exhibitionLightmap(room.id, `wall-${face.id}`) ?? bakedLightmap(room.layout, "wall") : null, lightMapIntensity: bakedIntensity(room.layout, "wall") });
       }
     }
   }
@@ -3290,6 +3315,7 @@ export function applyRoomFinishes(
       orig.material.bumpMap = orig.bumpMap;
       orig.material.bumpScale = orig.bumpScale;
       orig.material.roughnessMap = orig.roughnessMap;
+      orig.material.normalMap = orig.normalMap;
       orig.material.lightMap = orig.lightMap;
       orig.material.lightMapIntensity = orig.lightMapIntensity;
       orig.material.color.set(orig.color);

@@ -43,7 +43,7 @@ export function profileBevel(profile: string | undefined, w: number, d: number):
   if (profile === "bevelled") {
     return { size: Math.min(w * 0.35, 0.025), thickness: Math.min(d * 0.3, 0.02), segments: 3 };
   }
-  return { size: Math.min(0.005, w * 0.08), thickness: Math.min(0.005, d * 0.08), segments: 2 };
+  return { size: Math.min(0.006, w * 0.09), thickness: Math.min(0.006, d * 0.09), segments: 3 };
 }
 
 // A rectangular ring (outerW x outerH with an innerW x innerH opening),

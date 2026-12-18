@@ -60,7 +60,7 @@ function canvasTex(
   if (srgb) t.colorSpace = SRGBColorSpace;
   t.wrapS = RepeatWrapping;
   t.wrapT = RepeatWrapping;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   return t;
 }
 
@@ -167,7 +167,7 @@ function plasterField(): PlasterField {
   // Height: broad undulation down to fine orange-peel grain.
   const height = tileableNoise(rand, s, [
     [3, 0.3], [6, 0.24], [12, 0.18], [24, 0.13],
-    [48, 0.09], [96, 0.06], [192, 0.045], [384, 0.03],
+    [48, 0.09], [96, 0.06], [192, 0.045], [384, 0.03], [512, 0.02],
   ]);
   // Colour mottling lives at broader scales than the relief.
   const mottle = tileableNoise(rand, s, [
@@ -196,11 +196,11 @@ function plasterField(): PlasterField {
     });
   }
   const pits: PlasterPit[] = [];
-  for (let i = 0; i < 3200; i++) {
+  for (let i = 0; i < 5400; i++) {
     pits.push({
       x: rand() * s,
       y: rand() * s,
-      r: 0.5 + rand() * 1.1,
+      r: 0.4 + rand() * 0.9,
       alpha: 0.05 + rand() * 0.11,
       warm: rand() < 0.6,
     });
@@ -348,7 +348,7 @@ export function plasterBump(repeatX: number, repeatY: number): CanvasTexture {
     plasterBumpBase = plasterBaseTexture(
       false,
       (d, o, h, m, gr) => {
-        const v = 128 + h * 34 + m * 7 + gr * 13;
+        const v = 128 + h * 36 + m * 7 + gr * 16;
         d[o] = v;
         d[o + 1] = v;
         d[o + 2] = v;
@@ -463,7 +463,7 @@ function parquetLayout(s: number): ParquetPlank[] {
     while (x < s) {
       const len = 190 + rand() * 150;
       const grain: ParquetGrain[] = [];
-      const lines = 14 + Math.floor(rand() * 9);
+      const lines = 20 + Math.floor(rand() * 12);
       for (let i = 0; i < lines; i++) {
         grain.push({
           yFrac: 0.06 + rand() * 0.88,
@@ -537,7 +537,7 @@ function drawParquetGrain(
     g.stroke();
   }
   const rand = rng(p.seed);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 72; i++) {
     const px = rand() * p.len;
     const py = p.y + rand() * p.h;
     const dash = 3 + rand() * 9;
@@ -584,18 +584,18 @@ function drawParquetJoints(
   for (let r = 0; r <= rows; r++) {
     const y = r * rh;
     g.fillStyle = groove;
-    g.fillRect(0, y - 1.5, s, 3);
+    g.fillRect(0, y - 1.2, s, 2.4);
     g.fillStyle = bevel;
-    g.fillRect(0, y + 1.5, s, 1);
+    g.fillRect(0, y + 1.2, s, 1.1);
   }
   for (const p of planks) {
     for (const dx of [-s, 0, s]) {
       const jx = p.x + p.len + dx;
       if (jx < -4 || jx > s + 4) continue;
       g.fillStyle = groove;
-      g.fillRect(jx - 1.5, p.y, 3, p.h);
+      g.fillRect(jx - 1.2, p.y, 2.4, p.h);
       g.fillStyle = bevel;
-      g.fillRect(jx + 1.5, p.y, 1, p.h);
+      g.fillRect(jx + 1.2, p.y, 1.1, p.h);
     }
   }
 }
@@ -723,6 +723,16 @@ export function skirtingForFace(face: HangWallFace): Group {
   lip.position.set(face.cx + face.nx * 0.013, 0.123, face.cz + face.nz * 0.013);
   lip.rotation.y = board.rotation.y;
   group.add(lip);
+  // Detail pass: thin shadow groove where board meets floor and a
+  // pale bevel line under the lip, so the plinth reads machined.
+  const groove = new Mesh(new BoxGeometry(len, 0.014, 0.004), new MeshStandardMaterial({ color: "#4c4a45", roughness: 0.8 }));
+  groove.position.set(face.cx + face.nx * 0.021, 0.008, face.cz + face.nz * 0.021);
+  groove.rotation.y = board.rotation.y;
+  group.add(groove);
+  const bevel = new Mesh(new BoxGeometry(len, 0.006, 0.003), new MeshStandardMaterial({ color: "#a9a59b", roughness: 0.45 }));
+  bevel.position.set(face.cx + face.nx * 0.021, 0.114, face.cz + face.nz * 0.021);
+  bevel.rotation.y = board.rotation.y;
+  group.add(bevel);
   return group;
 }
 
@@ -744,6 +754,18 @@ export function trackForFace(
   rail.position.set(face.cx + face.nx * 0.16, railY, face.cz + face.nz * 0.16);
   rail.rotation.y = rotY;
   group.add(rail);
+  // Detail pass: recessed slot line along the rail underside and
+  // end caps, like a real 3-circuit track profile.
+  const slot = new Mesh(new BoxGeometry(len, 0.006, 0.012), new MeshStandardMaterial({ color: "#050606", roughness: 0.6, metalness: 0.3 }));
+  slot.position.set(face.cx + face.nx * 0.16, railY - 0.019, face.cz + face.nz * 0.16);
+  slot.rotation.y = rotY;
+  group.add(slot);
+  for (const sgn of [-1, 1]) {
+    const cap = new Mesh(new BoxGeometry(0.012, 0.04, 0.04), trackMat());
+    cap.position.set(face.cx + face.ax * sgn * (len / 2) + face.nx * 0.16, railY, face.cz + face.az * sgn * (len / 2) + face.nz * 0.16);
+    cap.rotation.y = rotY;
+    group.add(cap);
+  }
   // Slim suspension rods up to the ceiling line where the rail sits
   // below it, like the reference's thin hangers.
   for (const off of [-len / 2 + 0.4, 0, len / 2 - 0.4]) {
@@ -767,6 +789,17 @@ export function trackForFace(
     head.rotateX(0.62);
     head.castShadow = true;
     group.add(head);
+    // Detail pass: yoke arm from rail to head, front bezel ring.
+    const yoke = new Mesh(new CylinderGeometry(0.008, 0.008, 0.09, 8), trackMat());
+    yoke.position.set(hx + face.nx * 0.03, railY - 0.035, hz + face.nz * 0.03);
+    yoke.rotation.set(0, rotY, 0);
+    yoke.rotateX(0.62);
+    group.add(yoke);
+    const bezel = new Mesh(new CylinderGeometry(0.058, 0.058, 0.014, 24), trackMat());
+    bezel.position.set(hx - face.nx * 0.052, railY - 0.16, hz - face.nz * 0.052);
+    bezel.rotation.set(0, rotY, 0);
+    bezel.rotateX(0.62);
+    group.add(bezel);
     const lens = new Mesh(lensGeo, new MeshBasicMaterial({ color: "#fff1d6" }));
     lens.position.set(hx - face.nx * 0.045, railY - 0.155, hz - face.nz * 0.045);
     lens.rotation.set(0, rotY, 0);
@@ -846,6 +879,20 @@ export function ceilingCoffers(width: number, depth: number, height: number, cen
         const bar = new Mesh(new BoxGeometry(w, 0.05, d), trimMat);
         bar.position.set(x + ox, height - 0.035, z + oz);
         group.add(bar);
+      }
+      // Detail pass: inner step trim, a second smaller frame set
+      // into the coffer so the ceiling reads layered, not flat.
+      const t2 = 0.035;
+      const iw = cw - 0.22, id = cd - 0.22;
+      for (const [w, d, ox, oz] of [
+        [iw + t2 * 2, t2, 0, -id / 2 - t2 / 2],
+        [iw + t2 * 2, t2, 0, id / 2 + t2 / 2],
+        [t2, id, -iw / 2 - t2 / 2, 0],
+        [t2, id, iw / 2 + t2 / 2, 0],
+      ] as const) {
+        const step = new Mesh(new BoxGeometry(w, 0.028, d), trimMat);
+        step.position.set(x + ox, height - 0.026, z + oz);
+        group.add(step);
       }
       // Small round downlight beside each coffer.
       const down = new Mesh(

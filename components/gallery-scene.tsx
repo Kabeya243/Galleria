@@ -127,7 +127,7 @@ function sunlightTex(
   fn(g, w, h);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   t.wrapS = RepeatWrapping;
   t.wrapT = RepeatWrapping;
   if (rep) t.repeat.set(rep[0], rep[1]);
@@ -505,7 +505,7 @@ function useSunlightTextTexture(text: string, style: CuratorialTextStyle, aspect
       const { canvas } = createSunlightTextCanvas(text, style.font, style, aspect);
       next = new CanvasTexture(canvas);
       next.colorSpace = SRGBColorSpace;
-      next.anisotropy = 8;
+      next.anisotropy = 16;
     } catch {
       next = null;
     }
@@ -1365,7 +1365,7 @@ function getContactShadowTexture(): CanvasTexture {
   const g = c.getContext("2d")!;
   const grad = g.createRadialGradient(128, 128, 40, 128, 128, 128);
   grad.addColorStop(0, "rgba(38,30,22,0.42)");
-  grad.addColorStop(0.72, "rgba(38,30,22,0.30)");
+  grad.addColorStop(0.78, "rgba(38,30,22,0.32)");
   grad.addColorStop(1, "rgba(38,30,22,0)");
   g.fillStyle = grad;
   g.fillRect(0, 0, 256, 256);
@@ -1373,8 +1373,8 @@ function getContactShadowTexture(): CanvasTexture {
   g.globalCompositeOperation = "destination-in";
   const sq = g.createLinearGradient(0, 0, 0, 256);
   sq.addColorStop(0, "rgba(0,0,0,0)");
-  sq.addColorStop(0.12, "rgba(0,0,0,1)");
-  sq.addColorStop(0.88, "rgba(0,0,0,1)");
+  sq.addColorStop(0.08, "rgba(0,0,0,1)");
+  sq.addColorStop(0.92, "rgba(0,0,0,1)");
   sq.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = sq;
   g.fillRect(0, 0, 256, 256);

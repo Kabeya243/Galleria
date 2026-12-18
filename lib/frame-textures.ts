@@ -19,7 +19,7 @@ function makeTile(draw: (ctx: CanvasRenderingContext2D, size: number) => void): 
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 

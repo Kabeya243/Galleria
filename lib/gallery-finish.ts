@@ -936,7 +936,7 @@ export function makeLightBeam(length: number, radius: number): Mesh {
     fog: false,
     uniforms: {
       uColor: { value: new Color(1.0, 0.89, 0.73) },
-      uOpacity: { value: 0.07 },
+      uOpacity: { value: 0.055 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -959,10 +959,10 @@ export function makeLightBeam(length: number, radius: number): Mesh {
       void main() {
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         float facing = abs(dot(normalize(vNormal), viewDir));
-        float edge = pow(facing, 1.6);
+        float edge = pow(facing, 2.3);
         // Cylinder v runs 0 at the far rim to 1 at the lamp: strong
         // near the source, easing to zero where the cone lands.
-        float axial = pow(vUv.y, 1.6) * smoothstep(0.0, 0.22, vUv.y);
+        float axial = pow(vUv.y, 1.9) * smoothstep(0.0, 0.3, vUv.y);
         // Dust breakup: slow spatial noise so the cone never reads
         // as a solid glass tube, plus a distance fade so beams do
         // not glow across the whole room.

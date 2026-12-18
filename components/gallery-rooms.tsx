@@ -2995,8 +2995,8 @@ export function floorFinishProps(room: GalleryRoom, w: number, d: number): Finis
     case "wood":
       // Satin staggered-plank parquet (Artplacer pass): one 4 m tile,
       // roughness capped so the floor keeps a soft sheen.
-      const photo = parquetPhotoMaps(w / 4.5, d / 4.5);
-      return { map: photo.map ?? parquetMap(w / 4, d / 4), normalMap: photo.normalMap, bumpMap: parquetBump(w / 4, d / 4), roughnessMap: parquetRoughness(w / 4, d / 4), color: "#b08a68", roughness: Math.min(roughness, 0.46), mapOwned: true };
+      const photo = parquetPhotoMaps(w / 3.6, d / 3.6);
+      return { map: photo.map ?? parquetMap(w / 4, d / 4), normalMap: photo.normalMap, bumpMap: parquetBump(w / 4, d / 4), roughnessMap: parquetRoughness(w / 4, d / 4), color: "#5f4630", roughness: Math.min(roughness, 0.46), mapOwned: true };
     case "concrete":
     case "stone-concrete":
     case "stone":
@@ -3013,7 +3013,7 @@ export function wallFinishProps(color: string, texture: string, w: number, h: nu
   if (texture === "plaster") {
     // Photographic stucco (CC0) tinted by the wall colour: the map
     // mean is light warm grey, so the tint carries the cream.
-    const photo = stuccoMaps(w / 2, h / 2);
+    const photo = stuccoMaps(w / 1.4, h / 1.4);
     if (photo.map) {
       return { map: photo.map, normalMap: photo.normalMap, roughnessMap: photo.roughnessMap, color, roughness: 0.96, mapOwned: true };
     }
@@ -3132,7 +3132,7 @@ export function applyRoomFinishes(
     if (props.normalMap) ownedMaps.push(props.normalMap);
     mat.map = props.map;
     mat.normalMap = props.normalMap ?? null;
-    if (props.normalMap) mat.normalScale.set(0.55, 0.55);
+    if (props.normalMap) mat.normalScale.set(0.9, 0.9);
     mat.bumpMap = props.normalMap ? null : props.bumpMap ?? props.map;
     mat.bumpScale = props.bumpMap ? 0.55 : props.map ? 0.3 : 0;
     mat.roughnessMap = props.roughnessMap ?? null;
@@ -3181,7 +3181,7 @@ export function applyRoomFinishes(
 
   const close = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
 
-  type Candidate = { mesh: Mesh; sx: number; sy: number; sz: number; cx: number; cy: number; cz: number };
+  type Candidate = { mesh: Mesh; sx: number; sy: number; sz: number; cx: number; cy: number; cz: number; gx: number; gy: number; gz: number };
   const candidates: Candidate[] = [];
   group.traverse((obj) => {
     const mesh = obj as Mesh;
@@ -3190,6 +3190,9 @@ export function applyRoomFinishes(
     if (!mat || Array.isArray(mat)) return;
     const box = localBox(mesh);
     if (!box) return;
+    const geo = mesh.geometry as BufferGeometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const gb = geo.boundingBox;
     candidates.push({
       mesh,
       sx: box.max.x - box.min.x,
@@ -3198,6 +3201,9 @@ export function applyRoomFinishes(
       cx: (box.max.x + box.min.x) / 2,
       cy: (box.max.y + box.min.y) / 2,
       cz: (box.max.z + box.min.z) / 2,
+      gx: gb ? gb.max.x - gb.min.x : 0,
+      gy: gb ? gb.max.y - gb.min.y : 0,
+      gz: gb ? gb.max.z - gb.min.z : 0,
     });
   });
 
@@ -3249,6 +3255,35 @@ export function applyRoomFinishes(
           : color;
         apply(match.mesh, { ...wallFinishProps(warm, room.wallTexture, w, match.sy), lightMap: baked ? exhibitionLightmap(room.id, `wall-${face.id}`) ?? bakedLightmap(room.layout, "wall") : null, lightMapIntensity: bakedIntensity(room.layout, "wall") });
       }
+    }
+  }
+
+  // Fixed shell partitions (reel5): built-in cimaises that are part
+  // of the shell geometry (the Parquet V walls and their kin in
+  // other layouts) carried no lightmap and measured lum 223 against
+  // walls at 199. In the baked public view they now take the same
+  // warm plaster finish and the partition lightmap as added
+  // partitions. Detection is geometric: a tall, thin, long,
+  // near-white panel standing inside the room, not already
+  // re-finished as floor, ceiling or outer wall. Furniture,
+  // columns, beams and coloured set pieces fail the tests.
+  if (baked && room.layout !== "serpentine") {
+    for (const c of candidates) {
+      if (originals.has(c.mesh)) continue;
+      const thin = Math.min(c.gx, c.gz);
+      const length = Math.max(c.gx, c.gz);
+      if (c.sy < 1.8 || thin > 0.6 || length < 1.5) continue;
+      if (c.cy - c.sy / 2 > 0.6) continue; // must stand on or near the floor
+      if (Math.abs(c.cx) > W / 2 - 0.4 || Math.abs(c.cz - FCZ) > D / 2 - 0.4) continue; // interior, not perimeter
+      const mat = c.mesh.material as MeshStandardMaterial;
+      if (!mat.color) continue;
+      const hsl = hexToHsl(`#${mat.color.getHexString()}`);
+      if (hsl.l < 72 || hsl.s > 32) continue; // near-white plaster only
+      apply(c.mesh, {
+        ...wallFinishProps("#e9e2d2", "plaster", length, c.sy),
+        lightMap: exhibitionLightmap(room.id, "partition") ?? bakedLightmap(room.layout, "partition"),
+        lightMapIntensity: bakedIntensity(room.layout, "partition"),
+      });
     }
   }
 

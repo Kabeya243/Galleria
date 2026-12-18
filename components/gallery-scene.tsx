@@ -3159,8 +3159,11 @@ function SunlightAoWall({
 // side-wall colour unless the wall carries its own paint. Height and
 // thickness are the editor's partition defaults — the Room settings
 // only store orientation / position / length.
-function PartitionWallMeshes({ walls, fallbackColor, roomId, layout, editable }: { walls: GalleryRoom["partitionWalls"]; fallbackColor: string; roomId?: string; layout?: string; editable?: boolean }) {
+function PartitionWallMeshes({ walls, fallbackColor: _fallbackColor, roomId, layout, editable }: { walls: GalleryRoom["partitionWalls"]; fallbackColor: string; roomId?: string; layout?: string; editable?: boolean }) {
   if (!walls?.length) return null;
+  // Unpainted partitions take the warm plaster finish of the walls
+  // (reel5: plain near-white measured lum 219, walls 195).
+  const finish = wallFinishProps("#e9e2d2", "plaster", 6, 3);
   return (
     <>
       {walls.map((wall) => {
@@ -3171,7 +3174,7 @@ function PartitionWallMeshes({ walls, fallbackColor, roomId, layout, editable }:
           <group key={wall.id} position={[wall.x, 0, wall.z]} rotation={[0, horizontal ? 0 : Math.PI / 2, 0]}>
             <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
               <primitive object={new RoundedBoxGeometry(wall.length, height, thickness, 3, 0.03)} attach="geometry" />
-              <meshStandardMaterial color={wall.color ?? fallbackColor} roughness={0.94} lightMap={!editable && roomId ? exhibitionLightmap(roomId, partitionBakeKey(wall.id)) ?? exhibitionLightmap(roomId, "partition") ?? bakedLightmap(layout ?? "parquet", "partition") ?? undefined : undefined} lightMapIntensity={bakedIntensity(layout ?? "parquet", "partition")} />
+              <meshStandardMaterial color={wall.color ?? finish.color} map={wall.color ? undefined : finish.map ?? undefined} normalMap={wall.color ? undefined : finish.normalMap ?? undefined} roughnessMap={wall.color ? undefined : finish.roughnessMap ?? undefined} roughness={0.94} lightMap={!editable && roomId ? exhibitionLightmap(roomId, partitionBakeKey(wall.id)) ?? exhibitionLightmap(roomId, "partition") ?? bakedLightmap(layout ?? "parquet", "partition") ?? undefined : undefined} lightMapIntensity={bakedIntensity(layout ?? "parquet", "partition")} />
             </mesh>
             <mesh position={[0, 0.045, 0]} receiveShadow>
               <boxGeometry args={[wall.length + 0.03, 0.09, thickness + 0.05]} />

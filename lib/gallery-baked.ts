@@ -40,15 +40,15 @@ export function bakedLightmap(layout: string, surface: BakedSurface): Texture | 
 // ceiling 176) and keeps its values. Parquet measured wall 222,
 // ceiling 219, floor 147: its ceiling was lit like a wall, so it
 // gets the deepest cuts. Other generic rooms sit between the two.
-export const BAKED_INTENSITY = { wall: 0.8, floor: 0.66, ceiling: 0.52, partition: 0.78 } as const;
+export const BAKED_INTENSITY = { wall: 0.8, floor: 0.54, ceiling: 0.52, partition: 0.72 } as const;
 
 const BAKED_INTENSITY_BY_LAYOUT: Record<string, Partial<Record<BakedSurface, number>>> = {
-  parquet: { wall: 0.66, floor: 0.4, ceiling: 0.28, partition: 0.64 },
-  classique: { wall: 0.7, floor: 0.48, ceiling: 0.36, partition: 0.68 },
-  musee: { wall: 0.7, floor: 0.48, ceiling: 0.36, partition: 0.68 },
-  halle: { wall: 0.7, floor: 0.48, ceiling: 0.36, partition: 0.68 },
-  loft: { wall: 0.7, floor: 0.48, ceiling: 0.36, partition: 0.68 },
-  "atrium-blanc": { wall: 0.64, floor: 0.44, ceiling: 0.32, partition: 0.62 },
+  parquet: { wall: 0.66, floor: 0.18, ceiling: 0.24, partition: 0.58 },
+  classique: { wall: 0.7, floor: 0.4, ceiling: 0.36, partition: 0.62 },
+  musee: { wall: 0.7, floor: 0.4, ceiling: 0.36, partition: 0.62 },
+  halle: { wall: 0.7, floor: 0.4, ceiling: 0.36, partition: 0.62 },
+  loft: { wall: 0.7, floor: 0.4, ceiling: 0.36, partition: 0.62 },
+  "atrium-blanc": { wall: 0.64, floor: 0.36, ceiling: 0.32, partition: 0.58 },
 };
 
 export function bakedIntensity(layout: string, surface: BakedSurface): number {
@@ -57,7 +57,9 @@ export function bakedIntensity(layout: string, surface: BakedSurface): number {
   // little so the room keeps its measured cream values.
   if (layout === "sunlight") {
     if (surface === "wall") return 1.05;
-    if (surface === "ceiling") return 0.62;
+    if (surface === "ceiling") return 0.72;
+    if (surface === "floor") return 0.3;
+    if (surface === "partition") return 0.7;
     return BAKED_INTENSITY[surface];
   }
   return BAKED_INTENSITY_BY_LAYOUT[layout]?.[surface] ?? BAKED_INTENSITY[surface] * 0.9;

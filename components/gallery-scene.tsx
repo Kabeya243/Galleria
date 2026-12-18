@@ -74,8 +74,8 @@ import {
   WARM_WALL,
 } from "@/lib/gallery-finish";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { bakedLightmap, exhibitionLightmap, registerExhibitionLightmaps, bakedIntensity } from "@/lib/gallery-baked";
-import { bakeExhibitionOcclusion, compositeLightmap, hashExhibitionBake, partitionBakeKey } from "@/lib/exhibition-bake";
+import { bakedLightmap, exhibitionLightmap, registerExhibitionLightmaps, BAKED_INTENSITY } from "@/lib/gallery-baked";
+import { bakeExhibitionOcclusion, compositeLightmap, hashExhibitionBake, EXHIBITION_BAKE_KEYS } from "@/lib/exhibition-bake";
 
 // --- Sunlight Gallery (Nov 2026) -----------------------------------------
 // The renderer is Three.js in the browser: ACES tone mapping, a locally
@@ -2369,7 +2369,7 @@ function ElementMesh({
           </mesh>
           <mesh position={[0, 0.22 + (partitionDims!.height - 0.35) / 2, 0]} receiveShadow castShadow>
             <primitive object={new RoundedBoxGeometry(partitionDims!.length, partitionDims!.height - 0.35, partitionDims!.thickness, 3, 0.03)} attach="geometry" />
-            <meshStandardMaterial color={element.color} roughness={0.94} lightMap={!editable ? exhibitionLightmap(room.id, partitionBakeKey(element.id)) ?? exhibitionLightmap(room.id, "partition") ?? bakedLightmap(room.layout, "partition") ?? undefined : undefined} lightMapIntensity={bakedIntensity(room.layout, "partition")} />
+            <meshStandardMaterial color={element.color} roughness={0.94} />
           </mesh>
         </group>
       )}
@@ -2773,7 +2773,6 @@ const SUNLIGHT_ELEMENT_OUTLINE: Record<SunlightElementType, { size: [number, num
 
 function SunlightElementMesh({
   element,
-  roomId,
   selected,
   onSelect,
   dragged,
@@ -2782,7 +2781,6 @@ function SunlightElementMesh({
   onHoverChange,
 }: {
   element: SunlightElement;
-  roomId?: string;
   selected: boolean;
   onSelect?: (id: string, additive?: boolean) => void;
   dragged?: React.RefObject<boolean>;
@@ -2858,7 +2856,7 @@ function SunlightElementMesh({
         <group>
           <mesh position={[0, partitionDims!.height / 2, 0]} castShadow receiveShadow>
             <primitive object={new RoundedBoxGeometry(partitionDims!.length, partitionDims!.height, partitionDims!.thickness, 3, 0.03)} attach="geometry" />
-            <meshStandardMaterial color={element.color} roughness={0.94} side={DoubleSide} lightMap={!editable && roomId ? exhibitionLightmap(roomId, partitionBakeKey(element.id)) ?? exhibitionLightmap(roomId, "partition") ?? bakedLightmap("sunlight", "partition") ?? undefined : undefined} lightMapIntensity={bakedIntensity("sunlight", "partition")} />
+            <meshStandardMaterial color={element.color} roughness={0.94} side={DoubleSide} />
           </mesh>
           <mesh position={[0, 0.045, 0]} receiveShadow>
             <boxGeometry args={[partitionDims!.length + 0.03, 0.09, partitionDims!.thickness + 0.05]} />
@@ -2870,7 +2868,7 @@ function SunlightElementMesh({
         <>
           <mesh position={[0, partitionDims!.y0 + partitionDims!.height / 2, 0]} castShadow receiveShadow>
             <boxGeometry args={[partitionDims!.length, partitionDims!.height, partitionDims!.thickness]} />
-            <meshStandardMaterial color={element.color} roughness={0.7} side={DoubleSide} lightMap={!editable && roomId ? exhibitionLightmap(roomId, partitionBakeKey(element.id)) ?? exhibitionLightmap(roomId, "partition") ?? bakedLightmap("sunlight", "partition") ?? undefined : undefined} lightMapIntensity={bakedIntensity("sunlight", "partition")} />
+            <meshStandardMaterial color={element.color} roughness={0.7} side={DoubleSide} />
           </mesh>
           {[-partitionDims!.length / 2 + 0.3, partitionDims!.length / 2 - 0.3].map((rodX) => (
             <mesh key={rodX} position={[rodX, (SUNLIGHT_HEIGHT + partitionDims!.y0 + partitionDims!.height) / 2, 0]} castShadow receiveShadow>
@@ -3159,11 +3157,8 @@ function SunlightAoWall({
 // side-wall colour unless the wall carries its own paint. Height and
 // thickness are the editor's partition defaults — the Room settings
 // only store orientation / position / length.
-function PartitionWallMeshes({ walls, fallbackColor: _fallbackColor, roomId, layout, editable }: { walls: GalleryRoom["partitionWalls"]; fallbackColor: string; roomId?: string; layout?: string; editable?: boolean }) {
+function PartitionWallMeshes({ walls, fallbackColor }: { walls: GalleryRoom["partitionWalls"]; fallbackColor: string }) {
   if (!walls?.length) return null;
-  // Unpainted partitions take the warm plaster finish of the walls
-  // (reel5: plain near-white measured lum 219, walls 195).
-  const finish = wallFinishProps("#e9e2d2", "plaster", 6, 3);
   return (
     <>
       {walls.map((wall) => {
@@ -3174,7 +3169,7 @@ function PartitionWallMeshes({ walls, fallbackColor: _fallbackColor, roomId, lay
           <group key={wall.id} position={[wall.x, 0, wall.z]} rotation={[0, horizontal ? 0 : Math.PI / 2, 0]}>
             <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
               <primitive object={new RoundedBoxGeometry(wall.length, height, thickness, 3, 0.03)} attach="geometry" />
-              <meshStandardMaterial color={wall.color ?? finish.color} map={wall.color ? undefined : finish.map ?? undefined} normalMap={wall.color ? undefined : finish.normalMap ?? undefined} roughnessMap={wall.color ? undefined : finish.roughnessMap ?? undefined} roughness={0.94} lightMap={!editable && roomId ? exhibitionLightmap(roomId, partitionBakeKey(wall.id)) ?? exhibitionLightmap(roomId, "partition") ?? bakedLightmap(layout ?? "parquet", "partition") ?? undefined : undefined} lightMapIntensity={bakedIntensity(layout ?? "parquet", "partition")} />
+              <meshStandardMaterial color={wall.color ?? fallbackColor} roughness={0.94} />
             </mesh>
             <mesh position={[0, 0.045, 0]} receiveShadow>
               <boxGeometry args={[wall.length + 0.03, 0.09, thickness + 0.05]} />
@@ -3545,7 +3540,7 @@ function SunlightRoom({
         <meshStandardMaterial
           map={floorFinish.map ?? undefined}
           lightMap={!editable ? exhibitionLightmap(room.id, "floor") ?? bakedLightmap("sunlight", "floor") ?? undefined : undefined}
-          lightMapIntensity={bakedIntensity("sunlight", "floor")}
+          lightMapIntensity={BAKED_INTENSITY.floor}
           color={floorFinish.color}
           roughness={1 - floorShine / 100}
           metalness={0.05}
@@ -3559,19 +3554,19 @@ function SunlightRoom({
           a wall in the editor to select it for painting. */}
       <mesh position={[0, 2.5, -14.15]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("back")}>
         <boxGeometry args={[22, 5, 0.3]} />
-        <meshStandardMaterial map={wallFinishes.back.map ?? undefined} normalMap={wallFinishes.back.normalMap ?? undefined} bumpMap={wallFinishes.back.normalMap ? undefined : wallFinishes.back.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-back") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={bakedIntensity("sunlight", "wall")} color={wallFinishes.back.color} roughness={wallFinishes.back.roughness} />
+        <meshStandardMaterial map={wallFinishes.back.map ?? undefined} bumpMap={wallFinishes.back.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-back") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.back.color} roughness={wallFinishes.back.roughness} />
       </mesh>
       <mesh position={[0, 2.5, 12.15]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("front")}>
         <boxGeometry args={[22, 5, 0.3]} />
-        <meshStandardMaterial map={wallFinishes.front.map ?? undefined} normalMap={wallFinishes.front.normalMap ?? undefined} bumpMap={wallFinishes.front.normalMap ? undefined : wallFinishes.front.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-front") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={bakedIntensity("sunlight", "wall")} color={wallFinishes.front.color} roughness={wallFinishes.front.roughness} />
+        <meshStandardMaterial map={wallFinishes.front.map ?? undefined} bumpMap={wallFinishes.front.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-front") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.front.color} roughness={wallFinishes.front.roughness} />
       </mesh>
       <mesh position={[-11.15, 2.5, -1]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("left")}>
         <boxGeometry args={[0.3, 5, 26]} />
-        <meshStandardMaterial map={wallFinishes.left.map ?? undefined} normalMap={wallFinishes.left.normalMap ?? undefined} bumpMap={wallFinishes.left.normalMap ? undefined : wallFinishes.left.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-left") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={bakedIntensity("sunlight", "wall")} color={wallFinishes.left.color} roughness={wallFinishes.left.roughness} />
+        <meshStandardMaterial map={wallFinishes.left.map ?? undefined} bumpMap={wallFinishes.left.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-left") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.left.color} roughness={wallFinishes.left.roughness} />
       </mesh>
       <mesh position={[11.15, 2.5, -1]} receiveShadow onClick={handleWalkClick} onDoubleClick={handleWallDoubleClick("right")}>
         <boxGeometry args={[0.3, 5, 26]} />
-        <meshStandardMaterial map={wallFinishes.right.map ?? undefined} normalMap={wallFinishes.right.normalMap ?? undefined} bumpMap={wallFinishes.right.normalMap ? undefined : wallFinishes.right.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-right") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={bakedIntensity("sunlight", "wall")} color={wallFinishes.right.color} roughness={wallFinishes.right.roughness} />
+        <meshStandardMaterial map={wallFinishes.right.map ?? undefined} bumpMap={wallFinishes.right.bumpMap ?? undefined} bumpScale={0.55} lightMap={!editable ? exhibitionLightmap(room.id, "wall-right") ?? bakedLightmap("sunlight", "wall") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.wall} color={wallFinishes.right.color} roughness={wallFinishes.right.roughness} />
       </mesh>
       {/* The selected wall's edge frame (editor only, Sunlight). */}
       {selectedWallPosition && selectedWallEdges && (
@@ -3584,7 +3579,7 @@ function SunlightRoom({
           hidden when the ceiling is hidden (checkbox or a top-down
           camera view). */}
       <mesh geometry={slabGeometry} position={[0, SUNLIGHT_HEIGHT, 0]} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow visible={!ceilingHidden}>
-        <meshStandardMaterial map={ceilingFinish.map ?? undefined} normalMap={ceilingFinish.normalMap ?? undefined} bumpMap={ceilingFinish.normalMap ? undefined : ceilingFinish.bumpMap ?? undefined} bumpScale={0.4} lightMap={!editable ? bakedLightmap("sunlight", "ceiling") ?? undefined : undefined} lightMapIntensity={bakedIntensity("sunlight", "ceiling")} color={ceilingFinish.color} roughness={ceilingFinish.roughness} />
+        <meshStandardMaterial map={ceilingFinish.map ?? undefined} bumpMap={ceilingFinish.bumpMap ?? undefined} bumpScale={0.4} lightMap={!editable ? bakedLightmap("sunlight", "ceiling") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.ceiling} color={ceilingFinish.color} roughness={ceilingFinish.roughness} />
       </mesh>
       {/* Cloud sky, 30 m above the ceiling */}
       <mesh position={[0, SUNLIGHT_HEIGHT + 30, -2]} rotation={[Math.PI / 2, 0, 0]}>
@@ -3654,7 +3649,7 @@ function SunlightRoom({
         <group key={`${panel.x},${panel.z}`} position={[panel.x, 0, panel.z]} rotation={[0, panel.ry, 0]}>
           <mesh position={[0, 2.2, 0]} castShadow receiveShadow onClick={handleWalkClick}>
             <primitive object={panelGeometries[panelIndex]} attach="geometry" />
-            <meshStandardMaterial color={WARM_WALL} roughness={0.94} lightMap={!editable ? exhibitionLightmap(room.id, "partition") ?? bakedLightmap("sunlight", "partition") ?? undefined : undefined} lightMapIntensity={bakedIntensity("sunlight", "partition")} />
+            <meshStandardMaterial color={WARM_WALL} roughness={0.94} lightMap={!editable ? exhibitionLightmap(room.id, "partition") ?? bakedLightmap("sunlight", "partition") ?? undefined : undefined} lightMapIntensity={BAKED_INTENSITY.partition} />
           </mesh>
           {/* Grey plinth at the panel foot, thin shadow line */}
           <mesh position={[0, 0.045, 0]} receiveShadow>
@@ -3796,7 +3791,6 @@ function SunlightRoom({
         <SunlightElementMesh
           key={element.id}
           element={element}
-          roomId={room.id}
           onSelect={onSelectSunlightElement}
           selected={selectedSunlightElementId === element.id}
           editable={editable}
@@ -3840,7 +3834,7 @@ function SunlightRoom({
           color={sunlightSunColor(room.lightType)}
         />
       )}
-      <PartitionWallMeshes walls={room.partitionWalls} fallbackColor={room.sideWallColor} roomId={room.id} layout={room.layout} editable={editable} />
+      <PartitionWallMeshes walls={room.partitionWalls} fallbackColor={room.sideWallColor} />
     </group>
   );
 }
@@ -4108,7 +4102,7 @@ function GenericRoom({
           color={sunlightSunColor(room.lightType)}
         />
       )}
-      <PartitionWallMeshes walls={room.partitionWalls} fallbackColor={room.sideWallColor} roomId={room.id} layout={room.layout} editable={editable} />
+      <PartitionWallMeshes walls={room.partitionWalls} fallbackColor={room.sideWallColor} />
     </group>
   );
 }
@@ -5130,16 +5124,16 @@ export default function GalleryScene({
           continue;
         }
         try {
-          const multipliers = await bakeExhibitionOcclusion(sceneRoom, roomArtworks, quality);
+          const multipliers = await bakeExhibitionOcclusion(sceneRoom, roomArtworks);
           if (cancelled) return;
           const baseFor = (key: string) =>
             key === "floor"
               ? `/lightmaps/v2/${sceneRoom.layout}-floor.jpg`
-              : key.startsWith("partition")
+              : key === "partition"
                 ? "/lightmaps/v2/partition.jpg"
                 : `/lightmaps/v2/${sceneRoom.layout}-wall.jpg`;
           const textures: Partial<Record<string, Texture>> = {};
-          for (const key of Object.keys(multipliers)) {
+          for (const key of EXHIBITION_BAKE_KEYS) {
             textures[key] = await compositeLightmap(baseFor(key), multipliers[key]);
             if (cancelled) return;
           }

@@ -5,9 +5,8 @@
 // black track rails with cylindrical spots high on the walls, soft
 // arch light patches, cream coffered ceilings, satin parquet
 // and faint volumetric beams under the spot heads.
-// Photographic CC0 maps (Poly Haven, see public/textures/
-// ATTRIBUTION.md) carry the close grain; procedural canvas maps
-// remain the fallback. Nothing here moves a wall: finishes only.
+// Everything is generated locally on canvas, no external assets, and
+// nothing here moves a wall: finishes only, layouts untouched.
 
 import {
   AdditiveBlending,
@@ -27,7 +26,6 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   SpotLight,
-  TextureLoader,
   Vector3,
   Object3D,
   type Texture,
@@ -64,55 +62,6 @@ function canvasTex(
   t.wrapT = RepeatWrapping;
   t.anisotropy = 8;
   return t;
-}
-
-
-// Photographic CC0 texture sets (Poly Haven): white stucco for
-// plaster walls/ceilings, rectangular parquet for wood floors.
-// Loaded lazily, cloned per repeat; the procedural maps above stay
-// as the instant fallback while the photo maps stream in.
-const photoLoader = typeof window !== "undefined" ? new TextureLoader() : null;
-const photoCache = new Map<string, Texture>();
-const photoClones = new Map<string, Texture[]>();
-
-function photoTexture(file: string, srgb: boolean, repeatX: number, repeatY: number): Texture | null {
-  if (!photoLoader) return null;
-  let base = photoCache.get(file);
-  if (!base) {
-    base = photoLoader.load(`/textures/${file}`, (t) => {
-      t.needsUpdate = true;
-      // Clones made before the image arrived share the source but
-      // keep their own version: bump them so they upload too.
-      for (const clone of photoClones.get(file) ?? []) clone.needsUpdate = true;
-    });
-    base.wrapS = RepeatWrapping;
-    base.wrapT = RepeatWrapping;
-    base.anisotropy = 8;
-    if (srgb) base.colorSpace = SRGBColorSpace;
-    photoCache.set(file, base);
-  }
-  const tex = base.clone();
-  tex.repeat.set(Math.max(0.25, repeatX), Math.max(0.25, repeatY));
-  tex.needsUpdate = true;
-  const clones = photoClones.get(file) ?? [];
-  clones.push(tex);
-  photoClones.set(file, clones);
-  return tex;
-}
-
-export function stuccoMaps(repeatX: number, repeatY: number) {
-  return {
-    map: photoTexture("stucco-diff.jpg", true, repeatX, repeatY),
-    normalMap: photoTexture("stucco-normal.jpg", false, repeatX, repeatY),
-    roughnessMap: photoTexture("stucco-rough.jpg", false, repeatX, repeatY),
-  };
-}
-
-export function parquetPhotoMaps(repeatX: number, repeatY: number) {
-  return {
-    map: photoTexture("parquet-diff.jpg", true, repeatX, repeatY),
-    normalMap: photoTexture("parquet-normal.jpg", false, repeatX, repeatY),
-  };
 }
 
 // Photographic plaster, v3 (Dec 2026): seamless 1024 tile (one tile =
@@ -876,10 +825,8 @@ export function ceilingCoffers(width: number, depth: number, height: number, cen
   const rows = Math.max(1, Math.round(depth / 7));
   const cw = (width * 0.72) / cols;
   const cd = (depth * 0.72) / rows;
-  const trimMat = new MeshStandardMaterial({ color: "#c9b995", roughness: 0.7 });
-  // Diffusers read warm cream, not blown white: the reference ceiling
-  // sits near lum 164 with brighter diffuser pools inside it.
-  const diffuserMat = new MeshBasicMaterial({ color: "#e9dcbf" });
+  const trimMat = new MeshStandardMaterial({ color: "#ded0b6", roughness: 0.7 });
+  const diffuserMat = new MeshBasicMaterial({ color: "#fff8ec" });
   for (let i = 0; i < cols; i++) {
     for (let j = 0; j < rows; j++) {
       const x = (i - (cols - 1) / 2) * (width / cols);
@@ -936,7 +883,7 @@ export function makeLightBeam(length: number, radius: number): Mesh {
     fog: false,
     uniforms: {
       uColor: { value: new Color(1.0, 0.89, 0.73) },
-      uOpacity: { value: 0.055 },
+      uOpacity: { value: 0.07 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -959,17 +906,11 @@ export function makeLightBeam(length: number, radius: number): Mesh {
       void main() {
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         float facing = abs(dot(normalize(vNormal), viewDir));
-        float edge = pow(facing, 2.3);
+        float edge = pow(facing, 1.6);
         // Cylinder v runs 0 at the far rim to 1 at the lamp: strong
         // near the source, easing to zero where the cone lands.
-        float axial = pow(vUv.y, 1.9) * smoothstep(0.0, 0.3, vUv.y);
-        // Dust breakup: slow spatial noise so the cone never reads
-        // as a solid glass tube, plus a distance fade so beams do
-        // not glow across the whole room.
-        float dust = 0.82 + 0.18 * sin(vWorldPos.x * 14.0 + vWorldPos.y * 23.0) * sin(vWorldPos.z * 17.0 - vWorldPos.y * 11.0);
-        float dist = length(cameraPosition - vWorldPos);
-        float distFade = smoothstep(26.0, 9.0, dist) * smoothstep(0.35, 1.4, dist);
-        float alpha = uOpacity * edge * (0.12 + 0.88 * axial) * dust * distFade;
+        float axial = pow(vUv.y, 1.6) * smoothstep(0.0, 0.22, vUv.y);
+        float alpha = uOpacity * edge * (0.12 + 0.88 * axial);
         gl_FragColor = vec4(uColor, alpha);
       }
     `,

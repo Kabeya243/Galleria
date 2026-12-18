@@ -34,36 +34,11 @@ export function bakedLightmap(layout: string, surface: BakedSurface): Texture | 
   return tex;
 }
 
-// Calibrated against the Artplacer reference captures (17 Dec 2026,
-// reel4 measurements): reference plain wall lum ~204, ceiling
-// ~164 warm, floor ~90. Sunlight already lands there (wall 207,
-// ceiling 176) and keeps its values. Parquet measured wall 222,
-// ceiling 219, floor 147: its ceiling was lit like a wall, so it
-// gets the deepest cuts. Other generic rooms sit between the two.
-export const BAKED_INTENSITY = { wall: 0.8, floor: 0.54, ceiling: 0.52, partition: 0.72 } as const;
-
-const BAKED_INTENSITY_BY_LAYOUT: Record<string, Partial<Record<BakedSurface, number>>> = {
-  parquet: { wall: 0.66, floor: 0.18, ceiling: 0.24, partition: 0.58 },
-  classique: { wall: 0.7, floor: 0.4, ceiling: 0.36, partition: 0.62 },
-  musee: { wall: 0.7, floor: 0.4, ceiling: 0.36, partition: 0.62 },
-  halle: { wall: 0.7, floor: 0.4, ceiling: 0.36, partition: 0.62 },
-  loft: { wall: 0.7, floor: 0.4, ceiling: 0.36, partition: 0.62 },
-  "atrium-blanc": { wall: 0.64, floor: 0.36, ceiling: 0.32, partition: 0.58 },
-};
-
-export function bakedIntensity(layout: string, surface: BakedSurface): number {
-  // Sunlight walls/ceiling now carry the photographic stucco map
-  // (mean albedo below the old procedural map): lift the bake a
-  // little so the room keeps its measured cream values.
-  if (layout === "sunlight") {
-    if (surface === "wall") return 1.05;
-    if (surface === "ceiling") return 0.72;
-    if (surface === "floor") return 0.3;
-    if (surface === "partition") return 0.7;
-    return BAKED_INTENSITY[surface];
-  }
-  return BAKED_INTENSITY_BY_LAYOUT[layout]?.[surface] ?? BAKED_INTENSITY[surface] * 0.9;
-}
+// Calibrated against the Artplacer reference captures (17 Dec 2026):
+// plain wall rendered 231 vs reference 200, arches clipped at 253.
+// Lower intensities plus exposure 0.86 land walls near cream 200
+// with unclipped arches; ceiling gets the deepest cut (227 vs 158).
+export const BAKED_INTENSITY = { wall: 0.8, floor: 0.66, ceiling: 0.52, partition: 0.78 } as const;
 
 // Per-exhibition lightmaps (Dec 2026): the occlusion bake of
 // lib/exhibition-bake.ts composited over the base lightmaps above,

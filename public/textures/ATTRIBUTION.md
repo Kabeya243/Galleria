@@ -22,16 +22,3 @@ Images were downscaled for the web (max 1600 px, JPEG quality 80,
 the sky keeps 3200 px because it wraps a 60 m cylinder); the palm
 trunk was cropped from its source photo and straightened (the trunk
 leans ~5° in the original). No other alteration.
-
-## Poly Haven CC0 textures (Dec 2026)
-
-License: CC0 for all Poly Haven assets, https://polyhaven.com/license
-(commercial use, no attribution required, redistribution allowed).
-Diffuse maps recompressed 2048 px JPEG q80; normal (OpenGL) and
-roughness maps resized to 1024 px. No other alteration.
-
-| File | Source (Poly Haven) | Author | License |
-| --- | --- | --- | --- |
-| `stucco-diff.jpg`, `stucco-normal.jpg`, `stucco-rough.jpg` | White Stucco, https://polyhaven.com/a/white_stucco | Amal Kumar | CC0 |
-| `parquet-diff.jpg`, `parquet-normal.jpg` | Rectangular Parquet, https://polyhaven.com/a/rectangular_parquet | Sergej Majboroda / Jenelle van Heerden | CC0 |
-| `wood-floor.jpg` | Wood Floor, https://polyhaven.com | Poly Haven | CC0 |

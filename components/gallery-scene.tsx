@@ -352,9 +352,10 @@ function SunlightRig({ sunValue, quality, sunColor }: { sunValue: number; qualit
 }
 
 // Sun slider (HUD): the source's sun control — 0-100, default 35 —
-// overlaid on the viewer like the render-quality toggle. Inline styles
-// only; the global stylesheet is untouched. Top-left, below the public
-// topbar / the editor's Add button, flush at the top elsewhere.
+// overlaid on the viewer. It stays visible in the minimalist viewer
+// (proper to the Sunlight gallery, Kabeya 28 Dec 2026) as an elegant
+// glass pill under the back arrow; the fine gold track/thumb live in
+// globals.css (.sunlight-sun-slider input[type="range"]).
 function SunSlider({
   value,
   onChange,
@@ -365,7 +366,7 @@ function SunSlider({
   canvasClassName?: string;
 }) {
   const top = canvasClassName?.includes("public-gallery-canvas")
-    ? 79
+    ? 72
     : canvasClassName?.includes("editor-canvas")
       ? 56
       : 12;
@@ -382,19 +383,22 @@ function SunSlider({
         zIndex: 1,
         display: "flex",
         alignItems: "center",
-        gap: 8,
-        padding: "6px 10px",
+        gap: 9,
+        padding: "9px 14px",
         borderRadius: 999,
-        background: "rgba(255, 255, 255, 0.92)",
-        boxShadow: "0 1px 6px rgba(0, 0, 0, 0.14)",
+        border: "1px solid color-mix(in srgb, var(--ink) 14%, transparent)",
+        background: "color-mix(in srgb, var(--surface) 62%, transparent)",
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+        boxShadow: "0 4px 18px rgba(30, 26, 18, 0.12)",
         fontSize: 11,
         lineHeight: 1,
-        color: "#555550",
+        color: "var(--muted)",
         userSelect: "none",
       }}
     >
-      <span aria-hidden="true">☀</span>
-      <span style={{ letterSpacing: "0.04em", textTransform: "uppercase", fontSize: 10 }}>Sun</span>
+      <span aria-hidden="true" style={{ color: "#b07d2b", fontSize: 13 }}>☀</span>
+      <span style={{ letterSpacing: "0.16em", textTransform: "uppercase", fontSize: 9, fontWeight: 600 }}>Sun</span>
       <input
         type="range"
         min={0}
@@ -402,7 +406,7 @@ function SunSlider({
         value={value}
         aria-label="Sun position"
         onChange={(event) => onChange(Number(event.target.value))}
-        style={{ width: 120, accentColor: "#BA7517" }}
+        style={{ width: 110 }}
       />
     </div>
   );

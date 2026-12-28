@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Headset, Info, List, Mail, Maximize2, Menu, Minimize2, Route, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Expand, Eye, Headset, Info, LayoutGrid, List, Mail, Maximize2, Menu, Minimize2, RotateCcw, Route, X } from "lucide-react";
 import type { WebGLRenderer } from "three";
 import { useProgress } from "@react-three/drei";
-import Avatar from "@/components/avatar";
 import BrandLogo from "@/components/brand-logo";
 import GalleryScene, { artworkStandPoint, type CameraState, type TeleportTarget } from "@/components/gallery-scene";
 import ArtworkDetailPanel from "@/components/artwork-detail-panel";
@@ -82,6 +81,16 @@ const VIEW_TITLE_KEYS: Record<CameraViewPreset, DictionarySection<"exhibition">>
   wide: "viewWideTitle",
   high: "viewHighTitle",
   plan: "viewPlanTitle",
+};
+
+// Minimalist viewer (Dec 2026, Kabeya's validated mockup): viewpoints
+// are icons only in a glass pill; the long title stays as tooltip +
+// aria-label for discoverability.
+const VIEW_ICONS: Record<CameraViewPreset, typeof Eye> = {
+  eye: Eye,
+  wide: Expand,
+  high: ArrowUp,
+  plan: LayoutGrid,
 };
 
 export default function PublicExhibition({
@@ -497,65 +506,74 @@ export default function PublicExhibition({
         // choosing — it ends the tour, like any other manual move.
         onFloorClick={() => exitTour()}
       />}
-      {/* Mobile hamburger: the only chrome button left on screen on
-          phones, next to the walk pad. Hidden on desktop, where
-          .public-chrome is display:contents and every control keeps
-          its usual place. */}
+      {/* Minimalist chrome (Dec 2026, Kabeya's validated mockup):
+          no white top bar — the room runs to the edge. Back arrow in
+          a glass circle top-left, title alone centred, one hamburger
+          top-right on every screen. Everything else (language,
+          share/QR, info, list, rooms) lives in the menu panel;
+          viewpoints / entrance / fullscreen / music / floor plan
+          stay as glass icons at the bottom. */}
+      <header className="public-topbar">
+        {embedded ? (
+          <span className="public-back" aria-hidden="true"><ArrowLeft size={17} /></span>
+        ) : (
+          <Link href="/" className="public-back" aria-label="Lakisa" title="Lakisa"><ArrowLeft size={17} /></Link>
+        )}
+        <div className="public-title"><span>{exhibition.ownerName.toUpperCase()} PRESENTS</span><strong>{exhibition.title}</strong></div>
+        <span className="public-topbar-spacer" aria-hidden="true" />
+      </header>
       <button
         type="button"
         className="public-menu-button"
         aria-label={showMobileMenu ? t("exhibition", "ariaCloseMenu") : t("exhibition", "ariaOpenMenu")}
         aria-expanded={showMobileMenu}
+        title={showMobileMenu ? t("exhibition", "ariaCloseMenu") : t("exhibition", "ariaOpenMenu")}
         onClick={() => setShowMobileMenu((value) => !value)}
-      >{showMobileMenu ? <X size={20} /> : <Menu size={20} />}</button>
+      >{showMobileMenu ? <X size={19} /> : <Menu size={19} />}</button>
       <div className={`public-chrome${showMobileMenu ? " open" : ""}`}>
-      <header className="public-topbar">
-        {embedded ? (
-          <span className="public-back" aria-hidden="true">LAKISA</span>
-        ) : (
-          <Link href="/" className="public-back"><ArrowLeft size={16} /> Lakisa</Link>
+      <div className="public-topbar-actions">
+        <LanguageSwitcher />
+        {tourAvailable && (
+          <button className="public-info-button" aria-label={t("tour", "guidedTour")} aria-pressed={tourActive} title={t("tour", "guidedTour")} onClick={() => { setShowMobileMenu(false); if (tourActive) exitTour(); else startTour(); }}><Route size={16} /></button>
         )}
-        <div className="public-title"><Avatar name={exhibition.ownerName} avatarUrl={exhibition.ownerAvatarUrl} className="public-creator-avatar" /><span>{exhibition.ownerName.toUpperCase()} PRESENTS</span><strong>{exhibition.title}</strong></div>
-        <div className="public-topbar-actions">
-          <LanguageSwitcher />
-          {tourAvailable && (
-            <button className="public-info-button" aria-label={t("tour", "guidedTour")} aria-pressed={tourActive} title={t("tour", "guidedTour")} onClick={() => { setShowMobileMenu(false); if (tourActive) exitTour(); else startTour(); }}><Route size={16} /></button>
-          )}
-          <button className="public-info-button" aria-label={t("listView", "listView")} aria-pressed={showListView} onClick={() => { setShowMobileMenu(false); setShowListView((value) => !value); }}><List size={16} /></button>
-          {!embedded && (
-            <ExhibitionShare
-              title={exhibition.title}
-              url={shareUrl || (typeof window !== "undefined" ? window.location.href : "")}
-              slug={exhibition.slug}
-              embeddable={exhibition.visibility === "public"}
-            />
-          )}
-          <button className="public-info-button" aria-label={t("exhibition", "ariaExhibitionInfo")} onClick={() => { setShowMobileMenu(false); setShowInfo((value) => !value); }}><Info size={17} /></button>
-          {accessibilityPack && (
-            <button
-              className="public-info-button"
-              aria-label={t("exhibition", "ariaAccessibility")}
-              aria-pressed={showAccessibility}
-              onClick={() => { setShowMobileMenu(false); setShowAccessibility((value) => !value); setShowInfo(false); }}
-            >
-              <span aria-hidden style={{ fontSize: 15, fontWeight: 700, lineHeight: 1 }}>A</span>
-            </button>
-          )}
-        </div>
-      </header>
+        <button className="public-info-button" aria-label={t("listView", "listView")} title={t("listView", "listView")} aria-pressed={showListView} onClick={() => { setShowMobileMenu(false); setShowListView((value) => !value); }}><List size={16} /></button>
+        {!embedded && (
+          <ExhibitionShare
+            title={exhibition.title}
+            url={shareUrl || (typeof window !== "undefined" ? window.location.href : "")}
+            slug={exhibition.slug}
+            embeddable={exhibition.visibility === "public"}
+          />
+        )}
+        <button className="public-info-button" aria-label={t("exhibition", "ariaExhibitionInfo")} title={t("exhibition", "ariaExhibitionInfo")} onClick={() => { setShowMobileMenu(false); setShowInfo((value) => !value); }}><Info size={17} /></button>
+        {accessibilityPack && (
+          <button
+            className="public-info-button"
+            aria-label={t("exhibition", "ariaAccessibility")}
+            aria-pressed={showAccessibility}
+            onClick={() => { setShowMobileMenu(false); setShowAccessibility((value) => !value); setShowInfo(false); }}
+          >
+            <span aria-hidden style={{ fontSize: 15, fontWeight: 700, lineHeight: 1 }}>A</span>
+          </button>
+        )}
+      </div>
       {activeRoom && <div className="public-room-label"><span>ROOM {String(exhibition.rooms.indexOf(activeRoom) + 1).padStart(2, "0")}</span><i /> {activeRoom.name.toUpperCase()}</div>}
       {walking && (
         <div className="public-pov" role="group" aria-label={t("exhibition", "ariaPointOfView")}>
-          {(Object.keys(VIEW_PRESETS) as CameraViewPreset[]).map((view) => (
+          {(Object.keys(VIEW_PRESETS) as CameraViewPreset[]).map((view) => {
+            const ViewIcon = VIEW_ICONS[view];
+            return (
             <button
               key={view}
               type="button"
               className={cameraView === view ? "active" : ""}
               aria-pressed={cameraView === view}
+              aria-label={t("exhibition", VIEW_TITLE_KEYS[view])}
               title={t("exhibition", VIEW_TITLE_KEYS[view])}
               onClick={() => { setShowMobileMenu(false); requestCameraView(view); }}
-            >{t("exhibition", VIEW_PRESETS[view].labelKey)}</button>
-          ))}
+            ><ViewIcon size={16} /><span className="public-action-label">{t("exhibition", VIEW_PRESETS[view].labelKey)}</span></button>
+            );
+          })}
         </div>
       )}
       {exhibition.rooms.length > 1 && <nav className="public-room-nav" aria-label={t("exhibition", "ariaRooms")}>
@@ -596,7 +614,7 @@ export default function PublicExhibition({
         />
       )}
         <div className="public-chrome-row">
-      {walking && <button className="public-reset-view" onClick={() => { setShowMobileMenu(false); exitTour(); resetCameraView(); setSelected(undefined); walkReset.current += 1; }}>{t("exhibition", "entrance")}</button>}
+      {walking && <button className="public-reset-view" aria-label={t("exhibition", "entrance")} title={t("exhibition", "entrance")} onClick={() => { setShowMobileMenu(false); exitTour(); resetCameraView(); setSelected(undefined); walkReset.current += 1; }}><RotateCcw size={16} /><span className="public-action-label">{t("exhibition", "entrance")}</span></button>}
       {walking && xrSupport === "supported" && (
         <button
           className="public-fullscreen public-vr-button"
@@ -606,7 +624,7 @@ export default function PublicExhibition({
           onClick={() => { setShowMobileMenu(false); void (vrInSession ? exitVR() : enterVR()); }}
         ><Headset size={17} /><span className="public-action-label">{vrInSession ? t("vr", "exitVR") : t("vr", "enterVR")}</span></button>
       )}
-      <button className="public-fullscreen" aria-label={isFullscreen ? t("exhibition", "ariaExitFullscreen") : t("exhibition", "ariaFullscreen")} onClick={() => { setShowMobileMenu(false); void toggleFullscreen(); }}>{isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span className="public-action-label">{isFullscreen ? t("exhibition", "ariaExitFullscreen") : t("exhibition", "ariaFullscreen")}</span></button>
+      <button className="public-fullscreen" aria-label={isFullscreen ? t("exhibition", "ariaExitFullscreen") : t("exhibition", "ariaFullscreen")} title={isFullscreen ? t("exhibition", "ariaExitFullscreen") : t("exhibition", "ariaFullscreen")} onClick={() => { setShowMobileMenu(false); void toggleFullscreen(); }}>{isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span className="public-action-label">{isFullscreen ? t("exhibition", "ariaExitFullscreen") : t("exhibition", "ariaFullscreen")}</span></button>
         </div>
       {walking && (
         <ExhibitionAudioPlayer

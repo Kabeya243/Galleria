@@ -2395,3 +2395,219 @@ button, a, [role="button"] {
   .auth-noir-field-row input,
   .settings-field input { font-size: 16px; }
 }
+
+/* Minimalist exhibition viewer (28 Dec 2026, Kabeya's validated
+   mockup): no white top bar, the room runs to the edge. Back arrow
+   and hamburger are glass circles, the title floats centred, every
+   other control is a translucent glass icon (blur, no opaque white)
+   or lives in the hamburger panel. The Sunlight SUN slider stays
+   visible, restyled as an elegant glass pill. Chrome only: no room
+   plan, render or lighting change. This block overrides the older
+   floating-chrome rules above by cascade order. */
+.public-exhibition {
+  --glass: color-mix(in srgb, var(--surface) 62%, transparent);
+  --glass-hover: color-mix(in srgb, var(--surface) 84%, transparent);
+  --glass-border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  --glass-shadow: 0 4px 18px rgba(30, 26, 18, .12);
+}
+.public-exhibition .public-topbar {
+  height: auto; padding: 16px 18px; border-bottom: 0; background: transparent;
+  backdrop-filter: none; pointer-events: none;
+}
+.public-exhibition .public-back,
+.public-exhibition .public-menu-button {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+  border: var(--glass-border); border-radius: 999px; background: var(--glass);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow); color: var(--ink); cursor: pointer; pointer-events: auto;
+}
+.public-exhibition .public-back:hover,
+.public-exhibition .public-menu-button:hover { background: var(--glass-hover); }
+.public-exhibition .public-topbar-spacer { width: 44px; flex: none; }
+.public-exhibition .public-title { gap: 3px; min-width: 0; text-align: center; }
+.public-exhibition .public-title span {
+  color: var(--muted); font-size: 8px; letter-spacing: .2em;
+  text-shadow: 0 1px 10px color-mix(in srgb, var(--paper) 70%, transparent);
+}
+.public-exhibition .public-title strong {
+  color: var(--ink); font-size: 15px; font-weight: 650; letter-spacing: -.01em;
+  max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 12px color-mix(in srgb, var(--paper) 70%, transparent);
+}
+.public-exhibition .public-menu-button {
+  position: absolute; z-index: 9; top: 16px; right: 18px;
+}
+/* Hamburger panel (desktop): language / tour / list / share / info /
+   accessibility. Room line + room nav join it when open. */
+.public-exhibition .public-topbar-actions { display: none; }
+.public-exhibition .public-chrome.open .public-topbar-actions {
+  position: absolute; z-index: 8; top: 70px; right: 18px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+  max-width: calc(100vw - 36px); padding: 10px;
+  border: var(--glass-border); border-radius: 18px; background: var(--glass);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--glass-shadow);
+}
+.public-exhibition .public-topbar-actions select {
+  height: 38px; padding: 0 12px; border: var(--glass-border); border-radius: 999px;
+  background: transparent; color: var(--ink); font-size: 12px; cursor: pointer;
+}
+.public-exhibition .public-info-button {
+  width: 38px; height: 38px; border: var(--glass-border);
+  background: color-mix(in srgb, var(--surface) 45%, transparent); color: var(--ink);
+}
+.public-exhibition .public-info-button:hover { background: var(--glass-hover); }
+.public-exhibition .public-room-label,
+.public-exhibition .public-room-nav { display: none; }
+.public-exhibition .public-chrome.open .public-room-label {
+  position: absolute; z-index: 2; top: 76px; left: 50%; transform: translateX(-50%);
+  display: flex; color: var(--muted);
+  text-shadow: 0 1px 10px color-mix(in srgb, var(--paper) 70%, transparent);
+}
+.public-exhibition .public-chrome.open .public-room-nav {
+  position: absolute; z-index: 8; left: 50%; bottom: 24px; transform: translateX(-50%);
+  display: flex; padding: 5px; border: var(--glass-border); border-radius: 999px;
+  background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow);
+}
+.public-exhibition .public-room-nav button { border-radius: 999px; min-height: 32px; padding: 0 12px; font-size: 10px; }
+.public-exhibition .public-room-nav button.active { background: var(--ink); color: var(--paper); }
+/* Bottom-right: viewpoint icon pill + entrance/fullscreen/VR/music
+   glass circles above it. No text buttons. */
+.public-exhibition .public-pov {
+  right: 18px; bottom: 72px; gap: 2px; padding: 4px;
+  border: var(--glass-border); border-radius: 999px; background: var(--glass);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow);
+}
+.public-exhibition .public-pov button {
+  width: 44px; min-height: 36px; padding: 0; display: grid; place-items: center;
+  border-radius: 999px; color: var(--muted);
+}
+.public-exhibition .public-pov button:hover { color: var(--ink); }
+.public-exhibition .public-pov button.active { background: var(--ink); color: var(--paper); }
+.public-exhibition .public-reset-view,
+.public-exhibition .public-fullscreen,
+.public-exhibition .music-toggle {
+  width: 44px; height: 44px; min-height: 44px; padding: 0;
+  display: grid; place-items: center;
+  border: var(--glass-border); border-radius: 999px; background: var(--glass);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow); color: var(--ink); cursor: pointer;
+}
+.public-exhibition .public-reset-view:hover,
+.public-exhibition .public-fullscreen:hover,
+.public-exhibition .music-toggle:hover { background: var(--glass-hover); }
+.public-exhibition .music-toggle { right: 18px; bottom: 128px; }
+.public-exhibition .public-reset-view { right: 72px; bottom: 128px; }
+.public-exhibition .public-fullscreen { right: 126px; bottom: 128px; }
+.public-exhibition .public-vr-button { right: 180px; bottom: 128px; }
+.public-exhibition .public-vr-button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.public-exhibition .music-control {
+  right: 72px; bottom: 126px; border: var(--glass-border); border-radius: 999px;
+  background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow);
+}
+.public-exhibition .public-fullscreen-note {
+  right: 18px; bottom: 186px; border: var(--glass-border); border-radius: 12px;
+  background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+/* Bottom-left: small translucent walk arrows + floor-plan icon. */
+.public-exhibition .walk-pad {
+  left: 18px; bottom: 24px;
+  grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(2, 40px); gap: 4px;
+}
+.public-exhibition .walk-pad button {
+  border: var(--glass-border); border-radius: 999px; background: var(--glass);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow); font-size: 16px; color: var(--ink);
+}
+.public-exhibition .walk-pad button:active { background: var(--glass-hover); }
+.public-exhibition .exhibition-minimap { left: 18px; bottom: 120px; }
+.public-exhibition .minimap-toggle {
+  width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
+  border: var(--glass-border); border-radius: 999px; background: var(--glass);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow); color: var(--ink);
+}
+.public-exhibition .minimap-toggle:hover { background: var(--glass-hover); }
+.public-exhibition .minimap-toggle span { display: none; }
+.public-exhibition .minimap-panel {
+  border: var(--glass-border); border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--glass-shadow);
+}
+/* Footer: only the small faded signature, bottom-right. */
+.public-exhibition .public-footer {
+  left: auto; right: 22px; bottom: 34px; justify-content: flex-end;
+  font-size: 8px; letter-spacing: .14em; opacity: .72;
+}
+.public-exhibition .public-footer > span:first-child { display: none; }
+.public-exhibition .public-footer a { color: var(--muted); }
+/* SUN slider, kept visible (proper to the Sunlight gallery) but
+   classy: fine gold track, refined thumb. Position under the back
+   arrow; the inline top/left in gallery-scene is overridden here. */
+.public-exhibition .sunlight-sun-slider {
+  top: 72px !important; left: 18px !important;
+}
+.sunlight-sun-slider input[type="range"] {
+  -webkit-appearance: none; appearance: none; height: 2px; border-radius: 999px;
+  background: linear-gradient(90deg, rgba(176, 125, 43, .25), rgba(176, 125, 43, .85));
+  outline: none; cursor: pointer;
+}
+.sunlight-sun-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 15px; height: 15px;
+  border-radius: 999px; background: #fffdf8; border: 1.5px solid #b07d2b;
+  box-shadow: 0 1px 6px rgba(120, 84, 20, .35); cursor: pointer;
+}
+.sunlight-sun-slider input[type="range"]::-moz-range-thumb {
+  width: 13px; height: 13px; border-radius: 999px; background: #fffdf8;
+  border: 1.5px solid #b07d2b; box-shadow: 0 1px 6px rgba(120, 84, 20, .35); cursor: pointer;
+}
+.sunlight-sun-slider input[type="range"]::-moz-range-track {
+  height: 2px; border-radius: 999px;
+  background: linear-gradient(90deg, rgba(176, 125, 43, .25), rgba(176, 125, 43, .85));
+}
+.public-exhibition .public-back:focus-visible,
+.public-exhibition .public-menu-button:focus-visible,
+.public-exhibition .public-pov button:focus-visible,
+.public-exhibition .walk-pad button:focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+
+@media (max-width: 620px) {
+  /* Same minimalist chrome on phones: back + title + hamburger stay
+     visible; the sheet below holds everything else. */
+  .public-exhibition .public-topbar {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 0;
+  }
+  .public-exhibition .public-menu-button {
+    top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px;
+  }
+  .public-exhibition .public-title span { display: none; }
+  .public-exhibition .public-title strong { max-width: 46vw; font-size: 13px; }
+  .public-exhibition .sunlight-sun-slider {
+    top: calc(68px + env(safe-area-inset-top, 0px)) !important; left: 12px !important;
+  }
+  .public-exhibition .sunlight-sun-slider input[type="range"] { width: 82px !important; }
+  .public-exhibition .public-chrome.open {
+    top: calc(68px + env(safe-area-inset-top, 0px));
+  }
+  /* Sheet order now: actions, viewpoints, room line, room nav,
+     action grid, footer (header lives outside the sheet). */
+  .public-exhibition .public-chrome .public-topbar-actions { order: 1; position: static; display: flex; }
+  .public-exhibition .public-chrome .public-pov { order: 2; }
+  .public-exhibition .public-chrome .public-room-label { order: 3; display: flex; }
+  .public-exhibition .public-chrome .public-room-nav { order: 4; display: flex; }
+  .public-exhibition .public-chrome .public-chrome-actions { order: 5; }
+  .public-exhibition .public-chrome .public-footer { order: 6; display: flex; }
+  .public-exhibition .public-chrome .public-footer > span:first-child { display: inline; }
+  .public-exhibition .public-chrome .public-pov button {
+    width: auto; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .public-exhibition .public-chrome .public-pov .public-action-label { display: inline; }
+  .public-exhibition .public-chrome .minimap-toggle { width: 100%; height: auto; display: flex; }
+  .public-exhibition .public-chrome .minimap-toggle span { display: inline; }
+  .public-exhibition .walk-pad { left: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}

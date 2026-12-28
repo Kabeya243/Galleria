@@ -2611,3 +2611,45 @@ button, a, [role="button"] {
   .public-exhibition .public-chrome .minimap-toggle span { display: inline; }
   .public-exhibition .walk-pad { left: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
+
+@media (max-width: 620px) {
+  /* Sheet isolation: the desktop glass-icon absolute positions and
+     the desktop menu panel must not leak into the mobile sheet —
+     everything flows in the sheet grid again. */
+  .public-exhibition .public-chrome.open .public-topbar-actions {
+    position: static; display: flex; max-width: none; padding: 0;
+    border: 0; border-radius: 0; background: transparent;
+    backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+  }
+  .public-exhibition .public-chrome.open .public-room-label {
+    position: static; transform: none; display: flex;
+  }
+  .public-exhibition .public-chrome.open .public-room-nav {
+    position: static; transform: none; display: flex;
+  }
+  .public-exhibition .public-chrome .public-pov {
+    position: static; width: 100%;
+  }
+  .public-exhibition .public-chrome .exhibition-minimap,
+  .public-exhibition .public-chrome .public-reset-view,
+  .public-exhibition .public-chrome .public-fullscreen,
+  .public-exhibition .public-chrome .music-toggle,
+  .public-exhibition .public-chrome .music-control {
+    position: static; width: 100%; height: auto; min-height: 52px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--accent-soft); backdrop-filter: none;
+    -webkit-backdrop-filter: none; box-shadow: none; color: var(--ink);
+  }
+  .public-exhibition .public-chrome .music-control { min-height: 52px; }
+  .public-exhibition .public-menu-button {
+    background: var(--glass); color: var(--ink);
+  }
+}
+
+/* The exhibition viewer has its own hamburger (minimalist chrome);
+   the platform global burger must not cover it on phones — same
+   pattern as the Atelier editor above. */
+body:has(.public-exhibition) .global-burger,
+body:has(.public-exhibition) .global-burger-backdrop,
+body:has(.public-exhibition) .global-burger-menu { display: none; }

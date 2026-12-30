@@ -21,11 +21,11 @@ import {
   type MarketKind,
   type MediumKey,
 } from "@/lib/pricing";
-import page from "./redesign-pages.module.css";
-import dash from "./redesign-dashboard.module.css";
+import css from "./price-calculator.module.css";
 
-// Price My Work, in four steps: the artwork, your time and costs, how it
-// will sell, your price. The algorithm lives in lib/pricing.ts and every
+// Price My Work v2 (design validated by Kabeya, 30 Dec 2026): the
+// artwork is the hero, the price is the other hero, sliders and chips
+// first, every detail still editable below. The algorithm lives in lib/pricing.ts and every
 // line of it is shown. Money inputs are typed in the chosen currency and
 // converted with an editable rate; the math itself runs in USD. The price
 // can be copied, downloaded, saved as an estimate, or turned into a
@@ -129,12 +129,15 @@ export default function PriceCalculator() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [draftDone, setDraftDone] = useState(false);
 
+  /** Intl renders XOF as "F CFA 980,000"; artists read "980,000 FCFA". */
+  const fmt = (value: number, code: string) =>
+    formatCurrency(value, code).replace(/^F\s*CFA\s*(.+)$/, "$1 FCFA");
   const toUsd = (value: number) => (rate > 0 ? value / rate : value);
   const fromUsd = (valueUsd: number) => valueUsd * rate;
   /** A USD figure shown in the chosen currency, rounded for a price list. */
-  const price = (valueUsd: number) => formatCurrency(roundPrice(fromUsd(valueUsd), currency), currency);
+  const price = (valueUsd: number) => fmt(roundPrice(fromUsd(valueUsd), currency), currency);
   /** A USD figure shown exactly enough for the breakdown lines. */
-  const exact = (valueUsd: number) => formatCurrency(Math.round(fromUsd(valueUsd)), currency);
+  const exact = (valueUsd: number) => fmt(Math.round(fromUsd(valueUsd)), currency);
   /** Per-cm2 amounts are often under one unit; keep two decimals there. */
   const small = (valueUsd: number) => {
     const value = fromUsd(valueUsd);
@@ -311,7 +314,7 @@ export default function PriceCalculator() {
       `${t("priceTool", "perCm2")}: ${small(result.perCm2Usd)}`,
       "",
       t("priceTool", "breakdown"),
-      `${fill(t("priceTool", "bdLabour"), { hours: String(hours), rate: formatCurrency(hourly, currency) })}: ${exact(result.labourUsd)}`,
+      `${fill(t("priceTool", "bdLabour"), { hours: String(hours), rate: fmt(hourly, currency) })}: ${exact(result.labourUsd)}`,
       `${t("priceTool", "bdBase")}: ${exact(result.baseCostsUsd)}`,
       `${t("priceTool", "bdCost")}: ${exact(result.costUsd)}`,
       `${t("priceTool", "bdCostPlus")}: ${exact(result.costPlusUsd)}`,
@@ -488,7 +491,7 @@ export default function PriceCalculator() {
   }
 
   const breakdownRows: Array<{ label: string; valueUsd: number; strong?: boolean }> = [
-    { label: fill(t("priceTool", "bdLabour"), { hours: String(hours), rate: formatCurrency(hourly, currency) }), valueUsd: result.labourUsd },
+    { label: fill(t("priceTool", "bdLabour"), { hours: String(hours), rate: fmt(hourly, currency) }), valueUsd: result.labourUsd },
     { label: t("priceTool", "bdBase"), valueUsd: result.baseCostsUsd },
     { label: t("priceTool", "bdCost"), valueUsd: result.costUsd, strong: true },
     { label: t("priceTool", "bdCostPlus"), valueUsd: result.costPlusUsd },
@@ -503,236 +506,325 @@ export default function PriceCalculator() {
     { label: fill(t("priceTool", "bdMarket"), { mult: String(result.marketMultiplier) }), valueUsd: result.netTargetUsd, strong: true },
     { label: fill(t("priceTool", "bdGrossUp"), { pct: String(commissionPct) }), valueUsd: result.recommendedUsd, strong: true },
   ];
-  const barMax = Math.max(...breakdownRows.map((row) => row.valueUsd), 1);
 
-  const chip = (on: boolean) => `${page.chip} ${on ? page.chipOn : ""}`;
-  const stepHead = (index: number, label: string) => (
-    <div className={dash.cardHead}>
-      <div>
-        <span className={dash.eyebrow}>{index} / 4</span>
-        <h2>{label}</h2>
-      </div>
-    </div>
-  );
+  const chip = (on: boolean) => `${css.chip} ${on ? css.chipOn : ""}`;
+  const sliderFill = (value: number, max: number) => ({
+    background: `linear-gradient(90deg, #d2af69 ${Math.min(100, Math.max(0, (value / max) * 100))}%, #ece3d2 ${Math.min(100, Math.max(0, (value / max) * 100))}%)`,
+  });
+  const rangeSpan = Math.max(result.ceilingUsd - result.floorUsd, 1);
+  const rangePos = Math.min(96, Math.max(4, ((result.recommendedUsd - result.floorUsd) / rangeSpan) * 100));
+  const equivalents = ["USD", "XOF", "UGX"]
+    .filter((code) => code !== currency)
+    .map((code) =>
+      fmt(roundPrice(result.recommendedUsd * (rates[code] || STATIC_RATES[code] || 1), code), code),
+    )
+    .join(" · ");
+  const displayTitle = title.trim() || t("priceTool", "untitled");
+  const displayMedium = mediumLabel || t("priceTool", MEDIUM_LABEL_KEYS[medium]);
 
   return (
-    <div className={page.sectionStack}>
-      <p className={dash.cardSub} style={{ margin: 0 }}>{t("priceTool", "intro")}</p>
-
-      <section className={dash.card} aria-label={t("priceTool", "step1")}>
-        {stepHead(1, t("priceTool", "step1"))}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: "14px 0" }}>
-          <LibraryPicker media="image" onPick={pickLibraryWork} />
-          <span className={dash.cardSub} style={{ margin: 0 }}>{t("priceTool", "pickHint")}</span>
+    <div className={css.root}>
+      <div className={css.topRow}>
+        <p className={css.intro}>{t("priceTool", "intro")}</p>
+        <div className={css.progress} aria-hidden="true">
+          <span className={css.progressLabel}>{fill(t("priceTool", "stepOf"), { step: "2" })}</span>
+          <span className={css.traits}>
+            <span className={`${css.trait} ${css.traitOn}`} />
+            <span className={`${css.trait} ${css.traitOn}`} />
+            <span className={css.trait} />
+          </span>
         </div>
-        {pickedNote && <p className={dash.cardSub} role="status" style={{ margin: "0 0 14px" }}>{pickedNote}</p>}
-        <div className={page.formGrid}>
-          <label className={page.field}>
-            <span>{t("priceTool", "title")}</span>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className={page.input} placeholder={t("priceTool", "titlePlaceholder")} />
-          </label>
-          <label className={page.field}>
-            <span>{t("priceTool", "medium")}</span>
-            <select
-              value={medium}
-              onChange={(e) => { setMedium(e.target.value as MediumKey); setMediumLabel(""); }}
-              className={page.select}
-            >
-              {(Object.keys(MEDIUM_LABEL_KEYS) as MediumKey[]).map((key) => (
-                <option key={key} value={key}>{t("priceTool", MEDIUM_LABEL_KEYS[key])}</option>
-              ))}
-            </select>
-          </label>
-          <label className={page.field}>
-            <span>{t("priceTool", "width")}</span>
-            <input type="number" min={1} value={widthCm} onChange={(e) => setWidthCm(Number(e.target.value))} className={page.input} />
-          </label>
-          <label className={page.field}>
-            <span>{t("priceTool", "height")}</span>
-            <input type="number" min={1} value={heightCm} onChange={(e) => setHeightCm(Number(e.target.value))} className={page.input} />
-          </label>
-          <label className={page.field}>
-            <span>{t("priceTool", "year")}</span>
-            <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} className={page.input} />
-          </label>
-          <div className={page.field}>
-            <span>{widthCm} × {heightCm} cm</span>
-            <p className={dash.cardSub} style={{ margin: "10px 0 0" }}>
-              {fill(t("priceTool", "area"), { area: result.areaCm2.toLocaleString("en-US") })}
+      </div>
+
+      <section className={css.hero} aria-label={t("priceTool", "step4")}>
+        <div className={css.artwork}>
+          {picked?.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={picked.imageUrl} alt={displayTitle} />
+          ) : (
+            <div className={css.artworkPlaceholder}>
+              <span>{displayMedium}</span>
+              <strong>{displayTitle}</strong>
+              <span>{widthCm} × {heightCm} cm · {year.trim()}</span>
+            </div>
+          )}
+          <div className={css.pickerSlot}>
+            <LibraryPicker media="image" onPick={pickLibraryWork} />
+          </div>
+          <div className={css.cartel}>
+            <h2>{displayTitle}</h2>
+            <p>
+              {displayMedium} · {widthCm} × {heightCm} cm · {year.trim()}
+              {edition === "limited" ? ` · ${t("priceTool", "edLimited")} ${editionSize}` : edition === "open" ? ` · ${t("priceTool", "edOpen")}` : ""}
             </p>
           </div>
         </div>
-      </section>
 
-      <section className={dash.card} aria-label={t("priceTool", "step2")}>
-        {stepHead(2, t("priceTool", "step2"))}
-        <div className={page.formGrid} style={{ marginTop: 14 }}>
-          <label className={page.field}>
-            <span>{t("priceTool", "currency")}</span>
-            <select value={currency} onChange={(e) => changeCurrency(e.target.value)} className={page.select}>
-              {PRICE_CURRENCIES.map((code) => (
-                <option key={code} value={code}>{code === "XOF" ? "FCFA (XOF)" : code}</option>
+        <div className={css.panel}>
+          <p className={css.eyebrow}>{t("priceTool", "recommended")}</p>
+          <div className={css.bigPrice}>{price(result.recommendedUsd)}</div>
+          <p className={css.equivalents}>{equivalents}</p>
+
+          <div className={css.segmented} role="group" aria-label={t("priceTool", "currency")}>
+            {["USD", "XOF", "UGX"].map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={currency === code ? css.segOn : ""}
+                aria-pressed={currency === code}
+                onClick={() => changeCurrency(code)}
+              >
+                {code === "XOF" ? "FCFA" : code}
+              </button>
+            ))}
+          </div>
+          <div className={css.otherCurrency}>
+            <label htmlFor="price-other-currency">{t("priceTool", "otherCurrency")}</label>
+            <select
+              id="price-other-currency"
+              value={["USD", "XOF", "UGX"].includes(currency) ? "" : currency}
+              onChange={(e) => { if (e.target.value) changeCurrency(e.target.value); }}
+            >
+              <option value="">···</option>
+              {PRICE_CURRENCIES.filter((code) => !["USD", "XOF", "UGX"].includes(code)).map((code) => (
+                <option key={code} value={code}>{code}</option>
               ))}
             </select>
-          </label>
-          {currency !== "USD" && (
-            <label className={page.field}>
-              <span>{t("priceTool", "rateLabel")} {currency}</span>
-              <input
-                type="number" min={0} step="any" value={rate}
-                onChange={(e) => setRates((all) => ({ ...all, [currency]: Number(e.target.value) }))}
-                className={page.input}
-              />
-              <span className={page.fieldHint}>{t("priceTool", "rateHint")}</span>
-            </label>
-          )}
-          <label className={page.field}>
-            <span>{t("priceTool", "years")}</span>
-            <input type="number" min={0} max={70} value={years} onChange={(e) => changeYears(Number(e.target.value))} className={page.input} />
-          </label>
-          <div className={page.field}>
-            <span>{t("priceTool", "stage")}</span>
-            <div className={page.chips}>
-              {(["emerging", "established", "represented"] as CareerStage[]).map((key) => (
-                <button
-                  key={key} type="button" className={chip(stage === key)}
-                  onClick={() => { stageTouched.current = true; applyStage(key, years); }}
-                >
-                  {t("priceTool", key === "emerging" ? "stageEmerging" : key === "established" ? "stageEstablished" : "stageRepresented")}
-                </button>
-              ))}
-            </div>
-            <span className={page.fieldHint}>{t("priceTool", "stageHint")}</span>
+            <span>{t("priceTool", "perCm2")} {small(result.perCm2Usd)}</span>
           </div>
-          <label className={page.field}>
-            <span>{t("priceTool", "hours")}</span>
-            <input type="number" min={0} value={hours} onChange={(e) => setHours(Number(e.target.value))} className={page.input} />
-          </label>
-          <label className={page.field}>
-            <span>{fill(t("priceTool", "hourlyRate"), { currency })}</span>
+
+          <div className={css.range}>
+            <p className={css.rangeLabel}>{t("priceTool", "fairRange")}</p>
+            <div className={css.rangeTrack} aria-hidden="true">
+              <div className={css.rangeFill} style={{ left: "4%", right: "4%" }} />
+              <div className={css.rangeDot} style={{ left: `${rangePos}%` }} />
+            </div>
+            <div className={css.rangeEnds}>
+              <span>{t("priceTool", "floor").split(",")[0]} <strong>{price(result.floorUsd)}</strong></span>
+              <span>{t("priceTool", "ceiling").split(",")[0]} <strong>{price(result.ceilingUsd)}</strong></span>
+            </div>
+            <p className={css.netLine}>
+              {commissionPct > 0
+                ? fill(t("priceTool", "youKeep"), { net: exact(result.artistNetUsd), pct: String(commissionPct) })
+                : fill(t("priceTool", "youKeepDirect"), { net: exact(result.artistNetUsd) })}
+            </p>
+          </div>
+
+          <hr className={css.divider} />
+
+          <div className={css.sliderBlock}>
+            <div className={css.sliderHead}>
+              <label htmlFor="price-hours">{t("priceTool", "hours")}</label>
+              <span className={css.sliderValue}>{hours} h</span>
+            </div>
             <input
-              type="number" min={0} value={hourly}
-              onChange={(e) => { hourlyTouched.current = true; setHourly(Number(e.target.value)); }}
-              className={page.input}
+              id="price-hours"
+              type="range"
+              min={0}
+              max={300}
+              step={1}
+              value={Math.min(hours, 300)}
+              onChange={(e) => setHours(Number(e.target.value))}
+              className={css.slider}
+              style={sliderFill(Math.min(hours, 300), 300)}
             />
-            <span className={page.fieldHint}>
-              {fill(t("priceTool", "hourlySuggested"), { rate: formatCurrency(suggestedHourly, currency) })}{" "}
-              {hourly !== suggestedHourly && (
-                <button type="button" className={page.chip} style={{ padding: "2px 10px" }}
-                  onClick={() => { hourlyTouched.current = false; setHourly(suggestedHourly); }}>
-                  {t("priceTool", "useSuggested")}
-                </button>
-              )}
-            </span>
-          </label>
-          <label className={page.field}>
-            <span>{fill(t("priceTool", "materials"), { currency })}</span>
-            <input type="number" min={0} value={materials} onChange={(e) => setMaterials(Number(e.target.value))} className={page.input} />
-          </label>
-          <label className={page.field}>
-            <span>{fill(t("priceTool", "framing"), { currency })}</span>
-            <input type="number" min={0} value={framing} onChange={(e) => setFraming(Number(e.target.value))} className={page.input} />
-          </label>
-          <label className={page.field}>
-            <span>{fill(t("priceTool", "shipping"), { currency })}</span>
-            <input type="number" min={0} value={shipping} onChange={(e) => setShipping(Number(e.target.value))} className={page.input} />
-            <span className={page.fieldHint}>{t("priceTool", "costsHint")}</span>
-          </label>
+          </div>
+
+          <div className={css.sliderBlock}>
+            <div className={css.sliderHead}>
+              <label htmlFor="price-commission">{t("priceTool", "commission")}</label>
+              <span className={css.sliderValue}>{commissionPct} %</span>
+            </div>
+            <input
+              id="price-commission"
+              type="range"
+              min={0}
+              max={70}
+              step={1}
+              value={Math.min(commissionPct, 70)}
+              onChange={(e) => setCommissionPct(Number(e.target.value))}
+              className={css.slider}
+              style={sliderFill(Math.min(commissionPct, 70), 70)}
+            />
+          </div>
+
+          <div className={css.chips} role="group" aria-label={t("priceTool", "stage")}>
+            {(["emerging", "established", "represented"] as CareerStage[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={chip(stage === key)}
+                aria-pressed={stage === key}
+                onClick={() => { stageTouched.current = true; applyStage(key, years); }}
+              >
+                {t("priceTool", key === "emerging" ? "stageEmerging" : key === "established" ? "stageEstablished" : "stageRepresented")}
+              </button>
+            ))}
+          </div>
+
+          <details className={css.why}>
+            <summary>{t("priceTool", "whyPrice")}</summary>
+            <div className={css.whyBody}>
+              {breakdownRows.map((row) => (
+                <div key={row.label} className={css.breakRow}>
+                  <span className={row.strong ? css.breakStrong : ""}>{row.label}</span>
+                  <strong>{exact(row.valueUsd)}</strong>
+                </div>
+              ))}
+              <p className={css.howText}>
+                <strong>{t("priceTool", "howTitle")}.</strong> {t("priceTool", "howText")} {t("priceTool", "rangeHint")}
+              </p>
+            </div>
+          </details>
+
+          <button type="button" className={css.cta} onClick={() => void createDraft()} disabled={busyAction !== null}>
+            {busyAction === "draft" ? t("priceTool", "creatingDraft") : t("priceTool", "createDraft")}
+          </button>
+          <p className={css.ctaNote}>{t("priceTool", "nothingPublished")}</p>
+          {actionNote && <p role="status" className={css.note}>{actionNote}</p>}
+          {actionError && <p role="alert" className={css.error}>{actionError}</p>}
         </div>
       </section>
 
-      <section className={dash.card} aria-label={t("priceTool", "step3")}>
-        {stepHead(3, t("priceTool", "step3"))}
-        <div className={page.formGrid} style={{ marginTop: 14 }}>
-          <div className={page.field}>
-            <span>{t("priceTool", "edition")}</span>
-            <div className={page.chips}>
-              <button type="button" className={chip(edition === "unique")} onClick={() => setEdition("unique")}>{t("priceTool", "edUnique")}</button>
-              <button type="button" className={chip(edition === "limited")} onClick={() => setEdition("limited")}>{t("priceTool", "edLimited")}</button>
-              <button type="button" className={chip(edition === "open")} onClick={() => setEdition("open")}>{t("priceTool", "edOpen")}</button>
-            </div>
-            <span className={page.fieldHint}>{t("priceTool", "editionHint")}</span>
-          </div>
-          {edition === "limited" && (
-            <label className={page.field}>
-              <span>{t("priceTool", "editionSize")}</span>
-              <input type="number" min={2} max={10000} value={editionSize} onChange={(e) => setEditionSize(Number(e.target.value))} className={page.input} />
+      {pickedNote && <p className={css.note} role="status" style={{ margin: 0 }}>{pickedNote}</p>}
+
+      <div className={css.detailsGrid}>
+        <section className={css.card} aria-label={t("priceTool", "step1")}>
+          <h3>{t("priceTool", "step1")}</h3>
+          <p className={css.cardSub}>{t("priceTool", "pickHint")}</p>
+          <div className={css.formGrid}>
+            <label className={css.field}>
+              <span>{t("priceTool", "title")}</span>
+              <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("priceTool", "titlePlaceholder")} />
             </label>
-          )}
-          <div className={page.field}>
-            <span>{t("priceTool", "commission")}</span>
-            <div className={page.chips}>
-              <button type="button" className={chip(commissionPct === 0)} onClick={() => setCommissionPct(0)}>{t("priceTool", "direct")}</button>
-              <button type="button" className={chip(commissionPct === 40)} onClick={() => setCommissionPct(40)}>{t("priceTool", "gallery40")}</button>
-              <button type="button" className={chip(commissionPct === 50)} onClick={() => setCommissionPct(50)}>{t("priceTool", "gallery50")}</button>
+            <label className={css.field}>
+              <span>{t("priceTool", "medium")}</span>
+              <select value={medium} onChange={(e) => { setMedium(e.target.value as MediumKey); setMediumLabel(""); }}>
+                {(Object.keys(MEDIUM_LABEL_KEYS) as MediumKey[]).map((key) => (
+                  <option key={key} value={key}>{t("priceTool", MEDIUM_LABEL_KEYS[key])}</option>
+                ))}
+              </select>
+            </label>
+            <label className={css.field}>
+              <span>{t("priceTool", "width")}</span>
+              <input type="number" min={1} value={widthCm} onChange={(e) => setWidthCm(Number(e.target.value))} />
+            </label>
+            <label className={css.field}>
+              <span>{t("priceTool", "height")}</span>
+              <input type="number" min={1} value={heightCm} onChange={(e) => setHeightCm(Number(e.target.value))} />
+            </label>
+            <label className={css.field}>
+              <span>{t("priceTool", "year")}</span>
+              <input type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(e.target.value)} />
+            </label>
+            <div className={css.field}>
+              <span>{widthCm} × {heightCm} cm</span>
+              <span className={css.hint}>{fill(t("priceTool", "area"), { area: result.areaCm2.toLocaleString("en-US") })}</span>
             </div>
-            <span className={page.fieldHint}>{t("priceTool", "commissionHint")}</span>
           </div>
-          <label className={page.field}>
-            <span>{t("priceTool", "commissionPct")}</span>
-            <input type="number" min={0} max={90} value={commissionPct} onChange={(e) => setCommissionPct(Number(e.target.value))} className={page.input} />
-          </label>
-          <div className={page.field}>
-            <span>{t("priceTool", "market")}</span>
-            <div className={page.chips}>
-              <button type="button" className={chip(market === "local")} onClick={() => setMarket("local")}>{t("priceTool", "marketLocal")}</button>
-              <button type="button" className={chip(market === "regional")} onClick={() => setMarket("regional")}>{t("priceTool", "marketRegional")}</button>
-              <button type="button" className={chip(market === "international")} onClick={() => setMarket("international")}>{t("priceTool", "marketInternational")}</button>
-            </div>
-            <span className={page.fieldHint}>{t("priceTool", "marketHint")}</span>
+        </section>
+
+        <section className={css.card} aria-label={t("priceTool", "step2")}>
+          <h3>{t("priceTool", "step2")}</h3>
+          <p className={css.cardSub}>{t("priceTool", "costsHint")}</p>
+          <div className={css.formGrid}>
+            <label className={css.field}>
+              <span>{t("priceTool", "years")}</span>
+              <input type="number" min={0} max={70} value={years} onChange={(e) => changeYears(Number(e.target.value))} />
+              <span className={css.hint}>{t("priceTool", "stageHint")}</span>
+            </label>
+            <label className={css.field}>
+              <span>{t("priceTool", "hours")}</span>
+              <input type="number" min={0} value={hours} onChange={(e) => setHours(Number(e.target.value))} />
+            </label>
+            <label className={css.field}>
+              <span>{fill(t("priceTool", "hourlyRate"), { currency: currency === "XOF" ? "FCFA" : currency })}</span>
+              <input
+                type="number" min={0} value={hourly}
+                onChange={(e) => { hourlyTouched.current = true; setHourly(Number(e.target.value)); }}
+              />
+              <span className={css.hint}>
+                {fill(t("priceTool", "hourlySuggested"), { rate: fmt(suggestedHourly, currency) })}{" "}
+                {hourly !== suggestedHourly && (
+                  <button type="button" className={css.linkBtn} onClick={() => { hourlyTouched.current = false; setHourly(suggestedHourly); }}>
+                    {t("priceTool", "useSuggested")}
+                  </button>
+                )}
+              </span>
+            </label>
+            <label className={css.field}>
+              <span>{fill(t("priceTool", "materials"), { currency: currency === "XOF" ? "FCFA" : currency })}</span>
+              <input type="number" min={0} value={materials} onChange={(e) => setMaterials(Number(e.target.value))} />
+            </label>
+            <label className={css.field}>
+              <span>{fill(t("priceTool", "framing"), { currency: currency === "XOF" ? "FCFA" : currency })}</span>
+              <input type="number" min={0} value={framing} onChange={(e) => setFraming(Number(e.target.value))} />
+            </label>
+            <label className={css.field}>
+              <span>{fill(t("priceTool", "shipping"), { currency: currency === "XOF" ? "FCFA" : currency })}</span>
+              <input type="number" min={0} value={shipping} onChange={(e) => setShipping(Number(e.target.value))} />
+            </label>
+            {currency !== "USD" && (
+              <label className={css.field}>
+                <span>{t("priceTool", "rateLabel")} {currency === "XOF" ? "FCFA" : currency}</span>
+                <input
+                  type="number" min={0} step="any" value={rate}
+                  onChange={(e) => setRates((all) => ({ ...all, [currency]: Number(e.target.value) }))}
+                />
+                <span className={css.hint}>{t("priceTool", "rateHint")}</span>
+              </label>
+            )}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className={dash.card} aria-label={t("priceTool", "step4")}>
-        {stepHead(4, t("priceTool", "step4"))}
-        <p className={dash.cardSub} style={{ marginTop: 10 }}>
-          {title.trim() ? `${title.trim()} · ` : ""}
-          {mediumLabel || t("priceTool", MEDIUM_LABEL_KEYS[medium])} · {widthCm} × {heightCm} cm · {year.trim()}
-          {edition === "limited" ? ` · ${t("priceTool", "edLimited")} ${editionSize}` : edition === "open" ? ` · ${t("priceTool", "edOpen")}` : ""}
-        </p>
-        <div className={`${dash.kpiValue} ${dash.tnum}`}>{price(result.recommendedUsd)}</div>
-        <p className={dash.cardSub}>{t("priceTool", "recommended")}{currency !== "USD" ? ` · ${formatCurrency(roundPrice(result.recommendedUsd, "USD"), "USD")}` : ""}</p>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginTop: 18 }}>
-          {[
-            { label: t("priceTool", "floor"), value: price(result.floorUsd) },
-            { label: t("priceTool", "ceiling"), value: price(result.ceilingUsd) },
-            { label: t("priceTool", "artistNet"), value: exact(result.artistNetUsd) },
-            ...(commissionPct > 0 ? [{ label: `${t("priceTool", "galleryShare")} (${commissionPct}%)`, value: exact(result.galleryShareUsd) }] : []),
-            { label: t("priceTool", "perCm2"), value: small(result.perCm2Usd) },
-          ].map((item) => (
-            <div key={item.label} style={{ border: "1px solid var(--rd-border)", borderRadius: 12, padding: "12px 14px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--rd-t3)" }}>{item.label}</div>
-              <div className={dash.tnum} style={{ fontSize: 19, fontWeight: 800, marginTop: 4 }}>{item.value}</div>
-            </div>
-          ))}
-        </div>
-        <p className={dash.cardSub} style={{ marginTop: 12 }}>{t("priceTool", "rangeHint")}</p>
-
-        <h3 style={{ margin: "24px 0 6px", fontSize: 15 }}>{t("priceTool", "breakdown")}</h3>
-        <div>
-          {breakdownRows.map((row) => (
-            <div key={row.label} style={{ padding: "8px 0", borderTop: "1px solid var(--rd-border)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13.5 }}>
-                <span style={{ color: row.strong ? "var(--rd-text)" : "var(--rd-t2)", fontWeight: row.strong ? 700 : 400 }}>{row.label}</span>
-                <span className={dash.tnum} style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{exact(row.valueUsd)}</span>
+        <section className={css.card} aria-label={t("priceTool", "step3")}>
+          <h3>{t("priceTool", "step3")}</h3>
+          <p className={css.cardSub}>{t("priceTool", "commissionHint")}</p>
+          <div className={css.formGrid}>
+            <div className={css.field}>
+              <span>{t("priceTool", "edition")}</span>
+              <div className={css.miniChips}>
+                <button type="button" className={chip(edition === "unique")} onClick={() => setEdition("unique")}>{t("priceTool", "edUnique")}</button>
+                <button type="button" className={chip(edition === "limited")} onClick={() => setEdition("limited")}>{t("priceTool", "edLimited")}</button>
+                <button type="button" className={chip(edition === "open")} onClick={() => setEdition("open")}>{t("priceTool", "edOpen")}</button>
               </div>
-              <div className={page.barTrack} style={{ marginTop: 6 }} aria-hidden="true">
-                <div className={page.barFill} style={{ width: `${Math.max(2, (row.valueUsd / barMax) * 100)}%` }} />
+              <span className={css.hint}>{t("priceTool", "editionHint")}</span>
+            </div>
+            {edition === "limited" && (
+              <label className={css.field}>
+                <span>{t("priceTool", "editionSize")}</span>
+                <input type="number" min={2} max={10000} value={editionSize} onChange={(e) => setEditionSize(Number(e.target.value))} />
+              </label>
+            )}
+            <div className={css.field}>
+              <span>{t("priceTool", "commission")}</span>
+              <div className={css.miniChips}>
+                <button type="button" className={chip(commissionPct === 0)} onClick={() => setCommissionPct(0)}>{t("priceTool", "direct")}</button>
+                <button type="button" className={chip(commissionPct === 40)} onClick={() => setCommissionPct(40)}>{t("priceTool", "gallery40")}</button>
+                <button type="button" className={chip(commissionPct === 50)} onClick={() => setCommissionPct(50)}>{t("priceTool", "gallery50")}</button>
               </div>
             </div>
-          ))}
-        </div>
-        <p className={dash.cardSub} style={{ marginTop: 14 }}>
-          <strong>{t("priceTool", "howTitle")}.</strong> {t("priceTool", "howText")}
-        </p>
+            <label className={css.field}>
+              <span>{t("priceTool", "commissionPct")}</span>
+              <input type="number" min={0} max={90} value={commissionPct} onChange={(e) => setCommissionPct(Number(e.target.value))} />
+            </label>
+            <div className={css.field}>
+              <span>{t("priceTool", "market")}</span>
+              <div className={css.miniChips}>
+                <button type="button" className={chip(market === "local")} onClick={() => setMarket("local")}>{t("priceTool", "marketLocal")}</button>
+                <button type="button" className={chip(market === "regional")} onClick={() => setMarket("regional")}>{t("priceTool", "marketRegional")}</button>
+                <button type="button" className={chip(market === "international")} onClick={() => setMarket("international")}>{t("priceTool", "marketInternational")}</button>
+              </div>
+              <span className={css.hint}>{t("priceTool", "marketHint")}</span>
+            </div>
+          </div>
+        </section>
 
-        <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
-          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>{t("priceTool", "compareTitle")}</h3>
+        <section className={css.card} aria-label={t("priceTool", "compareTitle")}>
+          <h3>{t("priceTool", "compareTitle")}</h3>
           {ownListings !== null && ownMedian !== null ? (
             <>
-              <p className={dash.cardSub}>
+              <p className={css.cardSub}>
                 {fill(t("priceTool", "compareText"), {
                   count: String(ownListings.length),
                   median: price(ownMedian),
@@ -740,45 +832,38 @@ export default function PriceCalculator() {
                 })}
               </p>
               {ownPerCm2 !== null && (
-                <p className={dash.cardSub} style={{ marginTop: 6 }}>
-                  {fill(t("priceTool", "comparePerCm2"), {
-                    mine: small(ownPerCm2),
-                    yours: small(result.perCm2Usd),
-                  })}
+                <p className={css.cardSub} style={{ marginTop: 8 }}>
+                  {fill(t("priceTool", "comparePerCm2"), { mine: small(ownPerCm2), yours: small(result.perCm2Usd) })}
                 </p>
               )}
             </>
           ) : (
-            <p className={dash.cardSub}>{t("priceTool", "compareNone")}</p>
+            <p className={css.cardSub}>{t("priceTool", "compareNone")}</p>
           )}
-        </div>
 
-        <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
-          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>{t("priceTool", "aiTitle")}</h3>
-          <p className={dash.cardSub} style={{ margin: "0 0 12px" }}>{t("priceTool", "aiHint")}</p>
-          <button type="button" className={`${page.btn} ${page.btnCta}`} onClick={() => void suggestWithAi()} disabled={aiBusy}>
-            {aiBusy ? t("priceTool", "aiThinking") : aiSuggestion ? t("priceTool", "aiAgain") : t("priceTool", "aiButton")}
-          </button>
-          {aiError && (
-            <p role="alert" className={dash.cardSub} style={{ marginTop: 12, color: "var(--rd-red)", fontWeight: 600 }}>{aiError}</p>
-          )}
+          <h3 style={{ marginTop: 26 }}>{t("priceTool", "aiTitle")}</h3>
+          <p className={css.cardSub}>{t("priceTool", "aiHint")}</p>
+          <div className={css.actions}>
+            <button type="button" className={`${css.btn} ${css.btnGold}`} onClick={() => void suggestWithAi()} disabled={aiBusy}>
+              {aiBusy ? t("priceTool", "aiThinking") : aiSuggestion ? t("priceTool", "aiAgain") : t("priceTool", "aiButton")}
+            </button>
+          </div>
+          {aiError && <p role="alert" className={css.error}>{aiError}</p>}
           {aiRawText && !aiSuggestion && (
-            <div style={{ marginTop: 12 }}>
-              <p className={dash.cardSub} style={{ color: "var(--rd-red)", fontWeight: 600 }}>{t("priceTool", "aiRaw")}</p>
-              <p className={dash.cardSub} style={{ marginTop: 8, padding: 12, border: "1px solid var(--rd-border)", borderRadius: 8, whiteSpace: "pre-wrap" }}>
-                {aiRawText}
-              </p>
-            </div>
+            <>
+              <p className={css.error}>{t("priceTool", "aiRaw")}</p>
+              <p className={css.rawText}>{aiRawText}</p>
+            </>
           )}
           {aiSuggestion && (
-            <div style={{ marginTop: 16, border: "1px solid var(--rd-border)", borderRadius: 12, padding: "14px 16px" }}>
-              <span className={dash.eyebrow}>{t("priceTool", "aiLabel")}</span>
-              <div className={`${dash.kpiValue} ${dash.tnum}`} style={{ fontSize: 26 }}>{price(aiSuggestion.recommended)}</div>
-              <p className={dash.cardSub}>
+            <div className={css.aiBox}>
+              <span className={css.eyebrow}>{t("priceTool", "aiLabel")}</span>
+              <div className={css.aiPrice}>{price(aiSuggestion.recommended)}</div>
+              <p className={css.cardSub}>
                 {fill(t("priceTool", "aiRange"), { low: price(aiSuggestion.low), high: price(aiSuggestion.high) })}
               </p>
-              <p className={dash.cardSub} style={{ marginTop: 8 }}>{aiSuggestion.justification}</p>
-              <p className={dash.cardSub} style={{ marginTop: 8 }}>
+              <p className={css.cardSub} style={{ marginTop: 8 }}>{aiSuggestion.justification}</p>
+              <p className={css.cardSub} style={{ marginTop: 8 }}>
                 {fill(t("priceTool", "aiDiff"), {
                   pct: String(Math.abs(Math.round(((aiSuggestion.recommended - result.recommendedUsd) / result.recommendedUsd) * 100))),
                   side: t("priceTool", aiSuggestion.recommended >= result.recommendedUsd ? "above" : "below"),
@@ -786,51 +871,55 @@ export default function PriceCalculator() {
               </p>
             </div>
           )}
-        </div>
+        </section>
 
-        <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
-          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>{t("priceTool", "actionsTitle")}</h3>
-          <p className={dash.cardSub} style={{ margin: "0 0 12px" }}>{t("priceTool", "draftHint")}</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-            <button type="button" className={`${page.btn} ${page.btnCta}`} onClick={() => void createDraft()} disabled={busyAction !== null}>
-              {busyAction === "draft" ? t("priceTool", "creatingDraft") : t("priceTool", "createDraft")}
-            </button>
-            <button type="button" className={page.btn} onClick={() => void saveEstimate()} disabled={busyAction !== null}>
+        <section className={css.card} aria-label={t("priceTool", "actionsTitle")}>
+          <h3>{t("priceTool", "actionsTitle")}</h3>
+          <p className={css.cardSub}>{t("priceTool", "draftHint")}</p>
+          <div className={css.actions}>
+            <button type="button" className={css.btn} onClick={() => void saveEstimate()} disabled={busyAction !== null}>
               {busyAction === "save" ? t("priceTool", "saving") : t("priceTool", "saveEstimate")}
             </button>
-            <button type="button" className={page.btn} onClick={() => void copySummary()}>{t("priceTool", "copySummary")}</button>
-            <button type="button" className={page.btn} onClick={downloadSummary}>{t("priceTool", "downloadSummary")}</button>
-            <button type="button" className={page.btn} onClick={() => void shareSummary()}>{t("priceTool", "shareSummary")}</button>
+            <button type="button" className={css.btn} onClick={() => void copySummary()}>{t("priceTool", "copySummary")}</button>
+            <button type="button" className={css.btn} onClick={downloadSummary}>{t("priceTool", "downloadSummary")}</button>
+            <button type="button" className={css.btn} onClick={() => void shareSummary()}>{t("priceTool", "shareSummary")}</button>
             {draftDone && (
-              <Link href="/tools/marketplace" className={page.btn}>{t("priceTool", "openMarketplace")}</Link>
+              <Link href="/tools/marketplace" className={css.btn}>{t("priceTool", "openMarketplace")}</Link>
             )}
           </div>
-          {actionNote && <p role="status" className={dash.cardSub} style={{ marginTop: 12, fontWeight: 600 }}>{actionNote}</p>}
-          {actionError && <p role="alert" className={dash.cardSub} style={{ marginTop: 12, color: "var(--rd-red)", fontWeight: 600 }}>{actionError}</p>}
-        </div>
 
-        {saved.length > 0 && (
-          <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--rd-border)" }}>
-            <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>{t("priceTool", "savedTitle")}</h3>
-            {saved.map((row) => (
-              <div key={row.id} className={page.row}>
-                <div className={page.rowMain}>
-                  <p className={page.rowTitle}>{row.title}</p>
-                  <p className={dash.cardSub} style={{ margin: 0 }}>
-                    {formatCurrency(roundPrice(num(row.data.recommendedUsd, 0), "USD"), "USD")}
-                    {" · "}
-                    {new Date(row.updatedAt).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-GB")}
-                  </p>
-                </div>
-                <div className={page.rowSide} style={{ display: "flex", gap: 8 }}>
-                  <button type="button" className={page.btn} onClick={() => loadEstimate(row)}>{t("priceTool", "load")}</button>
-                  <button type="button" className={page.btn} onClick={() => void deleteEstimate(row.id)}>{t("priceTool", "delete")}</button>
-                </div>
+          {saved.length > 0 && (
+            <>
+              <h3 style={{ marginTop: 26 }}>{t("priceTool", "savedTitle")}</h3>
+              <div style={{ marginTop: 8 }}>
+                {saved.map((row) => (
+                  <div key={row.id} className={css.savedRow}>
+                    <div>
+                      <p className={css.savedTitle}>{row.title}</p>
+                      <p className={css.savedMeta}>
+                        {formatCurrency(roundPrice(num(row.data.recommendedUsd, 0), "USD"), "USD")}
+                        {" · "}
+                        {new Date(row.updatedAt).toLocaleDateString(locale === "fr" ? "fr-FR" : "en-GB")}
+                      </p>
+                    </div>
+                    <div className={css.savedBtns}>
+                      <button type="button" className={css.btn} onClick={() => loadEstimate(row)}>{t("priceTool", "load")}</button>
+                      <button type="button" className={css.btn} onClick={() => void deleteEstimate(row.id)}>{t("priceTool", "delete")}</button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+            </>
+          )}
+        </section>
+      </div>
+
+      <div className={css.stickyBar}>
+        <span className={css.stickyPrice}>{price(result.recommendedUsd)}</span>
+        <button type="button" onClick={() => void createDraft()} disabled={busyAction !== null}>
+          {busyAction === "draft" ? t("priceTool", "creatingDraft") : t("priceTool", "createDraft")}
+        </button>
+      </div>
     </div>
   );
 }

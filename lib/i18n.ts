@@ -22320,6 +22320,34 @@ export const DICTIONARY = {
       en: "Price summary for {title}",
       fr: "Résumé du prix pour {title}",
     },
+    fairRange: {
+      en: "Fair range",
+      fr: "Fourchette juste",
+    },
+    youKeep: {
+      en: "You keep {net} net after {pct}% gallery commission",
+      fr: "Tu gardes {net} net après {pct} % de galerie",
+    },
+    youKeepDirect: {
+      en: "You keep {net}, direct sale, no gallery commission",
+      fr: "Tu gardes {net}, vente directe, sans commission de galerie",
+    },
+    whyPrice: {
+      en: "Why this price?",
+      fr: "Pourquoi ce prix ?",
+    },
+    nothingPublished: {
+      en: "Nothing is published without you",
+      fr: "Rien n'est publié sans toi",
+    },
+    otherCurrency: {
+      en: "Another currency",
+      fr: "Autre devise",
+    },
+    stepOf: {
+      en: "Step {step} of 3",
+      fr: "Étape {step} sur 3",
+    },
   },
   captionTool: {
     intro: {

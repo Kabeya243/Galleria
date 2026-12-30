@@ -5,8 +5,7 @@ import { callAiGenerate } from "@/lib/ai-generate-client";
 import { parseAiJson } from "@/lib/ai-tools-prompts";
 import { useT } from "@/lib/i18n";
 import LibraryPicker, { type LibraryPickerWork } from "@/components/library-picker";
-import page from "./redesign-pages.module.css";
-import dash from "./redesign-dashboard.module.css";
+import css from "./caption-studio.module.css";
 
 // Caption Studio: ready to post social captions for one artwork.
 // Pick a work from the library (or upload one, it registers in the
@@ -495,15 +494,8 @@ export default function CaptionStudio({ userName }: { userName: string }) {
     }
   }
 
-  const chip = (on: boolean) => `${page.chip} ${on ? page.chipOn : ""}`;
-  const stepHead = (index: number, label: string) => (
-    <div className={dash.cardHead}>
-      <div>
-        <span className={dash.eyebrow}>{index} / 3</span>
-        <h2>{label}</h2>
-      </div>
-    </div>
-  );
+  const chip = (on: boolean, small = false) =>
+    `${css.chip} ${small ? css.chipSmall : ""} ${on ? css.chipOn : ""}`;
 
   const platformLabel: Record<Platform, string> = {
     instagram: t("captionTool", "pInstagram"),
@@ -513,240 +505,340 @@ export default function CaptionStudio({ userName }: { userName: string }) {
     whatsapp: t("captionTool", "pWhatsapp"),
     announcement: t("captionTool", "pAnnouncement"),
   };
+  const platformShort: Record<Platform, string> = {
+    instagram: t("captionTool", "pInstagramShort"),
+    story: t("captionTool", "pStoryShort"),
+    facebook: t("captionTool", "pFacebook"),
+    x: t("captionTool", "pX"),
+    whatsapp: t("captionTool", "pWhatsappShort"),
+    announcement: t("captionTool", "pAnnouncementShort"),
+  };
   const toneLabel: Record<Tone, string> = {
     editorial: t("captionTool", "toneEditorial"),
     warm: t("captionTool", "toneWarm"),
     collector: t("captionTool", "toneCollector"),
     minimal: t("captionTool", "toneMinimal"),
   };
+  const toneShort: Record<Tone, string> = {
+    editorial: t("captionTool", "toneEditorial"),
+    warm: t("captionTool", "toneWarmShort"),
+    collector: t("captionTool", "toneCollectorShort"),
+    minimal: t("captionTool", "toneMinimal"),
+  };
+  const variantLabel = [
+    t("captionTool", "variantTitleFirst"),
+    t("captionTool", "variantStory"),
+    t("captionTool", "variantShort"),
+  ];
+  const cartelFacts = [input.medium.trim(), input.dimensions.trim(), input.year.trim()]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className={page.sectionStack}>
-      <p className={dash.cardSub} style={{ margin: 0 }}>{t("captionTool", "intro")}</p>
-
-      <section className={dash.card} aria-label={t("captionTool", "step1")}>
-        {stepHead(1, t("captionTool", "step1"))}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: "14px 0" }}>
-          <LibraryPicker media="image" allowUpload artistName={input.artistName} onPick={pickLibraryWork} />
-          <span className={dash.cardSub} style={{ margin: 0 }}>{t("captionTool", "pickHint")}</span>
+    <div className={css.root}>
+      <div className={css.topRow}>
+        <p className={css.intro}>{t("captionTool", "intro")}</p>
+        <div className={css.progress} aria-hidden="true">
+          <span className={css.progressLabel}>
+            {captions.length > 0
+              ? fill(t("captionTool", "readyCount"), { n: String(captions.length) })
+              : `${platformShort[input.platform]} · ${toneShort[input.tone]}`}
+          </span>
+          <span className={css.traits}>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`${css.trait} ${i < captions.length ? css.traitOn : ""}`} />
+            ))}
+          </span>
         </div>
-        {pickedNote && <p className={dash.cardSub} role="status" style={{ margin: "0 0 14px" }}>{pickedNote}</p>}
-        {picked?.imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={picked.imageUrl}
-            alt={picked.title}
-            style={{ maxWidth: 220, width: "100%", borderRadius: 12, display: "block", marginBottom: 14 }}
-          />
-        )}
-        <div className={page.formGrid}>
-          <label className={page.field}>
-            <span>{t("captionTool", "title")}</span>
-            <input type="text" value={input.title} onChange={(e) => set("title", e.target.value)} className={page.input} placeholder={t("captionTool", "titlePlaceholder")} />
-          </label>
-          <label className={page.field}>
-            <span>{t("captionTool", "medium")}</span>
-            <input type="text" value={input.medium} onChange={(e) => set("medium", e.target.value)} className={page.input} placeholder={t("captionTool", "mediumPlaceholder")} />
-          </label>
-          <label className={page.field}>
-            <span>{t("captionTool", "dimensions")}</span>
-            <input type="text" value={input.dimensions} onChange={(e) => set("dimensions", e.target.value)} className={page.input} placeholder={t("captionTool", "dimensionsPlaceholder")} />
-          </label>
-          <label className={page.field}>
-            <span>{t("captionTool", "year")}</span>
-            <input type="text" inputMode="numeric" value={input.year} onChange={(e) => set("year", e.target.value)} className={page.input} placeholder="2026" />
-          </label>
-          <label className={page.field}>
-            <span>{t("captionTool", "artistName")}</span>
-            <input type="text" value={input.artistName} onChange={(e) => set("artistName", e.target.value)} className={page.input} />
-          </label>
-          <label className={page.field}>
-            <span>{t("captionTool", "handle")}</span>
-            <input type="text" value={input.handle} onChange={(e) => set("handle", e.target.value)} className={page.input} placeholder={t("captionTool", "handlePlaceholder")} />
-          </label>
-          <label className={page.field} style={{ gridColumn: "1 / -1" }}>
-            <span>{t("captionTool", "about")}</span>
-            <textarea rows={3} value={input.about} onChange={(e) => set("about", e.target.value)} className={page.textarea} placeholder={t("captionTool", "aboutPlaceholder")} />
-          </label>
-        </div>
-      </section>
+      </div>
 
-      <section className={dash.card} aria-label={t("captionTool", "step2")}>
-        {stepHead(2, t("captionTool", "step2"))}
-        <div className={page.formGrid} style={{ marginTop: 14 }}>
-          <div className={page.field} style={{ gridColumn: "1 / -1" }}>
-            <span>{t("captionTool", "platform")}</span>
-            <div className={page.chips}>
+      <section className={css.hero} aria-label={t("captionTool", "step1")}>
+        <div className={css.artwork}>
+          {picked?.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={picked.imageUrl} alt={picked.title} />
+          ) : (
+            <div className={css.artworkPlaceholder}>
+              <span>{t("captionTool", "step1")}</span>
+              <strong>{input.title.trim() || t("captionTool", "untitled")}</strong>
+            </div>
+          )}
+          <div className={css.pickerSlot}>
+            <LibraryPicker
+              media="image"
+              allowUpload
+              artistName={input.artistName}
+              onPick={pickLibraryWork}
+              buttonLabel={picked ? t("captionTool", "changeWork") : t("captionTool", "pickWork")}
+            />
+          </div>
+          <div className={css.cartel}>
+            <input
+              type="text"
+              value={input.title}
+              onChange={(e) => set("title", e.target.value)}
+              placeholder={t("captionTool", "titlePlaceholder")}
+              aria-label={t("captionTool", "title")}
+            />
+            <p>{cartelFacts || input.artistName.trim() || t("captionTool", "pickHintShort")}</p>
+          </div>
+        </div>
+
+        <div className={css.panel}>
+          <div className={css.chipGroup}>
+            <p className={css.eyebrow}>{t("captionTool", "platformShort")}</p>
+            <div className={css.chips} role="group" aria-label={t("captionTool", "platform")}>
               {PLATFORMS.map((key) => (
-                <button key={key} type="button" className={chip(input.platform === key)} onClick={() => set("platform", key)}>
-                  {platformLabel[key]}
+                <button
+                  key={key}
+                  type="button"
+                  className={chip(input.platform === key)}
+                  aria-pressed={input.platform === key}
+                  title={platformLabel[key]}
+                  onClick={() => set("platform", key)}
+                >
+                  {platformShort[key]}
                 </button>
               ))}
             </div>
           </div>
-          <div className={page.field}>
-            <span>{t("captionTool", "tone")}</span>
-            <div className={page.chips}>
-              {TONES.map((key) => (
-                <button key={key} type="button" className={chip(input.tone === key)} onClick={() => set("tone", key)}>
-                  {toneLabel[key]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className={page.field}>
-            <span>{t("captionTool", "language")}</span>
-            <div className={page.chips}>
-              <button type="button" className={chip(input.language === "en")} onClick={() => set("language", "en")}>{t("captionTool", "langEn")}</button>
-              <button type="button" className={chip(input.language === "fr")} onClick={() => set("language", "fr")}>{t("captionTool", "langFr")}</button>
-              <button type="button" className={chip(input.language === "both")} onClick={() => set("language", "both")}>{t("captionTool", "langBoth")}</button>
-            </div>
-          </div>
-          <label className={page.field}>
-            <span>{t("captionTool", "eventDetails")}</span>
-            <input type="text" value={input.eventDetails} onChange={(e) => set("eventDetails", e.target.value)} className={page.input} placeholder={t("captionTool", "eventPlaceholder")} />
-          </label>
-          <label className={page.field}>
-            <span>{t("captionTool", "exhibitionLink")}</span>
-            <input type="url" value={input.link} onChange={(e) => set("link", e.target.value)} className={page.input} placeholder={t("captionTool", "exhibitionLinkPlaceholder")} />
-          </label>
-          <label className={page.field}>
-            <span>{t("captionTool", "price")}</span>
-            <input type="text" value={input.price} onChange={(e) => set("price", e.target.value)} className={page.input} placeholder={t("captionTool", "pricePlaceholder")} />
-          </label>
-          <div className={page.field}>
-            <span>{t("captionTool", "showPrice")}</span>
-            <div className={page.chips}>
-              <button type="button" className={chip(input.showPrice)} aria-pressed={input.showPrice} onClick={() => set("showPrice", !input.showPrice)}>
-                {t("captionTool", "showPrice")}
-              </button>
-              <button type="button" className={chip(input.includeHashtags)} aria-pressed={input.includeHashtags} onClick={() => set("includeHashtags", !input.includeHashtags)}>
-                {t("captionTool", "includeHashtags")}
-              </button>
-              <button type="button" className={chip(input.firstComment)} aria-pressed={input.firstComment} onClick={() => set("firstComment", !input.firstComment)}>
-                {t("captionTool", "firstCommentOption")}
-              </button>
-            </div>
-          </div>
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 18 }}>
-          <button type="button" className={`${page.btn} ${page.btnCta}`} disabled={busy} onClick={() => void generate(true)}>
-            {busy ? t("captionTool", "generating") : t("captionTool", "generate")}
-          </button>
-          <button type="button" className={page.btn} disabled={busy} onClick={() => void generate(false)}>
-            {t("captionTool", "writeWithoutAi")}
-          </button>
-        </div>
-        {error && <p role="alert" style={{ color: "var(--rd-red)", marginTop: 12 }}>{error}</p>}
-        {note && <p role="status" className={dash.cardSub} style={{ marginTop: 12 }}>{note}</p>}
-      </section>
 
-      {captions.length > 0 && (
-        <section className={dash.card} aria-label={t("captionTool", "step3")}>
-          {stepHead(3, t("captionTool", "step3"))}
-          <p className={dash.cardSub} style={{ marginTop: 10 }}>
-            {source === "ai"
-              ? t("captionTool", "aiNote")
-              : source === "template-fallback"
-                ? t("captionTool", "templateNote")
-                : t("captionTool", "templateChosenNote")}
-          </p>
-          <div style={{ display: "grid", gap: 16, marginTop: 14 }}>
-            {captions.map((caption, i) => {
-              const full = copyText(caption);
-              return (
-                <div key={i} className={page.field}>
-                  <span>{fill(t("captionTool", "option"), { n: String(i + 1) })}</span>
+          <div className={css.chipGroup}>
+            <p className={css.eyebrow}>{t("captionTool", "tone")}</p>
+            <div className={css.chips} role="group" aria-label={t("captionTool", "tone")}>
+              {TONES.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={chip(input.tone === key)}
+                  aria-pressed={input.tone === key}
+                  title={toneLabel[key]}
+                  onClick={() => set("tone", key)}
+                >
+                  {toneShort[key]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={css.chipGroup}>
+            <p className={css.eyebrow}>{t("captionTool", "language")}</p>
+            <div className={css.chips} role="group" aria-label={t("captionTool", "language")}>
+              <button type="button" className={chip(input.language === "en", true)} aria-pressed={input.language === "en"} onClick={() => set("language", "en")}>{t("captionTool", "langEn")}</button>
+              <button type="button" className={chip(input.language === "fr", true)} aria-pressed={input.language === "fr"} onClick={() => set("language", "fr")}>{t("captionTool", "langFr")}</button>
+              <button type="button" className={chip(input.language === "both", true)} aria-pressed={input.language === "both"} title={t("captionTool", "langBoth")} onClick={() => set("language", "both")}>{t("captionTool", "langBothShort")}</button>
+            </div>
+          </div>
+
+          <div className={css.generateRow}>
+            <button type="button" className={css.cta} disabled={busy} onClick={() => void generate(true)}>
+              {busy ? t("captionTool", "generating") : t("captionTool", "generate")}
+            </button>
+            <button type="button" className={css.ghostBtn} disabled={busy} onClick={() => void generate(false)}>
+              {t("captionTool", "writeWithoutAi")}
+            </button>
+          </div>
+          {pickedNote && <p className={css.pickedNote} role="status">{pickedNote}</p>}
+          {captions.length === 0 && error && <p className={css.error} role="alert">{error}</p>}
+          {captions.length === 0 && note && <p className={css.note} role="status">{note}</p>}
+
+          {captions.length === 0 ? (
+            <div className={css.emptyHint}>
+              <strong>{t("captionTool", "step3")}</strong>
+              {t("captionTool", "emptyHint")}
+            </div>
+          ) : (
+            <div className={css.captions} aria-label={t("captionTool", "step3")}>
+              <p className={css.sourceNote}>
+                {source === "ai"
+                  ? t("captionTool", "aiNote")
+                  : source === "template-fallback"
+                    ? t("captionTool", "templateNote")
+                    : t("captionTool", "templateChosenNote")}
+              </p>
+              {captions.map((caption, i) => {
+                const full = copyText(caption);
+                const over = Boolean(limit && full.length > limit);
+                return (
+                  <article key={i} className={css.captionCard}>
+                    <div className={css.captionHead}>
+                      <span className={css.captionNum} aria-hidden="true">{i + 1}</span>
+                      <p className={css.captionLabel}>{variantLabel[i] ?? fill(t("captionTool", "option"), { n: String(i + 1) })}</p>
+                      <button
+                        type="button"
+                        className={`${css.copyBtn} ${i === 0 ? css.copyBtnPrimary : ""}`}
+                        onClick={() => void copy(full)}
+                      >
+                        {t("captionTool", "copy")}
+                      </button>
+                    </div>
+                    <textarea
+                      rows={Math.min(14, Math.max(3, caption.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 46)), 0)))}
+                      value={caption}
+                      onChange={(e) =>
+                        setCaptions((all) => all.map((c, j) => (j === i ? e.target.value : c)))
+                      }
+                      className={css.captionText}
+                      aria-label={fill(t("captionTool", "option"), { n: String(i + 1) })}
+                    />
+                    <p className={`${css.charCount} ${over ? css.charOver : ""}`}>
+                      {fill(t("captionTool", "charCount"), { n: String(full.length) })}
+                      {over ? ` · ${fill(t("captionTool", "overLimit"), { limit: String(limit) })}` : ""}
+                    </p>
+                  </article>
+                );
+              })}
+
+              {input.includeHashtags && (
+                <div className={css.hashtagRow}>
                   <textarea
-                    rows={6}
-                    value={caption}
-                    onChange={(e) =>
-                      setCaptions((all) => all.map((c, j) => (j === i ? e.target.value : c)))
-                    }
-                    className={page.textarea}
-                    aria-label={fill(t("captionTool", "option"), { n: String(i + 1) })}
+                    rows={2}
+                    value={hashtags}
+                    onChange={(e) => setHashtags(e.target.value)}
+                    className={css.hashtagText}
+                    aria-label={firstCommentText ? t("captionTool", "firstComment") : t("captionTool", "hashtags")}
                   />
-                  <span className={page.fieldHint}>
-                    {fill(t("captionTool", "charCount"), { n: String(full.length) })}
-                    {limit && full.length > limit
-                      ? ` · ${fill(t("captionTool", "overLimit"), { limit: String(limit) })}`
-                      : ""}
-                  </span>
-                  <div>
-                    <button type="button" className={`${page.btn} ${page.btnCta}`} onClick={() => void copy(full)}>
-                      {t("captionTool", "copy")}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-            {input.includeHashtags && (
-              <div className={page.field}>
-                <span>{firstCommentText ? t("captionTool", "firstComment") : t("captionTool", "hashtags")}</span>
-                <textarea rows={2} value={hashtags} onChange={(e) => setHashtags(e.target.value)} className={page.textarea} aria-label={t("captionTool", "hashtags")} />
-                <div>
-                  <button type="button" className={page.btn} onClick={() => void copy(hashtags.trim())}>
-                    {firstCommentText ? t("captionTool", "copyFirstComment") : t("captionTool", "copyHashtags")}
+                  <button type="button" className={css.copyBtn} onClick={() => void copy(hashtags.trim())}>
+                    {t("captionTool", "copy")}
                   </button>
                 </div>
-              </div>
-            )}
-            <div className={page.field}>
-              <span>{t("captionTool", "altText")}</span>
-              <textarea rows={2} value={altText} onChange={(e) => setAltText(e.target.value)} className={page.textarea} aria-label={t("captionTool", "altText")} />
-              <span className={page.fieldHint}>{t("captionTool", "altHint")}</span>
-              <div>
-                <button type="button" className={page.btn} onClick={() => void copy(altText.trim())}>
-                  {t("captionTool", "copyAlt")}
+              )}
+
+              <details className={css.altBox}>
+                <summary>{t("captionTool", "altText")}</summary>
+                <div className={css.altBody}>
+                  <textarea rows={3} value={altText} onChange={(e) => setAltText(e.target.value)} aria-label={t("captionTool", "altText")} />
+                  <p className={css.altHint}>{t("captionTool", "altHint")}</p>
+                  <button type="button" className={css.copyBtn} onClick={() => void copy(altText.trim())}>
+                    {t("captionTool", "copyAlt")}
+                  </button>
+                </div>
+              </details>
+
+              <div className={css.packActions}>
+                <button type="button" className={css.ghostBtn} onClick={downloadPack}>
+                  {t("captionTool", "download")}
+                </button>
+                <button type="button" className={css.ghostBtn} disabled={saving} onClick={() => void savePack()}>
+                  {saving ? t("captionTool", "saving") : t("captionTool", "save")}
                 </button>
               </div>
+              {error && <p className={css.error} role="alert">{error}</p>}
+              {note && <p className={css.note} role="status">{note}</p>}
             </div>
+          )}
+        </div>
+      </section>
+
+      <div className={css.detailsGrid}>
+        <section className={css.card} aria-label={t("captionTool", "step1")}>
+          <h3>{t("captionTool", "step1")}</h3>
+          <p className={css.cardSub}>{t("captionTool", "pickHint")}</p>
+          <div className={css.formGrid}>
+            <label className={css.field}>
+              <span>{t("captionTool", "title")}</span>
+              <input type="text" value={input.title} onChange={(e) => set("title", e.target.value)} placeholder={t("captionTool", "titlePlaceholder")} />
+            </label>
+            <label className={css.field}>
+              <span>{t("captionTool", "medium")}</span>
+              <input type="text" value={input.medium} onChange={(e) => set("medium", e.target.value)} placeholder={t("captionTool", "mediumPlaceholder")} />
+            </label>
+            <label className={css.field}>
+              <span>{t("captionTool", "dimensions")}</span>
+              <input type="text" value={input.dimensions} onChange={(e) => set("dimensions", e.target.value)} placeholder={t("captionTool", "dimensionsPlaceholder")} />
+            </label>
+            <label className={css.field}>
+              <span>{t("captionTool", "year")}</span>
+              <input type="text" inputMode="numeric" value={input.year} onChange={(e) => set("year", e.target.value)} placeholder="2026" />
+            </label>
+            <label className={css.field}>
+              <span>{t("captionTool", "artistName")}</span>
+              <input type="text" value={input.artistName} onChange={(e) => set("artistName", e.target.value)} />
+            </label>
+            <label className={css.field}>
+              <span>{t("captionTool", "handle")}</span>
+              <input type="text" value={input.handle} onChange={(e) => set("handle", e.target.value)} placeholder={t("captionTool", "handlePlaceholder")} />
+            </label>
+            <label className={css.field} style={{ gridColumn: "1 / -1" }}>
+              <span>{t("captionTool", "about")}</span>
+              <textarea rows={3} value={input.about} onChange={(e) => set("about", e.target.value)} placeholder={t("captionTool", "aboutPlaceholder")} />
+            </label>
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 18 }}>
-            <button type="button" className={page.btn} onClick={downloadPack}>
-              {t("captionTool", "download")}
+        </section>
+
+        <section className={css.card} aria-label={t("captionTool", "moreOptions")}>
+          <h3>{t("captionTool", "moreOptions")}</h3>
+          <p className={css.cardSub}>{t("captionTool", "moreOptionsHint")}</p>
+          <div className={css.formGrid}>
+            <label className={css.field}>
+              <span>{t("captionTool", "eventDetails")}</span>
+              <input type="text" value={input.eventDetails} onChange={(e) => set("eventDetails", e.target.value)} placeholder={t("captionTool", "eventPlaceholder")} />
+            </label>
+            <label className={css.field}>
+              <span>{t("captionTool", "exhibitionLink")}</span>
+              <input type="url" value={input.link} onChange={(e) => set("link", e.target.value)} placeholder={t("captionTool", "exhibitionLinkPlaceholder")} />
+            </label>
+            <label className={css.field}>
+              <span>{t("captionTool", "price")}</span>
+              <input type="text" value={input.price} onChange={(e) => set("price", e.target.value)} placeholder={t("captionTool", "pricePlaceholder")} />
+            </label>
+          </div>
+          <div className={css.toggleChips}>
+            <button type="button" className={chip(input.showPrice, true)} aria-pressed={input.showPrice} onClick={() => set("showPrice", !input.showPrice)}>
+              {t("captionTool", "showPrice")}
             </button>
-            <button type="button" className={page.btn} disabled={saving} onClick={() => void savePack()}>
-              {saving ? t("captionTool", "saving") : t("captionTool", "save")}
+            <button type="button" className={chip(input.includeHashtags, true)} aria-pressed={input.includeHashtags} onClick={() => set("includeHashtags", !input.includeHashtags)}>
+              {t("captionTool", "includeHashtags")}
+            </button>
+            <button type="button" className={chip(input.firstComment, true)} aria-pressed={input.firstComment} onClick={() => set("firstComment", !input.firstComment)}>
+              {t("captionTool", "firstCommentOption")}
             </button>
           </div>
         </section>
-      )}
+      </div>
 
-      <section className={dash.card} aria-label={t("captionTool", "savedPacks")}>
-        <div className={dash.cardHead}>
-          <div>
-            <h2>{t("captionTool", "savedPacks")}</h2>
-          </div>
-        </div>
+      <section className={css.card} aria-label={t("captionTool", "savedPacks")}>
+        <h3>{t("captionTool", "savedPacks")}</h3>
         {saved.length === 0 ? (
-          <p className={dash.cardSub} style={{ marginTop: 10 }}>{t("captionTool", "noSaved")}</p>
+          <p className={css.cardSub} style={{ marginTop: 10 }}>{t("captionTool", "noSaved")}</p>
         ) : (
-          <ul style={{ listStyle: "none", margin: "14px 0 0", padding: 0, display: "grid", gap: 10 }}>
+          <div style={{ marginTop: 8 }}>
             {saved.map((row) => (
-              <li
-                key={row.id}
-                style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}
-              >
-                <span>
-                  <strong>{row.title}</strong>{" "}
-                  <span className={dash.cardSub}>
-                    {new Date(row.updatedAt).toLocaleDateString()}
-                  </span>
-                </span>
-                <span style={{ display: "flex", gap: 8 }}>
-                  <button type="button" className={page.btn} onClick={() => loadPack(row)}>
+              <div key={row.id} className={css.savedRow}>
+                <div>
+                  <p className={css.savedTitle}>{row.title}</p>
+                  <p className={css.savedMeta}>{new Date(row.updatedAt).toLocaleDateString()}</p>
+                </div>
+                <span className={css.savedBtns}>
+                  <button type="button" className={css.ghostBtn} onClick={() => loadPack(row)}>
                     {t("captionTool", "load")}
                   </button>
-                  <button type="button" className={`${page.btn} ${page.btnDanger}`} onClick={() => void deletePack(row.id)}>
+                  <button type="button" className={`${css.ghostBtn} ${css.btnDanger}`} onClick={() => void deletePack(row.id)}>
                     {t("captionTool", "delete")}
                   </button>
                 </span>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </section>
+
+      <div className={css.stickyBar}>
+        <span className={css.stickyLabel}>
+          {captions.length > 0
+            ? fill(t("captionTool", "readyCount"), { n: String(captions.length) })
+            : `${platformShort[input.platform]} · ${toneShort[input.tone]}`}
+        </span>
+        {captions.length > 0 ? (
+          <button type="button" onClick={() => void copy(copyText(captions[0]))}>
+            {t("captionTool", "copyCaption")}
+          </button>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => void generate(true)}>
+            {busy ? t("captionTool", "generating") : t("captionTool", "generate")}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

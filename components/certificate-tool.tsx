@@ -141,9 +141,9 @@ type TemplateMeta = {
 const TEMPLATES: TemplateMeta[] = [
   { id: "classic", name: "Classic Gold", blurb: "Ivory paper, gold rules, centred and formal: the classic certificate, dressed for a gallery wall.", align: "center", bg: "#fbf7ee", ink: "#231f18", muted: "#8a7a55", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
   { id: "noir", name: "Atelier Noir", blurb: "Charcoal sheet, ivory type, gold rules: the certificate as a dark gallery wall.", align: "center", bg: "#141210", ink: "#f5f2eb", muted: "#c9b896", accent: "#c9a227", ornament: "none", details: "stack", kickerSpacing: "0.32em", titleSize: 30 },
-  { id: "split", name: "Atelier Split", blurb: "The artwork fills the right half, the great serif title overlaps it, the text lives on the left.", align: "left", bg: "#ffffff", ink: "#17352c", muted: "#5c6b64", accent: "#17352c", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "split", name: "Atelier Split", blurb: "The artwork fills the right half, the great serif title overlaps it, the text lives on the left.", align: "left", bg: "#ffffff", ink: "#203e64", muted: "#5d6b7d", accent: "#203e64", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
   { id: "ornate", name: "Ornate Classic", blurb: "Ornamental frame, script title, the work and its details like a framed certificate.", align: "center", bg: "#fdfcf8", ink: "#2a2620", muted: "#7a7264", accent: "#9a8a6a", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
-  { id: "floral", name: "Floral Border", blurb: "Pale floral border, script title, fields on the left, the artwork on the right.", align: "left", bg: "#fefefb", ink: "#26241f", muted: "#7d8471", accent: "#a9b79b", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
+  { id: "floral", name: "Floral Border", blurb: "Pale floral border, script title, fields on the left, the artwork on the right.", align: "left", bg: "#fefefb", ink: "#26241f", muted: "#8a8172", accent: "#c2a15c", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
   { id: "baroque", name: "Baroque Gold", blurb: "Thick gold baroque border, capital serif title, image left and underlined fields right.", align: "center", bg: "#fffdf6", ink: "#2b2416", muted: "#8a7a55", accent: "#b08d3e", ornament: "none", details: "stack", kickerSpacing: "0.2em", titleSize: 30 },
   { id: "creme", name: "Crème Minimal", blurb: "Cream paper, geometric gold corners, capitals and script, underlined fields.", align: "center", bg: "#fbf8f1", ink: "#33302a", muted: "#8a8172", accent: "#c2a15c", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
   { id: "beige", name: "Beige Minimal", blurb: "Beige sheet, fine frame, small image, Certified this day of, signature.", align: "center", bg: "#f6f1e7", ink: "#2e2a24", muted: "#8a8172", accent: "#b39b6d", ornament: "none", details: "stack", kickerSpacing: "0.24em", titleSize: 30 },
@@ -1555,11 +1555,99 @@ export default function CertificateTool({
       )}
 
       <div className="cert-layout">
-        {/* -- Field editor (left panel) ------------------------------------- */}
+        {/* -- Live preview: the ivory certificate is the hero --------------- */}
+        <section className="cert-workspace" ref={workspaceRef}>
+          <p className="cert-workspace-hint" ref={hintRef}>
+            Live preview · {template.name} · {cfg.paperSize} {cfg.orientation} · ready to print. What you see is what prints and what the PDF contains, on one page.
+          </p>
+          <div
+            className="cert-sheet-scaler"
+            ref={scalerRef}
+            style={sheetHeight ? { height: Math.max(1, Math.round(sheetHeight * sheetScale)) } : undefined}
+          >
+            <CertificateSheet
+              cfg={cfg}
+              template={template}
+              priceNumber={priceNumber}
+              rates={rates}
+              qrRef={qrRef}
+              qrError={qrError}
+              sheetRef={sheetRef}
+              sheetScale={sheetScale}
+            />
+          </div>
+        </section>
+
+        {/* -- Designs: tactile thumbnails, the real sheet in miniature ----- */}
+        <section className="cert-designs" aria-label="Certificate designs">
+          <p className="cert-eyebrow">DESIGN</p>
+          <div className="cert-tpl-grid">
+            {TEMPLATES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`cert-tpl ${cfg.template === item.id ? "active" : ""}`}
+                onClick={() => set("template", item.id)}
+                aria-pressed={cfg.template === item.id}
+                title={item.blurb}
+              >
+                <TemplateThumb cfg={cfg} item={item} priceNumber={priceNumber} rates={rates} />
+                <span className="cert-tpl-name">{item.name}</span>
+              </button>
+            ))}
+          </div>
+          <details className="cert-fold cert-fold-paper">
+            <summary>Paper, orientation and frame</summary>
+            <div className="cert-fold-body">
+              <div className="cert-field-row">
+                <label className={styles.field}>
+                  <span>Paper size</span>
+                  <select value={cfg.paperSize} onChange={(event) => set("paperSize", event.target.value as PaperSize)}>
+                    <option value="A4">A4</option>
+                    <option value="Letter">Letter</option>
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Orientation</span>
+                  <select value={cfg.orientation} onChange={(event) => set("orientation", event.target.value as Orientation)}>
+                    <option value="landscape">Landscape</option>
+                    <option value="portrait">Portrait</option>
+                  </select>
+                </label>
+              </div>
+              <div className="cert-field-row">
+                <label className={styles.field}>
+                  <span>Border / frame</span>
+                  <select value={cfg.border} onChange={(event) => set("border", event.target.value as BorderStyle)}>
+                    <option value="double">Double rule</option>
+                    <option value="single">Single rule</option>
+                    <option value="black">Black rule</option>
+                    <option value="none">None</option>
+                  </select>
+                </label>
+                <span className={styles.field}>
+                  <span>Accents</span>
+                  <span className="cert-checks">
+                    <label>
+                      <input type="checkbox" checked={cfg.blackAccent} onChange={(event) => set("blackAccent", event.target.checked)} /> Gold accent
+                    </label>
+                    <label>
+                      <input type="checkbox" checked={cfg.showImage} disabled={!cfg.imageUrl} onChange={(event) => set("showImage", event.target.checked)} /> Show artwork image
+                    </label>
+                  </span>
+                </span>
+              </div>
+              {!cfg.imageUrl && (
+                <p className="cert-hint">This artwork has no image uploaded yet, so the certificate prints without one. Add an image in the editor to include it.</p>
+              )}
+            </div>
+          </details>
+        </section>
+
+        {/* -- The essentials first, the rest folded -------------------------- */}
         <aside className="cert-panel">
-          <div className="cert-panel-section">
-            <p className="cert-eyebrow">CHOOSE</p>
-            <h3>Artwork</h3>
+          <div className="cert-panel-section cert-essential">
+            <p className="cert-eyebrow">THE ESSENTIALS</p>
             <label className={styles.field}>
               <span>Artwork</span>
               <select value={cfg.artworkId} onChange={(event) => pickArtwork(event.target.value)}>
@@ -1635,52 +1723,9 @@ export default function CertificateTool({
                 </div>
               </div>
             )}
-          </div>
-
-          <div className="cert-panel-section">
-            <p className="cert-eyebrow">DETAILS</p>
-            <h3>Certificate details</h3>
             <label className={styles.field}>
               <span>Artwork title</span>
               <input value={cfg.title} onChange={(event) => set("title", event.target.value)} />
-            </label>
-            <label className={styles.field}>
-              <span>Artist</span>
-              <input value={cfg.artist} onChange={(event) => set("artist", event.target.value)} />
-            </label>
-            <div className="cert-field-row">
-              <label className={styles.field}>
-                <span>Year</span>
-                <input value={cfg.year} onChange={(event) => set("year", event.target.value)} />
-              </label>
-              <label className={styles.field}>
-                <span>Dimensions</span>
-                <input value={cfg.dimensions} onChange={(event) => set("dimensions", event.target.value)} />
-              </label>
-            </div>
-            <label className={styles.field}>
-              <span>Medium</span>
-              <input value={cfg.medium} onChange={(event) => set("medium", event.target.value)} />
-            </label>
-            <label className={styles.field}>
-              <span>Artwork image URL</span>
-              <input
-                value={cfg.imageUrl ?? ""}
-                placeholder="https://… leave empty for no image"
-                onChange={(event) => set("imageUrl", event.target.value.trim() === "" ? null : event.target.value)}
-              />
-            </label>
-            <p className="cert-hint">
-              The image shown on the certificate. Picking an artwork fills this in from its record; paste any image URL here to change it, or clear it to print without an image. The same URL is sent to the PDF export.
-            </p>
-            <label className={styles.field}>
-              <span>Sale price (USD, optional)</span>
-              <input
-                inputMode="decimal"
-                placeholder="e.g. 1500, leave empty to print no price"
-                value={cfg.priceUsd}
-                onChange={(event) => set("priceUsd", event.target.value)}
-              />
             </label>
             <div className="cert-field-row">
               <label className={styles.field}>
@@ -1692,11 +1737,16 @@ export default function CertificateTool({
                 <input inputMode="numeric" value={cfg.editionSize} onChange={(event) => set("editionSize", event.target.value)} />
               </label>
             </div>
+            <label className={styles.field}>
+              <span>Sale price (USD, optional)</span>
+              <input
+                inputMode="decimal"
+                placeholder="e.g. 1500, leave empty to print no price"
+                value={cfg.priceUsd}
+                onChange={(event) => set("priceUsd", event.target.value)}
+              />
+            </label>
             <div className="cert-field-row">
-              <label className={styles.field}>
-                <span>Date of issue</span>
-                <input type="date" value={cfg.issueDate} onChange={(event) => set("issueDate", event.target.value)} />
-              </label>
               <label className={styles.field}>
                 <span>Place of issue</span>
                 <input
@@ -1705,184 +1755,152 @@ export default function CertificateTool({
                   onChange={(event) => set("place", event.target.value)}
                 />
               </label>
+              <label className={styles.field}>
+                <span>Date of issue</span>
+                <input type="date" value={cfg.issueDate} onChange={(event) => set("issueDate", event.target.value)} />
+              </label>
             </div>
             {placeDetected && (
               <p className="cert-hint">Detected from your location. Change it if the certificate is issued elsewhere.</p>
             )}
-            <label className={styles.field}>
-              <span>Certificate ID</span>
-              <span className="cert-id-row">
-                <input value={cfg.certificateId} onChange={(event) => set("certificateId", event.target.value)} />
-                <button type="button" className="cert-button" onClick={() => set("certificateId", generateCertificateId())}>
-                  New ID
-                </button>
-              </span>
-            </label>
-            <label className={styles.field}>
-              <span>Signature: typed name as it appears above the line</span>
-              <input
-                value={cfg.signatureText}
-                placeholder={`Type your signature, e.g. ${artistName || "John Doe"}`}
-                onChange={(event) => set("signatureText", event.target.value)}
-              />
-            </label>
-            <label className={styles.field}>
-              <span>Signed by (printed name under the line)</span>
-              <input value={cfg.signatureName} onChange={(event) => set("signatureName", event.target.value)} />
-            </label>
-            <label className={styles.field}>
-              <span>Verification note</span>
-              <textarea
-                value={cfg.verificationNote}
-                rows={3}
-                onChange={(event) => set("verificationNote", event.target.value)}
-                className="cert-textarea"
-              />
-            </label>
-          </div>
-
-          <div className="cert-panel-section">
-            <p className="cert-eyebrow">TEXTS</p>
-            <h3>Every printed text, editable</h3>
-            <p className="cert-hint">All the words on the certificate can be changed here: title, statement, field labels, instructions, signature and QR caption.</p>
-            <label className={styles.field}>
-              <span>Certificate title</span>
-              <input value={cfg.headingText} onChange={(event) => set("headingText", event.target.value)} />
-            </label>
-            <label className={styles.field}>
-              <span>Sub-title</span>
-              <input value={cfg.subheadingText} onChange={(event) => set("subheadingText", event.target.value)} />
-            </label>
-            <label className={styles.field}>
-              <span>Certification statement (empty = automatic)</span>
-              <textarea value={cfg.statementText} rows={3} placeholder={statementOf({ ...cfg, statementText: "" })} onChange={(event) => set("statementText", event.target.value)} className="cert-textarea" />
-            </label>
-            <div className="cert-field-row">
-              <label className={styles.field}><span>Label: title</span><input value={cfg.labelTitle} onChange={(e) => set("labelTitle", e.target.value)} /></label>
-              <label className={styles.field}><span>Label: artist</span><input value={cfg.labelArtist} onChange={(e) => set("labelArtist", e.target.value)} /></label>
-            </div>
-            <div className="cert-field-row">
-              <label className={styles.field}><span>Label: medium</span><input value={cfg.labelMedium} onChange={(e) => set("labelMedium", e.target.value)} /></label>
-              <label className={styles.field}><span>Label: dimensions</span><input value={cfg.labelDimensions} onChange={(e) => set("labelDimensions", e.target.value)} /></label>
-            </div>
-            <div className="cert-field-row">
-              <label className={styles.field}><span>Label: year</span><input value={cfg.labelYear} onChange={(e) => set("labelYear", e.target.value)} /></label>
-              <label className={styles.field}><span>Label: edition</span><input value={cfg.labelEdition} onChange={(e) => set("labelEdition", e.target.value)} /></label>
-            </div>
-            <div className="cert-field-row">
-              <label className={styles.field}><span>Label: price</span><input value={cfg.labelPrice} onChange={(e) => set("labelPrice", e.target.value)} /></label>
-              <label className={styles.field}><span>Label: certificate ID</span><input value={cfg.labelCertId} onChange={(e) => set("labelCertId", e.target.value)} /></label>
-            </div>
-            <label className={styles.field}>
-              <span>Label: artwork details</span>
-              <input value={cfg.labelDetails} onChange={(event) => set("labelDetails", event.target.value)} />
-            </label>
-            <label className={styles.field}>
-              <span>Edition text (empty = automatic from number / size)</span>
-              <input value={cfg.editionText} placeholder={editionLabel(cfg)} onChange={(event) => set("editionText", event.target.value)} />
-            </label>
-            <label className={styles.field}>
-              <span>Special instructions</span>
-              <textarea value={cfg.specialInstructions} rows={3} onChange={(event) => set("specialInstructions", event.target.value)} className="cert-textarea" />
-            </label>
-            <label className={styles.field}>
-              <span>Copyright line</span>
-              <input value={cfg.copyrightText} onChange={(event) => set("copyrightText", event.target.value)} />
-            </label>
-            <div className="cert-field-row">
-              <label className={styles.field}><span>Signature label</span><input value={cfg.signatureLabel} onChange={(e) => set("signatureLabel", e.target.value)} /></label>
-              <label className={styles.field}><span>Date label</span><input value={cfg.dateLabel} onChange={(e) => set("dateLabel", e.target.value)} /></label>
-            </div>
-            <div className="cert-field-row">
-              <label className={styles.field}><span>QR caption</span><input value={cfg.qrCaption} onChange={(e) => set("qrCaption", e.target.value)} /></label>
-              <label className={styles.field}><span>Studio / gallery name</span><input value={cfg.studioName} placeholder="Optional" onChange={(e) => set("studioName", e.target.value)} /></label>
+            <p className="cert-qr-note">
+              The QR code opens the verified record of this work on Lakisa: anyone can scan it, or enter the
+              certificate ID at the verification page.
+            </p>
+            <div className="cert-essential-actions">
+              <button type="button" className="cert-button" onClick={() => window.print()}>
+                Print preview
+              </button>
+              <button type="button" className="cert-button-save" onClick={downloadPdf} disabled={exportingPdf}>
+                {exportingPdf ? "Making PDF…" : "Download"}
+              </button>
             </div>
           </div>
 
-          <div className="cert-panel-section">
-            <p className="cert-eyebrow">DESIGN</p>
-            <h3>Template designs</h3>
-            <div className="cert-tpl-grid">
-              {TEMPLATES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`cert-tpl ${cfg.template === item.id ? "active" : ""}`}
-                  onClick={() => set("template", item.id)}
-                  aria-pressed={cfg.template === item.id}
-                >
-                  <TemplateThumb cfg={cfg} item={item} priceNumber={priceNumber} rates={rates} />
-                  <span className="cert-tpl-name">{item.name}</span>
-                  <span className="cert-tpl-blurb">{item.blurb}</span>
-                </button>
-              ))}
-            </div>
-            <div className="cert-field-row">
+          <details className="cert-panel-section cert-fold">
+            <summary>Certificate details</summary>
+            <div className="cert-fold-body">
               <label className={styles.field}>
-                <span>Paper size</span>
-                <select value={cfg.paperSize} onChange={(event) => set("paperSize", event.target.value as PaperSize)}>
-                  <option value="A4">A4</option>
-                  <option value="Letter">Letter</option>
-                </select>
+                <span>Artist</span>
+                <input value={cfg.artist} onChange={(event) => set("artist", event.target.value)} />
+              </label>
+              <div className="cert-field-row">
+                <label className={styles.field}>
+                  <span>Year</span>
+                  <input value={cfg.year} onChange={(event) => set("year", event.target.value)} />
+                </label>
+                <label className={styles.field}>
+                  <span>Dimensions</span>
+                  <input value={cfg.dimensions} onChange={(event) => set("dimensions", event.target.value)} />
+                </label>
+              </div>
+              <label className={styles.field}>
+                <span>Medium</span>
+                <input value={cfg.medium} onChange={(event) => set("medium", event.target.value)} />
               </label>
               <label className={styles.field}>
-                <span>Orientation</span>
-                <select value={cfg.orientation} onChange={(event) => set("orientation", event.target.value as Orientation)}>
-                  <option value="portrait">Portrait</option>
-                  <option value="landscape">Landscape</option>
-                </select>
+                <span>Artwork image URL</span>
+                <input
+                  value={cfg.imageUrl ?? ""}
+                  placeholder="https://… leave empty for no image"
+                  onChange={(event) => set("imageUrl", event.target.value.trim() === "" ? null : event.target.value)}
+                />
               </label>
-            </div>
-            <div className="cert-field-row">
+              <p className="cert-hint">
+                The image shown on the certificate. Picking an artwork fills this in from its record; paste any image URL here to change it, or clear it to print without an image. The same URL is sent to the PDF export.
+              </p>
               <label className={styles.field}>
-                <span>Border / frame</span>
-                <select value={cfg.border} onChange={(event) => set("border", event.target.value as BorderStyle)}>
-                  <option value="double">Double rule</option>
-                  <option value="single">Single rule</option>
-                  <option value="black">Black rule</option>
-                  <option value="none">None</option>
-                </select>
-              </label>
-              <span className={styles.field}>
-                <span>Accents</span>
-                <span className="cert-checks">
-                  <label>
-                    <input type="checkbox" checked={cfg.blackAccent} onChange={(event) => set("blackAccent", event.target.checked)} /> Gold accent
-                  </label>
-                  <label>
-                    <input type="checkbox" checked={cfg.showImage} disabled={!cfg.imageUrl} onChange={(event) => set("showImage", event.target.checked)} /> Show artwork image
-                  </label>
+                <span>Certificate ID</span>
+                <span className="cert-id-row">
+                  <input value={cfg.certificateId} onChange={(event) => set("certificateId", event.target.value)} />
+                  <button type="button" className="cert-button" onClick={() => set("certificateId", generateCertificateId())}>
+                    New ID
+                  </button>
                 </span>
-              </span>
+              </label>
+              <label className={styles.field}>
+                <span>Signature: typed name as it appears above the line</span>
+                <input
+                  value={cfg.signatureText}
+                  placeholder={`Type your signature, e.g. ${artistName || "John Doe"}`}
+                  onChange={(event) => set("signatureText", event.target.value)}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>Signed by (printed name under the line)</span>
+                <input value={cfg.signatureName} onChange={(event) => set("signatureName", event.target.value)} />
+              </label>
+              <label className={styles.field}>
+                <span>Verification note</span>
+                <textarea
+                  value={cfg.verificationNote}
+                  rows={3}
+                  onChange={(event) => set("verificationNote", event.target.value)}
+                  className="cert-textarea"
+                />
+              </label>
             </div>
-            {!cfg.imageUrl && (
-              <p className="cert-hint">This artwork has no image uploaded yet, so the certificate prints without one. Add an image in the editor to include it.</p>
-            )}
-          </div>
-        </aside>
+          </details>
 
-        {/* -- Live preview (workspace) ---------------------------------------- */}
-        <section className="cert-workspace" ref={workspaceRef}>
-          <p className="cert-workspace-hint" ref={hintRef}>
-            Live preview: {template.name} · {cfg.paperSize} {cfg.orientation}. What you see here is what prints and what the PDF contains, on one page. Every change in the form appears here at once.
-          </p>
-          <div
-            className="cert-sheet-scaler"
-            ref={scalerRef}
-            style={sheetHeight ? { height: Math.max(1, Math.round(sheetHeight * sheetScale)) } : undefined}
-          >
-          <CertificateSheet
-            cfg={cfg}
-            template={template}
-            priceNumber={priceNumber}
-            rates={rates}
-            qrRef={qrRef}
-            qrError={qrError}
-            sheetRef={sheetRef}
-            sheetScale={sheetScale}
-          />
-          </div>
-        </section>
+          <details className="cert-panel-section cert-fold">
+            <summary>Every printed text, editable</summary>
+            <div className="cert-fold-body">
+              <p className="cert-hint">All the words on the certificate can be changed here, in any language: title, statement, field labels, instructions, signature and QR caption.</p>
+              <label className={styles.field}>
+                <span>Certificate title</span>
+                <input value={cfg.headingText} onChange={(event) => set("headingText", event.target.value)} />
+              </label>
+              <label className={styles.field}>
+                <span>Sub-title</span>
+                <input value={cfg.subheadingText} onChange={(event) => set("subheadingText", event.target.value)} />
+              </label>
+              <label className={styles.field}>
+                <span>Certification statement (empty = automatic)</span>
+                <textarea value={cfg.statementText} rows={3} placeholder={statementOf({ ...cfg, statementText: "" })} onChange={(event) => set("statementText", event.target.value)} className="cert-textarea" />
+              </label>
+              <div className="cert-field-row">
+                <label className={styles.field}><span>Label: title</span><input value={cfg.labelTitle} onChange={(e) => set("labelTitle", e.target.value)} /></label>
+                <label className={styles.field}><span>Label: artist</span><input value={cfg.labelArtist} onChange={(e) => set("labelArtist", e.target.value)} /></label>
+              </div>
+              <div className="cert-field-row">
+                <label className={styles.field}><span>Label: medium</span><input value={cfg.labelMedium} onChange={(e) => set("labelMedium", e.target.value)} /></label>
+                <label className={styles.field}><span>Label: dimensions</span><input value={cfg.labelDimensions} onChange={(e) => set("labelDimensions", e.target.value)} /></label>
+              </div>
+              <div className="cert-field-row">
+                <label className={styles.field}><span>Label: year</span><input value={cfg.labelYear} onChange={(e) => set("labelYear", e.target.value)} /></label>
+                <label className={styles.field}><span>Label: edition</span><input value={cfg.labelEdition} onChange={(e) => set("labelEdition", e.target.value)} /></label>
+              </div>
+              <div className="cert-field-row">
+                <label className={styles.field}><span>Label: price</span><input value={cfg.labelPrice} onChange={(e) => set("labelPrice", e.target.value)} /></label>
+                <label className={styles.field}><span>Label: certificate ID</span><input value={cfg.labelCertId} onChange={(e) => set("labelCertId", e.target.value)} /></label>
+              </div>
+              <label className={styles.field}>
+                <span>Label: artwork details</span>
+                <input value={cfg.labelDetails} onChange={(event) => set("labelDetails", event.target.value)} />
+              </label>
+              <label className={styles.field}>
+                <span>Edition text (empty = automatic from number / size)</span>
+                <input value={cfg.editionText} placeholder={editionLabel(cfg)} onChange={(event) => set("editionText", event.target.value)} />
+              </label>
+              <label className={styles.field}>
+                <span>Special instructions</span>
+                <textarea value={cfg.specialInstructions} rows={3} onChange={(event) => set("specialInstructions", event.target.value)} className="cert-textarea" />
+              </label>
+              <label className={styles.field}>
+                <span>Copyright line</span>
+                <input value={cfg.copyrightText} onChange={(event) => set("copyrightText", event.target.value)} />
+              </label>
+              <div className="cert-field-row">
+                <label className={styles.field}><span>Signature label</span><input value={cfg.signatureLabel} onChange={(e) => set("signatureLabel", e.target.value)} /></label>
+                <label className={styles.field}><span>Date label</span><input value={cfg.dateLabel} onChange={(e) => set("dateLabel", e.target.value)} /></label>
+              </div>
+              <div className="cert-field-row">
+                <label className={styles.field}><span>QR caption</span><input value={cfg.qrCaption} onChange={(e) => set("qrCaption", e.target.value)} /></label>
+                <label className={styles.field}><span>Studio / gallery name</span><input value={cfg.studioName} placeholder="Optional" onChange={(e) => set("studioName", e.target.value)} /></label>
+              </div>
+            </div>
+          </details>
+        </aside>
       </div>
 
         {/* -- How verification works (online, by ID or QR code) -------------- */}

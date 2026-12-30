@@ -816,8 +816,8 @@
 /* Split */
 .certificate-scope .cert-split { flex-direction: row; padding: 0; background: #fff; }
 .certificate-scope .cert-split-text { flex: 1.25; padding: clamp(20px,4.5vw,44px); display: flex; flex-direction: column; }
-.certificate-scope .cert-split-title { font-family: var(--font-magazine), "Playfair Display", Georgia, serif; font-weight: 400; font-size: clamp(30px, 6vw, 54px); letter-spacing: 0.04em; margin: 6% -38% 18px 0; position: relative; z-index: 2; color: #17352c; line-height: 1.05; }
-.certificate-scope .cert-split-panel { flex: 1; position: relative; background: #17352c; min-height: 100%; }
+.certificate-scope .cert-split-title { font-family: var(--font-magazine), "Playfair Display", Georgia, serif; font-weight: 400; font-size: clamp(30px, 6vw, 54px); letter-spacing: 0.04em; margin: 6% -38% 18px 0; position: relative; z-index: 2; color: #203e64; line-height: 1.05; }
+.certificate-scope .cert-split-panel { flex: 1; position: relative; background: #203e64; min-height: 100%; }
 .certificate-scope .cert-split-panel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.92; }
 .certificate-scope .cert-split-panel-word { position: absolute; top: 6%; color: #fff; font-family: var(--font-magazine), "Playfair Display", Georgia, serif; font-size: clamp(14px,2.2vw,25px); letter-spacing: 0.03em; right: 6%; z-index: 2; text-shadow: 0 1px 10px rgba(0,0,0,0.45); }
 .certificate-scope .cert-split-statement { font-size: 15px; line-height: 1.55; margin: 0 0 20px; }
@@ -845,8 +845,8 @@
 .certificate-scope .cert-studio-name { font-family: var(--font-script), "Great Vibes", cursive; font-size: 30px; margin: 0; white-space: nowrap; }
 .certificate-scope .cert-certified { font-size: 14.5px; margin: 0; }
 .certificate-scope .cert-ornate { border: 3px double #9a8a6a; outline: 1px solid #9a8a6a; outline-offset: -14px; }
-.certificate-scope .cert-floral { border: 6px double #a9b79b; outline: 1px solid #c8d2ba; outline-offset: -16px; }
-.certificate-scope .cert-floral .cert-frame-corner { color: #a9b79b; }
+.certificate-scope .cert-floral { border: 6px double #c2a15c; outline: 1px solid #e3d3ac; outline-offset: -16px; }
+.certificate-scope .cert-floral .cert-frame-corner { color: #c2a15c; }
 .certificate-scope .cert-creme { border: 1px solid #d8c9a3; }
 .certificate-scope .cert-beige { border: 1px solid #b39b6d; outline: 1px solid rgba(179,155,109,0.5); outline-offset: -10px; }
 .certificate-scope .cert-cadre { border: 1px solid #9a8a6a; outline: 3px double rgba(154,138,106,0.65); outline-offset: -12px; }
@@ -947,3 +947,281 @@
 .certificate-scope .cert-landscape:not(.cert-mini-sheet) .cert-dechire-worktitle { font-size: 34px; margin-top: 4px; }
 .certificate-scope .cert-landscape:not(.cert-mini-sheet) .cert-dechire-statement { font-size: 13.5px; margin-top: 12px; }
 .certificate-scope .cert-landscape:not(.cert-mini-sheet) .cert-dechire-foot { padding-top: 12px; }
+
+/* ==========================================================================
+   Certificate Studio v2 (maquette 04, 30 Dec 2026): warm gallery white,
+   Lakisa night blue #203E64, Lakisa gold, no green. The ivory certificate
+   is the hero on the left, the essentials sit beside it in large serif,
+   the 13 designs are tactile thumbnails under the hero, and every other
+   field folds away. Small pill buttons. The sheet designs themselves are
+   untouched above; only the chrome around them changed.
+   ========================================================================== */
+.certificate-scope {
+  --cert-navy: #203e64;
+  --cert-gold: #b08d4f;
+  --cert-gold-soft: #d2af69;
+  --cert-paper: #faf7f1;
+  --cert-card: #ffffff;
+  --cert-line: #e8e0d2;
+  --cert-ink: #1d2733;
+  --cert-muted: #6f7680;
+  --cert-accent: #203e64;
+  --cert-accent-ink: #ffffff;
+  --cert-accent-soft: rgba(32, 62, 100, 0.08);
+  --cert-panel: #ffffff;
+  --cert-panel-2: #faf7f1;
+  --cert-workspace-bg: #faf7f1;
+  color: var(--cert-ink);
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+[data-theme="light"] .certificate-scope,
+[data-theme="dark"] .certificate-scope {
+  --cert-accent: #203e64;
+  --cert-accent-ink: #ffffff;
+  --cert-workspace-bg: #faf7f1;
+}
+
+/* Topbar: quiet brand line, small pills */
+.certificate-scope .cert-topbar {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--cert-line);
+  border-radius: 0;
+  padding: 4px 2px 14px;
+  margin-bottom: 20px;
+}
+.certificate-scope .cert-brand { color: var(--cert-navy); letter-spacing: 0.3em; font-family: "Fraunces", Georgia, serif; font-weight: 600; }
+.certificate-scope .cert-top-divider { border-left-color: var(--cert-line); }
+.certificate-scope .cert-title-wrap strong { color: var(--cert-navy); letter-spacing: 0.14em; text-transform: uppercase; font-size: 11px; }
+.certificate-scope .cert-title-wrap span { color: var(--cert-muted); }
+.certificate-scope .cert-button,
+.certificate-scope .cert-button-save {
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  min-height: 32px;
+}
+.certificate-scope .cert-button {
+  background: #ffffff;
+  border: 1px solid #d8cfba;
+  color: var(--cert-navy);
+}
+.certificate-scope .cert-button:hover { border-color: var(--cert-gold); color: var(--cert-navy); }
+.certificate-scope .cert-button-save {
+  background: var(--cert-navy);
+  border: 1px solid var(--cert-navy);
+  color: #ffffff;
+}
+.certificate-scope .cert-button-danger { border-color: var(--cert-danger); color: var(--cert-danger); }
+.certificate-scope .cert-msg-ok { color: var(--cert-navy); }
+.certificate-scope .cert-hint { color: var(--cert-muted); }
+
+/* Layout: hero certificate left, essentials right, designs under the hero.
+   Mobile: certificate, designs, then the fields, like the maquette. */
+.certificate-scope .cert-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  grid-template-areas:
+    "hero essential"
+    "designs essential";
+  gap: 22px 30px;
+  align-items: start;
+}
+.certificate-scope .cert-workspace { grid-area: hero; }
+.certificate-scope .cert-designs { grid-area: designs; min-width: 0; }
+.certificate-scope .cert-panel { grid-area: essential; }
+@media (max-width: 900px) {
+  .certificate-scope .cert-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "hero" "designs" "essential";
+  }
+}
+
+/* Hero workspace: warm paper, the sheet floats with a soft shadow */
+.certificate-scope .cert-workspace {
+  background: var(--cert-paper);
+  border: 1px solid var(--cert-line);
+  border-radius: 14px;
+  padding: 18px 20px 8px;
+}
+.certificate-scope .cert-workspace-hint {
+  color: var(--cert-muted);
+  background: var(--cert-paper);
+  font-size: 12px;
+}
+.certificate-scope .cert-print-sheet {
+  box-shadow: 0 18px 44px rgba(32, 62, 100, 0.16), 0 3px 10px rgba(32, 62, 100, 0.1);
+}
+
+/* Essentials column: no box, serif values on fine rules */
+.certificate-scope .cert-panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.certificate-scope .cert-panel-section {
+  padding: 0 0 18px;
+  border-bottom: 1px solid var(--cert-line);
+  margin-bottom: 18px;
+}
+.certificate-scope .cert-panel-section:last-child { border-bottom: 0; margin-bottom: 0; }
+.certificate-scope .cert-eyebrow {
+  color: var(--cert-gold);
+  font-size: 10.5px;
+  letter-spacing: 0.26em;
+}
+.certificate-scope .cert-essential label > span:first-child,
+.certificate-scope .cert-fold-body label > span:first-child {
+  color: var(--cert-muted);
+  font-size: 12.5px;
+}
+.certificate-scope .cert-essential input,
+.certificate-scope .cert-essential select,
+.certificate-scope .cert-fold-body input,
+.certificate-scope .cert-fold-body select,
+.certificate-scope .cert-fold-body textarea,
+.certificate-scope .cert-designs input,
+.certificate-scope .cert-designs select {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--cert-line);
+  border-radius: 0;
+  padding: 5px 2px 8px;
+  color: var(--cert-ink);
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 19px;
+  font-weight: 550;
+  width: 100%;
+}
+.certificate-scope .cert-fold-body input,
+.certificate-scope .cert-fold-body select,
+.certificate-scope .cert-fold-body textarea,
+.certificate-scope .cert-designs input,
+.certificate-scope .cert-designs select { font-size: 15.5px; }
+.certificate-scope .cert-essential input:focus,
+.certificate-scope .cert-essential select:focus,
+.certificate-scope .cert-fold-body input:focus,
+.certificate-scope .cert-fold-body select:focus,
+.certificate-scope .cert-fold-body textarea:focus {
+  outline: none;
+  border-bottom-color: var(--cert-gold);
+}
+.certificate-scope .cert-essential input[type="date"] { font-size: 16px; }
+.certificate-scope .cert-essential input[type="file"] { font-family: inherit; font-size: 13px; }
+.certificate-scope .cert-add-form {
+  background: var(--cert-paper);
+  border: 1px solid var(--cert-line);
+  border-radius: 12px;
+}
+.certificate-scope .cert-add-toggle { justify-self: start; }
+.certificate-scope .cert-qr-note {
+  margin: 2px 0 0;
+  background: #f3ecdd;
+  border-radius: 12px;
+  padding: 13px 15px;
+  color: var(--cert-navy);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.certificate-scope .cert-essential-actions { display: flex; gap: 9px; flex-wrap: wrap; }
+
+/* Folded details */
+.certificate-scope .cert-fold > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0 10px;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 16.5px;
+  font-weight: 600;
+  color: var(--cert-navy);
+}
+.certificate-scope .cert-fold > summary::-webkit-details-marker { display: none; }
+.certificate-scope .cert-fold > summary::after {
+  content: "+";
+  color: var(--cert-gold);
+  font-size: 19px;
+  line-height: 1;
+}
+.certificate-scope .cert-fold[open] > summary::after { content: "–"; }
+.certificate-scope .cert-fold-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; padding-top: 4px; }
+.certificate-scope .cert-fold-body > * { min-width: 0; }
+.certificate-scope .cert-checks label { color: var(--cert-ink); font-size: 13px; }
+.certificate-scope .cert-checks input { width: auto; accent-color: var(--cert-navy); }
+
+/* Designs: tactile thumbnails of the real sheet */
+.certificate-scope .cert-designs .cert-eyebrow { margin-bottom: 12px; }
+.certificate-scope .cert-tpl-grid {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 14px;
+}
+.certificate-scope .cert-tpl {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  gap: 7px;
+  min-height: 44px;
+}
+.certificate-scope .cert-tpl-mini {
+  border: 1px solid var(--cert-line);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(32, 62, 100, 0.1);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.certificate-scope .cert-tpl:hover .cert-tpl-mini {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(32, 62, 100, 0.16);
+}
+.certificate-scope .cert-tpl.active .cert-tpl-mini {
+  border-color: var(--cert-gold);
+  box-shadow: 0 0 0 2px var(--cert-gold-soft), 0 8px 20px rgba(32, 62, 100, 0.14);
+}
+.certificate-scope .cert-tpl-name {
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cert-muted);
+}
+.certificate-scope .cert-tpl.active .cert-tpl-name { color: var(--cert-navy); }
+.certificate-scope .cert-fold-paper { margin-top: 18px; border-top: 1px solid var(--cert-line); padding-top: 8px; }
+@media (max-width: 900px) {
+  .certificate-scope .cert-tpl-grid {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .certificate-scope .cert-tpl { flex: 0 0 118px; scroll-snap-align: start; }
+  .certificate-scope .cert-workspace { padding: 14px 12px 4px; }
+  .certificate-scope .cert-essential-actions .cert-button,
+  .certificate-scope .cert-essential-actions .cert-button-save { min-height: 40px; padding: 8px 18px; }
+}
+
+/* Verification + issued list in the same language */
+.certificate-scope .cert-verify-box {
+  background: var(--cert-paper);
+  border: 1px solid var(--cert-line);
+  border-radius: 14px;
+  margin-top: 26px;
+}
+.certificate-scope .cert-verify-box h3 { color: var(--cert-navy); }
+.certificate-scope .cert-verify-box p { color: var(--cert-muted); }
+.certificate-scope .cert-issued h3 { color: var(--cert-navy); }
+.certificate-scope .cert-issued-sub { color: var(--cert-muted); }
+.certificate-scope .cert-issued-row {
+  background: #ffffff;
+  border: 1px solid var(--cert-line);
+  border-radius: 12px;
+}
+.certificate-scope .cert-issued-row.active {
+  background: var(--cert-accent-soft);
+  border-color: var(--cert-gold-soft);
+}
+.certificate-scope .cert-issued-info strong { color: var(--cert-ink); font-family: "Fraunces", Georgia, serif; }
+.certificate-scope .cert-issued-info span { color: var(--cert-muted); }

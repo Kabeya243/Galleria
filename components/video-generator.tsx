@@ -6,7 +6,15 @@ import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { roomLayouts, type GalleryRoom } from "@/lib/rooms";
 import { parseArtworkDimensions } from "@/components/gallery-scene";
-import styles from "@/components/tools.module.css";
+import css from "@/components/video-generator.module.css";
+
+// Design v2 (maquette 08): the vertical 9:16 reel is the hero in a
+// night-blue phone frame with the real 3D preview, cartel and gold
+// progress inside; format as a segmented control, shot styles as
+// chips, a gold duration slider, numbered shot rows with editing
+// folded, beta stated plainly, small pill buttons. Warm gallery
+// white, Lakisa night blue #203E64, Lakisa gold, no green. All
+// generation, recording and export logic below is unchanged.
 
 // ---------------------------------------------------------------------------
 // Types
@@ -688,7 +696,7 @@ export default function VideoGenerator({
 
   if (exhibitions.length === 0) {
     return (
-      <div className={styles.emptyBox}>
+      <div className={css.empty}>
         <strong>No exhibitions yet.</strong>
         <p>Create an exhibition in the editor first, the video generator walks a camera through your real rooms and artworks.</p>
       </div>
@@ -698,40 +706,35 @@ export default function VideoGenerator({
 
   const room = exhibition.rooms[0];
   const activeShot = shotAt(shots, previewTime)?.shot;
+  const presetIndex = Math.max(0, PRESETS.findIndex((item) => item.id === preset));
+  const latestRender = renders[0];
+  const progressPercent = totalDuration > 0 ? Math.min(100, (previewTime / totalDuration) * 100) : 0;
+
+  function formatClock(seconds: number): string {
+    const whole = Math.max(0, Math.round(seconds));
+    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  }
+
+  function togglePreview() {
+    if (previewTime >= totalDuration) {
+      clockRef.current = 0;
+      setPreviewTime(0);
+    }
+    setPlaying((value) => !value);
+  }
 
   return (
-    <div>
+    <div className={css.root}>
       {message && (
-        <p role="status" style={{ margin: "0 0 12px", color: "var(--ink)", fontSize: "12px", lineHeight: 1.6 }}>
+        <p role="status" className={css.message}>
           {message}
         </p>
       )}
 
-      <div className={styles.emptyBox} style={{ marginBottom: 16 }}>
-        <strong>What this records: honestly.</strong>
-        <p>
-          This is a browser-captured walkthrough, not a server render farm: your browser plays the camera path through the 3D room in real time
-          and records the canvas to a .webm file. A 30-second video takes 30 seconds to record. Files are kept in this browser session only,
-          download them before you close the tab; only the project (shot list and settings) is saved server-side.
-        </p>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
-        {/* ------------------------------------------------------- PREVIEW */}
-        <div>
-          <div
-            style={{
-              position: "relative",
-              width: "100%",
-              aspectRatio: format === "9:16" ? "9 / 16" : format === "1:1" ? "1 / 1" : "16 / 9",
-              maxHeight: 560,
-              margin: "0 auto",
-              border: "1px solid var(--border)",
-              borderRadius: 6,
-              overflow: "hidden",
-              background: "#111",
-            }}
-          >
+      <div className={css.layout}>
+        {/* ------------------------------------------------------- REEL HERO */}
+        <div className={css.heroCol}>
+          <div className={css.phone} data-format={format}>
             {room ? (
               <Canvas
                 camera={{ position: [0, 1.6, 4], fov: 55 }}
@@ -744,19 +747,63 @@ export default function VideoGenerator({
                 <RoomScene room={room} artworks={exhibition.artworks.filter((a) => a.roomId === room.id)} shots={shots} clockRef={clockRef} />
               </Canvas>
             ) : (
-              <p style={{ color: "#fff", padding: 20 }}>This exhibition has no rooms yet.</p>
+              <p className={css.noRoom}>This exhibition has no rooms yet.</p>
             )}
-            {recording && (
-              <span style={{ position: "absolute", top: 10, left: 10, background: "#a33", color: "#fff", fontSize: 11, fontWeight: 700, padding: "4px 8px", borderRadius: 4 }}>
-                ● REC {Math.round(previewTime)}s / {Math.round(totalDuration)}s
-              </span>
+            <div className={css.phoneTop}>
+              <span className={css.wordmark}>LAKISA</span>
+              {recording ? (
+                <span className={css.recBadge}>
+                  ● REC {Math.round(previewTime)}s / {Math.round(totalDuration)}s
+                </span>
+              ) : (
+                <span className={css.betaPill}>
+                  <i /> Beta
+                </span>
+              )}
+            </div>
+            {!playing && !recording && (
+              <button
+                type="button"
+                className={css.playButton}
+                disabled={totalDuration === 0 || !room}
+                onClick={togglePreview}
+                aria-label="Play preview"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7 4.5v15l13-7.5z" />
+                </svg>
+              </button>
             )}
+            <div className={css.cartel}>
+              <p className={css.cartelTitle}>{activeShot?.title || activeShot?.label || exhibition.title}</p>
+              <p className={css.cartelSub}>
+                {exhibition.title} · {format}
+                {activeShot ? ` · ${SHOT_TYPE_LABELS[activeShot.type]}` : ""}
+              </p>
+              <div className={css.cartelTimes}>
+                <span>{formatClock(previewTime)}</span>
+                <span>{formatClock(totalDuration)}</span>
+              </div>
+              <div className={css.progressTrack}>
+                <div className={css.progressFill} style={{ width: `${progressPercent}%` }} />
+              </div>
+            </div>
           </div>
+          <p className={css.heroCaption}>
+            {format === "9:16"
+              ? "Vertical preview, ready for reels. This is your real 3D room."
+              : format === "1:1"
+                ? "Square preview for the feed. This is your real 3D room."
+                : "Landscape preview for YouTube and websites. This is your real 3D room."}
+          </p>
 
-          <div style={{ marginTop: 10 }}>
-            <label style={{ display: "block", marginBottom: 6, color: "var(--muted)", fontSize: 11 }}>
-              Preview: {activeShot ? `${activeShot.label} (${Math.round(previewTime)}s / ${Math.round(totalDuration)}s)` : "no shots yet"}
-            </label>
+          <div className={css.sliderRow}>
+            <div className={css.sliderHead}>
+              <span>{activeShot ? activeShot.label : "No shots yet"}</span>
+              <b>
+                {formatClock(previewTime)} / {formatClock(totalDuration)}
+              </b>
+            </div>
             <input
               type="range"
               min={0}
@@ -769,80 +816,63 @@ export default function VideoGenerator({
                 clockRef.current = value;
                 setPreviewTime(value);
               }}
-              style={{ width: "100%" }}
               aria-label="Scrub preview"
             />
-            <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+          </div>
+
+          <div className={css.actions}>
+            <button type="button" className={css.btn} disabled={recording || totalDuration === 0} onClick={togglePreview}>
+              {playing ? "Pause preview" : "Play preview"}
+            </button>
+            {!recording ? (
               <button
-                className="galleries-open-button"
-                disabled={recording || totalDuration === 0}
-                onClick={() => {
-                  if (previewTime >= totalDuration) {
-                    clockRef.current = 0;
-                    setPreviewTime(0);
-                  }
-                  setPlaying((value) => !value);
-                }}
+                type="button"
+                className={`${css.btn} ${css.btnPrimary}`}
+                disabled={totalDuration === 0 || !room}
+                onClick={() => void startRecording()}
               >
-                {playing ? "Pause preview" : "Play preview"}
+                Record video
               </button>
-              {!recording ? (
-                <button className="galleries-open-button" disabled={totalDuration === 0 || !room} onClick={() => void startRecording()}>
-                  Record video
-                </button>
-              ) : (
-                <button className="galleries-open-button" style={{ background: "#a33" }} onClick={cancelRecording}>
-                  Cancel recording
-                </button>
-              )}
-            </div>
-            {recording && (
-              <div style={{ marginTop: 10 }}>
-                <div style={{ height: 8, background: "var(--border)", borderRadius: 4, overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${progress}%`, background: "#ffffff" }} />
-                </div>
-                <p style={{ margin: "6px 0 0", color: "var(--muted)", fontSize: 11 }}>Recording… {Math.round(progress)}%, keep this tab in the foreground until it finishes.</p>
-              </div>
+            ) : (
+              <button type="button" className={`${css.btn} ${css.btnDanger}`} onClick={cancelRecording}>
+                Cancel recording
+              </button>
             )}
-            {recordError && (
-              <p role="alert" style={{ margin: "10px 0 0", color: "#a33", fontSize: 12, lineHeight: 1.6 }}>
-                {recordError}
-              </p>
+            {latestRender ? (
+              <a
+                className={css.btn}
+                href={latestRender.url}
+                download={`${latestRender.name.replace(/[^\w\-]+/g, "-")}.webm`}
+              >
+                Download .webm ↓
+              </a>
+            ) : (
+              <button type="button" className={css.btn} disabled title="Record a video first, then download it here">
+                Download
+              </button>
             )}
           </div>
 
-          {/* Renders this session */}
-          {renders.length > 0 && (
-            <div className="property-section">
-              <label>RENDERS: THIS BROWSER SESSION ONLY</label>
-              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 8 }}>
-                {renders.map((render) => (
-                  <li key={render.id} style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 10, fontSize: 12, lineHeight: 1.6 }}>
-                    <strong>{render.name}</strong>
-                    <br />
-                    <span style={{ color: "var(--muted)" }}>
-                      {render.durationSeconds}s · {render.format} · {(render.sizeBytes / 1024 / 1024).toFixed(1)} MB · WebM
-                    </span>
-                    <br />
-                    <a href={render.url} download={`${render.name.replace(/[^\w\-]+/g, "-")}.webm`} style={{ color: "var(--accent)", fontWeight: 600 }}>
-                      Download .webm ↓
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: 11, lineHeight: 1.6 }}>
-                These files are not stored server-side. Download them before closing the tab; saving the project keeps the shot list and settings,
-                not the video files.
-              </p>
+          {recording && (
+            <div className={css.recordBar}>
+              <div className={css.recordTrack}>
+                <div className={css.recordFill} style={{ width: `${progress}%` }} />
+              </div>
+              <p className={css.note}>Recording… {Math.round(progress)}%, keep this tab in the foreground until it finishes.</p>
             </div>
+          )}
+          {recordError && (
+            <p role="alert" className={css.error}>
+              {recordError}
+            </p>
           )}
         </div>
 
-        {/* ------------------------------------------------------- EDITOR */}
-        <div>
-          <div className="property-section">
-            <label>EXHIBITION</label>
-            <select className="full-input" value={exhibition.id} onChange={(event) => selectExhibition(event.target.value)} aria-label="Exhibition">
+        {/* ------------------------------------------------------- CONTROLS */}
+        <div className={css.controls}>
+          <div>
+            <span className={css.sectionLabel}>Exhibition</span>
+            <select className={css.select} value={exhibition.id} onChange={(event) => selectExhibition(event.target.value)} aria-label="Exhibition">
               {exhibitions.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.title} ({item.status}), {item.artworks.length} artwork{item.artworks.length === 1 ? "" : "s"}
@@ -850,209 +880,332 @@ export default function VideoGenerator({
               ))}
             </select>
             {!room && (
-              <p style={{ margin: "8px 0 0", color: "#a33", fontSize: 12 }}>This exhibition has no rooms yet. Open it in the editor and add a room first.</p>
+              <p className={css.error} style={{ marginTop: 8 }}>
+                This exhibition has no rooms yet. Open it in the editor and add a room first.
+              </p>
             )}
           </div>
 
-          <div className="property-section">
-            <label>FORMAT</label>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div>
+            <span className={css.sectionLabel}>Format</span>
+            <div className={css.segmented} role="group" aria-label="Video format">
               {FORMATS.map((item) => (
                 <button
                   key={item.id}
-                  className="galleries-open-button"
-                  style={format === item.id ? undefined : { background: "transparent", color: "var(--ink)", border: "1px solid var(--border)" }}
+                  type="button"
+                  aria-pressed={format === item.id}
+                  title={item.label}
                   onClick={() => setFormat(item.id)}
                 >
-                  {item.label}
+                  {item.id === "9:16" ? "9:16 Reel" : item.id}
                 </button>
               ))}
             </div>
-            <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: 11 }}>Render size: {formatSpec.width}×{formatSpec.height} (browser canvas resolution).</p>
-          </div>
-
-          <div className="property-section">
-            <label>DURATION PRESET</label>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {PRESETS.map((item) => (
-                <button
-                  key={item.id}
-                  className="galleries-open-button"
-                  style={preset === item.id ? undefined : { background: "transparent", color: "var(--ink)", border: "1px solid var(--border)" }}
-                  onClick={() => applyPreset(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: 11 }}>
-              Total: {Math.round(totalDuration)}s across {shots.length} shot{shots.length === 1 ? "" : "s"}. Recording happens in real time.
+            <p className={css.note} style={{ marginTop: 9 }}>
+              {formatSpec.label}. Render size: {formatSpec.width}×{formatSpec.height} (browser canvas resolution).
             </p>
           </div>
 
-          <div className="property-section">
-            <label>SHOT LIST</label>
-            {shots.length === 0 && <p style={{ color: "var(--muted)", fontSize: 12 }}>No shots yet. Add one below or regenerate the default list.</p>}
-            <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 10 }}>
-              {shots.map((shot, index) => (
-                <li key={shot.id} style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 10 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-                    <strong style={{ fontSize: 13 }}>
-                      {index + 1}. {SHOT_TYPE_LABELS[shot.type]}: {shot.label}
-                    </strong>
-                    <span style={{ display: "flex", gap: 4 }}>
-                      <button className="galleries-open-button" style={{ padding: "4px 8px" }} disabled={index === 0} onClick={() => moveShot(shot.id, -1)} aria-label="Move shot up">
-                        ↑
-                      </button>
-                      <button className="galleries-open-button" style={{ padding: "4px 8px" }} disabled={index === shots.length - 1} onClick={() => moveShot(shot.id, 1)} aria-label="Move shot down">
-                        ↓
-                      </button>
-                      <button className="galleries-open-button" style={{ padding: "4px 8px", background: "transparent", color: "var(--ink)", border: "1px solid var(--border)" }} onClick={() => removeShot(shot.id)}>
-                        Remove
-                      </button>
-                    </span>
-                  </div>
-                  <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-                    <label style={{ fontSize: 11, color: "var(--muted)" }}>
-                      Duration (s)
-                      <input
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={shot.duration}
-                        onChange={(event) => updateShot(shot.id, { duration: Math.max(1, Number(event.target.value) || 1) })}
-                        style={{ display: "block", width: 70, height: 30, marginTop: 2, padding: "0 6px", border: "1px solid var(--border)", borderRadius: 3 }}
-                      />
-                    </label>
-                    {shot.type === "closeup" && (
-                      <label style={{ fontSize: 11, color: "var(--muted)", flex: "1 1 160px" }}>
-                        Artwork
-                        <select
-                          className="full-input"
-                          style={{ marginTop: 2 }}
-                          value={shot.artworkId ?? ""}
-                          onChange={(event) => {
-                            const artwork = exhibition.artworks.find((a) => a.id === event.target.value);
-                            if (!artwork) return;
-                            updateShot(shot.id, {
-                              artworkId: artwork.id,
-                              label: `Close-up: ${artwork.title}`,
-                              from: [artwork.positionX, artwork.positionY, artwork.positionZ + 2.6],
-                              to: [artwork.positionX, artwork.positionY, artwork.positionZ + 1.2],
-                              lookAt: [artwork.positionX, artwork.positionY, artwork.positionZ],
-                              title: artwork.title,
-                              body: `${artwork.artist} · ${artwork.year} · ${artwork.medium}`,
-                            });
-                          }}
-                        >
-                          {exhibition.artworks.map((artwork) => (
-                            <option key={artwork.id} value={artwork.id}>
-                              {artwork.title}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                  </div>
-                  {(shot.type === "title" || shot.type === "statement") && (
-                    <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-                      <input className="full-input" value={shot.title ?? ""} onChange={(event) => updateShot(shot.id, { title: event.target.value })} placeholder="Card title" aria-label="Card title" />
-                      <input className="full-input" value={shot.body ?? ""} onChange={(event) => updateShot(shot.id, { body: event.target.value })} placeholder="Card text" aria-label="Card text" />
-                    </div>
-                  )}
-                  <details style={{ marginTop: 8 }}>
-                    <summary style={{ fontSize: 11, color: "var(--muted)", cursor: "pointer" }}>Camera path (metres)</summary>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginTop: 6 }}>
-                      {(["from", "to", "lookAt"] as const).map((key) => (
-                        <div key={key}>
-                          <span style={{ fontSize: 10, color: "var(--muted)" }}>{key}</span>
-                          {shot[key].map((value, axis) => (
-                            <input
-                              key={axis}
-                              type="number"
-                              step={0.1}
-                              value={value}
-                              onChange={(event) => {
-                                const next = [...shot[key]] as [number, number, number];
-                                next[axis] = Number(event.target.value) || 0;
-                                updateShot(shot.id, { [key]: next });
-                              }}
-                              style={{ display: "block", width: "100%", height: 28, marginTop: 2, padding: "0 6px", border: "1px solid var(--border)", borderRadius: 3, fontSize: 12 }}
-                              aria-label={`${key} ${["x", "y", "z"][axis]}`}
-                            />
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  </details>
-                </li>
-              ))}
-            </ol>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-              {(["title", "walk", "closeup", "statement"] as ShotType[]).map((type) => (
+          <div>
+            <span className={css.sectionLabel}>Style: add a shot</span>
+            <div className={css.chips}>
+              {(["walk", "closeup", "title", "statement"] as ShotType[]).map((type) => (
                 <button
                   key={type}
-                  className="galleries-open-button"
-                  style={{ background: "transparent", color: "var(--ink)", border: "1px solid var(--border)" }}
+                  type="button"
+                  className={css.chip}
+                  data-active={shots.some((shot) => shot.type === type)}
                   onClick={() => addShot(type)}
                 >
-                  + {SHOT_TYPE_LABELS[type]}
+                  + {type === "walk" ? "Room visit" : type === "closeup" ? "Close-up" : SHOT_TYPE_LABELS[type]}
                 </button>
               ))}
-              <button className="galleries-open-button" style={{ background: "transparent", color: "var(--ink)", border: "1px solid var(--border)" }} onClick={regenerateShots}>
+              <button type="button" className={css.chip} onClick={regenerateShots}>
                 Regenerate default shots
               </button>
             </div>
-          </div>
-
-          <div className="property-section">
-            <label>SAVE PROJECT</label>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <input className="full-input" style={{ flex: "1 1 200px", height: 36 }} value={projectTitle} onChange={(event) => setProjectTitle(event.target.value)} placeholder={`${exhibition.title}: video`} aria-label="Project title" />
-              <button className="galleries-open-button" disabled={busy} onClick={() => void saveProject()}>
-                {busy ? "Saving…" : "Save project"}
-              </button>
-            </div>
-            <p style={{ margin: "8px 0 0", color: "var(--muted)", fontSize: 11, lineHeight: 1.6 }}>
-              Saves the exhibition, format, preset and shot list. Render files are not saved with it, download them from this session.
+            <p className={css.note} style={{ marginTop: 9 }}>
+              A filled chip is already in your shot list. Tap a style to add another shot of that kind.
             </p>
           </div>
 
-          <div className="property-section">
-            <label>SAVED PROJECTS</label>
-            {projectsLoading ? (
-              <p style={{ color: "var(--muted)", fontSize: 12 }}>Loading…</p>
-            ) : projectsError ? (
-              <p role="alert" style={{ color: "#a33", fontSize: 12 }}>
-                {projectsError} <button className="galleries-open-button" onClick={() => void loadProjects()}>Try again</button>
+          <div>
+            <div className={css.durationHead}>
+              <span>Duration</span>
+              <b>{Math.round(totalDuration)} s</b>
+            </div>
+            <input
+              className={css.durationSlider}
+              type="range"
+              min={0}
+              max={PRESETS.length - 1}
+              step={1}
+              value={presetIndex}
+              onChange={(event) => {
+                const next = PRESETS[Number(event.target.value)];
+                if (next && next.id !== preset) applyPreset(next.id);
+              }}
+              aria-label="Duration preset"
+            />
+            <div className={css.durationMarks}>
+              {PRESETS.map((item) => (
+                <span key={item.id}>{item.label}</span>
+              ))}
+            </div>
+            <p className={css.note} style={{ marginTop: 8 }}>
+              Total: {Math.round(totalDuration)}s across {shots.length} shot{shots.length === 1 ? "" : "s"}. Recording happens in real time, so a{" "}
+              {Math.round(totalDuration)}-second video takes {Math.round(totalDuration)} seconds to record.
+            </p>
+          </div>
+
+          <div>
+            <span className={css.sectionLabel}>Shots</span>
+            {shots.length === 0 && <p className={css.note}>No shots yet. Add one above or regenerate the default list.</p>}
+            <ol className={css.shots}>
+              {shots.map((shot, index) => {
+                const artwork = shot.artworkId ? exhibition.artworks.find((a) => a.id === shot.artworkId) : undefined;
+                return (
+                  <li key={shot.id} className={css.shot} data-active={activeShot?.id === shot.id}>
+                    <div className={css.shotRow}>
+                      <span className={css.thumb}>
+                        {artwork?.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={artwork.imageUrl} alt="" />
+                        ) : (
+                          SHOT_TYPE_LABELS[shot.type].charAt(0)
+                        )}
+                      </span>
+                      <span className={css.shotLabel}>
+                        {index + 1}. {shot.label}
+                        <small>{SHOT_TYPE_LABELS[shot.type]}</small>
+                      </span>
+                      <span className={css.shotDuration}>{shot.duration} s</span>
+                      <span className={css.grip} aria-hidden="true">
+                        ⠿
+                      </span>
+                    </div>
+                    <details className={css.shotEdit}>
+                      <summary>Edit shot, move or remove</summary>
+                      <div className={css.shotFields}>
+                        <label className={css.field}>
+                          Duration (s)
+                          <input
+                            className={css.input}
+                            type="number"
+                            min={1}
+                            max={60}
+                            value={shot.duration}
+                            onChange={(event) => updateShot(shot.id, { duration: Math.max(1, Number(event.target.value) || 1) })}
+                          />
+                        </label>
+                        {shot.type === "closeup" && (
+                          <label className={`${css.field} ${css.fieldGrow}`}>
+                            Artwork
+                            <select
+                              className={css.select}
+                              value={shot.artworkId ?? ""}
+                              onChange={(event) => {
+                                const next = exhibition.artworks.find((a) => a.id === event.target.value);
+                                if (!next) return;
+                                updateShot(shot.id, {
+                                  artworkId: next.id,
+                                  label: `Close-up: ${next.title}`,
+                                  from: [next.positionX, next.positionY, next.positionZ + 2.6],
+                                  to: [next.positionX, next.positionY, next.positionZ + 1.2],
+                                  lookAt: [next.positionX, next.positionY, next.positionZ],
+                                  title: next.title,
+                                  body: `${next.artist} · ${next.year} · ${next.medium}`,
+                                });
+                              }}
+                            >
+                              {exhibition.artworks.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                  {item.title}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        <span className={css.shotTools}>
+                          <button
+                            type="button"
+                            className={`${css.btn} ${css.btnIcon}`}
+                            disabled={index === 0}
+                            onClick={() => moveShot(shot.id, -1)}
+                            aria-label="Move shot up"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className={`${css.btn} ${css.btnIcon}`}
+                            disabled={index === shots.length - 1}
+                            onClick={() => moveShot(shot.id, 1)}
+                            aria-label="Move shot down"
+                          >
+                            ↓
+                          </button>
+                          <button type="button" className={`${css.btn} ${css.btnSmall}`} onClick={() => removeShot(shot.id)}>
+                            Remove
+                          </button>
+                        </span>
+                      </div>
+                      {(shot.type === "title" || shot.type === "statement") && (
+                        <div className={css.cardFields}>
+                          <input
+                            className={css.input}
+                            value={shot.title ?? ""}
+                            onChange={(event) => updateShot(shot.id, { title: event.target.value })}
+                            placeholder="Card title"
+                            aria-label="Card title"
+                          />
+                          <input
+                            className={css.input}
+                            value={shot.body ?? ""}
+                            onChange={(event) => updateShot(shot.id, { body: event.target.value })}
+                            placeholder="Card text"
+                            aria-label="Card text"
+                          />
+                        </div>
+                      )}
+                      <details className={css.cameraPath}>
+                        <summary>Camera path (metres)</summary>
+                        <div className={css.cameraGrid}>
+                          {(["from", "to", "lookAt"] as const).map((key) => (
+                            <div key={key} className={css.field}>
+                              <span>{key}</span>
+                              {shot[key].map((value, axis) => (
+                                <input
+                                  key={axis}
+                                  className={css.input}
+                                  type="number"
+                                  step={0.1}
+                                  value={value}
+                                  onChange={(event) => {
+                                    const next = [...shot[key]] as [number, number, number];
+                                    next[axis] = Number(event.target.value) || 0;
+                                    updateShot(shot.id, { [key]: next });
+                                  }}
+                                  aria-label={`${key} ${["x", "y", "z"][axis]}`}
+                                />
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    </details>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          <div className={css.betaCard}>
+            <strong>Beta, stated plainly.</strong>
+            <p>The render happens in your browser, nothing is uploaded. You validate the video before any sharing.</p>
+            <details>
+              <summary>What this records: honestly</summary>
+              <p>
+                This is a browser-captured walkthrough, not a server render farm: your browser plays the camera path through the 3D room in real
+                time and records the canvas to a .webm file. Files are kept in this browser session only, download them before you close the tab;
+                only the project (shot list and settings) is saved server-side.
               </p>
-            ) : projects.length === 0 ? (
-              <p style={{ color: "var(--muted)", fontSize: 12 }}>No saved video projects yet.</p>
-            ) : (
-              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 8 }}>
-                {projects.map((project) => (
-                  <li key={project.id} style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 10, fontSize: 12, lineHeight: 1.6 }}>
-                    <strong>{project.title}</strong>
+            </details>
+          </div>
+
+          {renders.length > 0 && (
+            <div>
+              <span className={css.sectionLabel}>Renders: this browser session only</span>
+              <ul className={css.list}>
+                {renders.map((render) => (
+                  <li key={render.id} className={css.listItem}>
+                    <strong>{render.name}</strong>
                     <br />
-                    <span style={{ color: "var(--muted)" }}>
-                      {project.data.project ? `${project.data.project.shots.length} shots · ${project.data.project.format}` : "No shot list"} · updated{" "}
-                      {new Date(project.updatedAt).toLocaleDateString()}
-                      {project.data.renders?.length ? ` · ${project.data.renders.length} past render${project.data.renders.length === 1 ? "" : "s"} (files not stored)` : ""}
+                    <span className={css.meta}>
+                      {render.durationSeconds}s · {render.format} · {(render.sizeBytes / 1024 / 1024).toFixed(1)} MB · WebM
                     </span>
-                    <br />
-                    <span style={{ display: "flex", gap: 8, marginTop: 4 }}>
-                      <button className="galleries-open-button" style={{ padding: "4px 8px" }} onClick={() => loadProject(project)}>
-                        Load
-                      </button>
-                      <button className="galleries-open-button" style={{ padding: "4px 8px", background: "transparent", color: "var(--ink)", border: "1px solid var(--border)" }} disabled={busy} onClick={() => void deleteProject(project.id)}>
-                        Delete
-                      </button>
-                    </span>
+                    <div className={css.actions}>
+                      <a className={`${css.btn} ${css.btnSmall}`} href={render.url} download={`${render.name.replace(/[^\w\-]+/g, "-")}.webm`}>
+                        Download .webm ↓
+                      </a>
+                    </div>
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
+              <p className={css.note} style={{ marginTop: 9 }}>
+                These files are not stored server-side. Download them before closing the tab; saving the project keeps the shot list and settings,
+                not the video files.
+              </p>
+            </div>
+          )}
+
+          <details className={css.fold}>
+            <summary>Save project</summary>
+            <div className={css.foldBody}>
+              <div className={css.saveRow}>
+                <input
+                  className={css.input}
+                  value={projectTitle}
+                  onChange={(event) => setProjectTitle(event.target.value)}
+                  placeholder={`${exhibition.title}: video`}
+                  aria-label="Project title"
+                />
+                <button type="button" className={`${css.btn} ${css.btnPrimary}`} disabled={busy} onClick={() => void saveProject()}>
+                  {busy ? "Saving…" : "Save project"}
+                </button>
+              </div>
+              <p className={css.note}>
+                Saves the exhibition, format, preset and shot list. Render files are not saved with it, download them from this session.
+              </p>
+            </div>
+          </details>
+
+          <details className={css.fold}>
+            <summary>Saved projects</summary>
+            <div className={css.foldBody}>
+              {projectsLoading ? (
+                <p className={css.note}>Loading…</p>
+              ) : projectsError ? (
+                <p role="alert" className={css.error}>
+                  {projectsError}{" "}
+                  <button type="button" className={`${css.btn} ${css.btnSmall}`} onClick={() => void loadProjects()}>
+                    Try again
+                  </button>
+                </p>
+              ) : projects.length === 0 ? (
+                <p className={css.note}>No saved video projects yet.</p>
+              ) : (
+                <ul className={css.list}>
+                  {projects.map((project) => (
+                    <li key={project.id} className={css.listItem}>
+                      <strong>{project.title}</strong>
+                      <br />
+                      <span className={css.meta}>
+                        {project.data.project ? `${project.data.project.shots.length} shots · ${project.data.project.format}` : "No shot list"} ·
+                        updated {new Date(project.updatedAt).toLocaleDateString()}
+                        {project.data.renders?.length
+                          ? ` · ${project.data.renders.length} past render${project.data.renders.length === 1 ? "" : "s"} (files not stored)`
+                          : ""}
+                      </span>
+                      <div className={css.actions}>
+                        <button type="button" className={`${css.btn} ${css.btnSmall}`} onClick={() => loadProject(project)}>
+                          Load
+                        </button>
+                        <button
+                          type="button"
+                          className={`${css.btn} ${css.btnSmall}`}
+                          disabled={busy}
+                          onClick={() => void deleteProject(project.id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </details>
         </div>
       </div>
     </div>

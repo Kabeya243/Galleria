@@ -46,11 +46,19 @@ export default function ListingPrice({
           .filter((text): text is string => text !== null)
       : [];
 
+  // Detail page: the FCFA equivalent (XOF) at the real fetched rate,
+  // shown only when a rate exists and FCFA is not already the price.
+  const fcfa =
+    variant === "detail" && ready && rates.rates && mainCurrency !== "XOF"
+      ? convert(price, currency, "XOF", rates.rates)
+      : null;
+
   return (
     <span style={{ display: "block" }}>
       <span style={{ display: "block" }}>{mainText}</span>
       {others.length > 0 && (
         <span
+          className="lp-others"
           style={{
             display: "block",
             marginTop: variant === "detail" ? 6 : 2,
@@ -62,6 +70,21 @@ export default function ListingPrice({
           }}
         >
           ≈ {others.join(" · ")}
+        </span>
+      )}
+      {fcfa !== null && (
+        <span
+          style={{
+            display: "block",
+            marginTop: 4,
+            fontSize: 13,
+            fontWeight: 400,
+            fontFamily: "var(--font-body, inherit)",
+            color: "var(--muted)",
+            lineHeight: 1.5,
+          }}
+        >
+          about {fcfa.toLocaleString("fr-FR")} FCFA
         </span>
       )}
     </span>

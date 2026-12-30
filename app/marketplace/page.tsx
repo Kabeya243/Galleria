@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import CurrencySelector, { RatesNote } from "@/components/currency-selector";
@@ -7,6 +8,8 @@ import InDevelopmentBox from "@/components/in-development-box";
 import BrandLogo from "@/components/brand-logo";
 import PublicNav from "@/components/public-nav";
 import ListingPrice from "@/components/listing-price";
+import MarketplaceFavorite from "@/components/marketplace-favorite";
+import "@/components/marketplace-public.css";
 
 export const metadata: Metadata = {
   title: "Marketplace: Lakisa",
@@ -21,10 +24,20 @@ function kindLabel(kind: string): string {
   return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
+function tagLabel(listing: { kind: string; editionNumber: number | null; editionSize: number | null }): string {
+  if (listing.kind === "edition" && listing.editionSize) {
+    return `Edition ${listing.editionNumber ?? "N/A"}/${listing.editionSize}`;
+  }
+  if (listing.kind === "original") return "Original · 1 of 1";
+  return kindLabel(listing.kind);
+}
+
 // Public marketplace: anyone can browse active listings. Search by
 // title, artist or medium; filter by kind and price range; sort by
 // newest, price or title. Filters are plain GET parameters, so the page
-// works with no JavaScript at all.
+// works with no JavaScript at all. V2 design (maquette Marketplace):
+// the works are the heroes, filters are tactile chips, search is a
+// discreet pill.
 export default async function MarketplaceBrowsePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const q = (params.q ?? "").trim();
@@ -71,16 +84,44 @@ export default async function MarketplaceBrowsePage({ searchParams }: { searchPa
     take: 200,
   });
 
+  // Chip links keep every other filter, so chips, search, price range
+  // and sort compose exactly like the GET form did before.
+  function chipHref(next: Partial<SearchParams>): string {
+    const merged: SearchParams = { q, kind, min, max, sort, ...next };
+    const query = new URLSearchParams();
+    if (merged.q) query.set("q", merged.q);
+    if (merged.kind) query.set("kind", merged.kind);
+    if (merged.min) query.set("min", merged.min);
+    if (merged.max) query.set("max", merged.max);
+    if (merged.sort && merged.sort !== "newest") query.set("sort", merged.sort);
+    const text = query.toString();
+    return text ? `/marketplace?${text}` : "/marketplace";
+  }
+
+  const chips: { label: string; href: string; active: boolean }[] = [
+    { label: "All works", href: chipHref({ kind: "", max: "", q: "" }), active: !kind && !max && !q },
+    ...KINDS.map((k) => ({
+      label: `${kindLabel(k)}s`,
+      href: chipHref({ kind: k }),
+      active: kind === k,
+    })),
+    { label: "Photography", href: chipHref({ q: "Photograph" }), active: q === "Photograph" },
+    { label: "Charcoal", href: chipHref({ q: "Charcoal" }), active: q === "Charcoal" },
+    { label: "Under $500", href: chipHref({ max: "500" }), active: max === "500" },
+  ];
+  const hasFilters = Boolean(q || kind || min || max || sort !== "newest");
+
   return (
-    <main className="galleries-page">
+    <main className="galleries-page mp-public">
       <header className="galleries-header">
         <Link className="brand-lockup" href="/">
           <BrandLogo variant="horizontal" height={52} />
         </Link>
         <PublicNav
           links={[
-            { href: "/marketplace", label: "Marketplace" },
             { href: "/explore", label: "Exhibitions" },
+            { href: "/magazine", label: "Magazine" },
+            { href: "/marketplace", label: "Marketplace" },
             user
               ? { href: "/tools/marketplace", label: "Sell your work", primary: true }
               : { href: "/login", label: "Sign in", primary: true },
@@ -88,123 +129,137 @@ export default async function MarketplaceBrowsePage({ searchParams }: { searchPa
         />
       </header>
 
-      <div className="galleries-intro">
-        <p className="eyebrow">
-          <span className="status-dot" /> MARKETPLACE
-        </p>
-        <h1>Works for sale.</h1>
-        <p>
-          Originals, editions, prints and digital works, listed by the artists themselves. To buy
-          one, send an inquiry, the seller replies directly, and price, shipping and payment are
-          agreed between you.
-        </p>
-        <InDevelopmentBox title="In development">
-          The marketplace is still being built. You can browse listings and send inquiries, but
-          buying, payments and shipping are not handled on Lakisa yet: price, shipping and payment
-          are agreed directly with the seller.
-        </InDevelopmentBox>
-      </div>
+      <div className="mp-wrap">
+        <div className="mp-head">
+          <div>
+            <p className="eyebrow">MARKETPLACE</p>
+            <h1>Works for sale.</h1>
+            <p className="mp-head-sub">
+              Originals, editions and prints, listed by the artists themselves.
+            </p>
+          </div>
+          <form method="get" action="/marketplace" className="mp-search" role="search">
+            {kind && <input type="hidden" name="kind" value={kind} />}
+            {min && <input type="hidden" name="min" value={min} />}
+            {max && <input type="hidden" name="max" value={max} />}
+            {sort !== "newest" && <input type="hidden" name="sort" value={sort} />}
+            <Search size={17} aria-hidden />
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              placeholder="Search artist, title, medium"
+              aria-label="Search listings"
+            />
+            <button type="submit">Search</button>
+          </form>
+        </div>
 
-      <form method="get" action="/marketplace" className="mp-browse-filters">
-        <input type="search" name="q" defaultValue={q} placeholder="Search title, artist or medium…" aria-label="Search listings" />
-        <select name="kind" defaultValue={kind} aria-label="Filter by kind">
-          <option value="">All kinds</option>
-          {KINDS.map((k) => (
-            <option key={k} value={k}>
-              {kindLabel(k)}
-            </option>
+        <div className="mp-devnote">
+          <InDevelopmentBox title="In development">
+            The marketplace is still being built. You can browse listings and send inquiries, but
+            buying, payments and shipping are not handled on Lakisa yet: price, shipping and
+            payment are agreed directly with the seller.
+          </InDevelopmentBox>
+        </div>
+
+        <div className="mp-filters">
+          {chips.map((chip) => (
+            <Link key={chip.label} href={chip.href} className={`mp-chip${chip.active ? " is-active" : ""}`}>
+              {chip.label}
+            </Link>
           ))}
-        </select>
-        <input type="number" name="min" defaultValue={min} placeholder="Min price" min={0} aria-label="Minimum price" />
-        <input type="number" name="max" defaultValue={max} placeholder="Max price" min={0} aria-label="Maximum price" />
-        <select name="sort" defaultValue={sort} aria-label="Sort listings">
-          <option value="newest">Newest first</option>
-          <option value="price-asc">Price: low to high</option>
-          <option value="price-desc">Price: high to low</option>
-          <option value="title">Title A–Z</option>
-        </select>
-        <button type="submit" className="primary-button">
-          Search
-        </button>
-        {(q || kind || min || max || sort !== "newest") && (
-          <Link href="/marketplace" className="mp-clear">
-            Clear filters
-          </Link>
-        )}
-      </form>
+          <form method="get" action="/marketplace" className="mp-sort">
+            {q && <input type="hidden" name="q" value={q} />}
+            {kind && <input type="hidden" name="kind" value={kind} />}
+            <span className="mp-price-range">
+              <input type="number" name="min" defaultValue={min} placeholder="Min" min={0} aria-label="Minimum price" />
+              <span aria-hidden>–</span>
+              <input type="number" name="max" defaultValue={max} placeholder="Max" min={0} aria-label="Maximum price" />
+            </span>
+            <select name="sort" defaultValue={sort} aria-label="Sort listings">
+              <option value="newest">Newest first</option>
+              <option value="price-asc">Price: low to high</option>
+              <option value="price-desc">Price: high to low</option>
+              <option value="title">Title A–Z</option>
+            </select>
+            <button type="submit" className="mp-clear" style={{ border: 0, background: "transparent", cursor: "pointer", font: "inherit" }}>
+              Apply
+            </button>
+            {hasFilters && (
+              <Link href="/marketplace" className="mp-clear">
+                Clear filters
+              </Link>
+            )}
+          </form>
+        </div>
 
-      <div className="mp-browse-currency">
-        <CurrencySelector id="mp-currency" />
-        <RatesNote />
-      </div>
+        <div className="mp-currency-row">
+          <CurrencySelector id="mp-currency" />
+          <RatesNote />
+        </div>
 
-      {listings.length === 0 ? (
-        <div className="galleries-intro">
-          <div className="mp-browse-empty">
+        {listings.length === 0 ? (
+          <div className="mp-empty">
             <strong>No works match that search.</strong>
             <p>Try a different word, or clear the filters to see everything for sale.</p>
           </div>
-        </div>
-      ) : (
-        <div className="galleries-grid">
-          {listings.map((listing) => (
-            <article key={listing.id} className="gallery-card">
-              <Link href={`/marketplace/${listing.id}`} className="gallery-card-preview-button" aria-label={listing.title}>
-                {listing.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={listing.imageUrl} alt={listing.title} className="mp-browse-image" loading="lazy" />
-                ) : (
-                  <div className="mp-browse-image mp-browse-image-empty">
-                    <span>No image</span>
+        ) : (
+          <div className="mp-grid">
+            {listings.map((listing) => (
+              <article key={listing.id}>
+                <Link href={`/marketplace/${listing.id}`} className="mp-card" aria-label={listing.title}>
+                  <div className="mp-card-media">
+                    <span className="mp-tag">{tagLabel(listing)}</span>
+                    <MarketplaceFavorite listingId={listing.id} title={listing.title} />
+                    {listing.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={listing.imageUrl} alt={listing.title} loading="lazy" />
+                    ) : (
+                      <div className="mp-card-media-empty">
+                        <span>No image</span>
+                      </div>
+                    )}
                   </div>
-                )}
-              </Link>
-              <div className="gallery-card-body">
-                <h3>
-                  <Link href={`/marketplace/${listing.id}`}>{listing.title}</Link>
-                </h3>
-                <p>
-                  {listing.artist}
-                  {listing.year ? ` · ${listing.year}` : ""}
-                </p>
-                <p>
-                  {kindLabel(listing.kind)}
-                  {listing.editionSize ? ` · ${listing.editionNumber ?? "N/A"}/${listing.editionSize}` : ""}
-                  {listing.medium ? ` · ${listing.medium}` : ""}
-                </p>
-                <p className="mp-browse-price">
-                  <ListingPrice price={listing.price} currency={listing.currency} variant="browse" />
-                </p>
-                <p className="gallery-card-finishes">by {listing.seller.name}</p>
-                <div className="gallery-card-actions">
-                  <Link href={`/marketplace/${listing.id}`} className="galleries-open-button">
-                    View the work
-                  </Link>
-                </div>
-              </div>
-            </article>
-          ))}
+                  <div className="mp-card-body">
+                    <div className="mp-card-line">
+                      <h3 className="mp-card-title">{listing.title}</h3>
+                      <span className="mp-card-price">
+                        <ListingPrice price={listing.price} currency={listing.currency} variant="browse" />
+                      </span>
+                    </div>
+                    <p className="mp-card-meta">
+                      {listing.artist}
+                      {listing.medium ? ` · ${listing.medium}` : ""}
+                      {listing.dimensions ? ` · ${listing.dimensions}` : ""}
+                      {!listing.medium && !listing.dimensions
+                        ? ` · ${kindLabel(listing.kind)}${listing.editionSize ? ` of ${listing.editionSize}` : ""}`
+                        : ""}
+                      {listing.year ? ` · ${listing.year}` : ""}
+                    </p>
+                    <p className="mp-card-meta">by {listing.seller.name}</p>
+                  </div>
+                </Link>
+              </article>
+            ))}
           </div>
-      )}
+        )}
 
-      <style>{`
-        .mp-browse-filters { max-width: 1350px; margin: 0 auto; padding: 8px 44px 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-        .mp-browse-filters input, .mp-browse-filters select { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; }
-        .mp-browse-filters input[type="search"] { flex: 1 1 240px; }
-        .mp-browse-filters input[type="number"] { width: 120px; }
-        .mp-browse-currency { max-width: 1350px; margin: 0 auto; padding: 18px 44px 0; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
-        .mp-clear { color: var(--muted); font-size: 12px; }
-        .mp-browse-image { display: block; width: 100%; height: 220px; object-fit: cover; background: var(--surface-2); }
-        .mp-browse-image-empty { display: grid; place-items: center; color: var(--muted); font-size: 12px; }
-        .mp-browse-price { font: 450 18px/1.2 var(--font-display), Georgia, serif; color: var(--ink); }
-        .mp-browse-empty { padding: 20px; border: 1px dashed var(--line); border-radius: 12px; background: var(--surface-3); }
-        .mp-browse-empty p { margin: 6px 0 0; color: var(--muted); line-height: 1.6; }
-        @media (max-width: 640px) {
-          .mp-browse-filters { padding: 8px 20px 0; }
-          .mp-browse-currency { padding: 14px 20px 0; }
-          .mp-browse-filters input[type="number"] { flex: 1 1 120px; }
-        }
-      `}</style>
+        <div className="mp-trust">
+          <div>
+            <strong>Certificate</strong>
+            <span>Ask the artist about the certificate of authenticity</span>
+          </div>
+          <div>
+            <strong>Artist first</strong>
+            <span>Lakisa commission of 5 to 10%, shown openly on every work</span>
+          </div>
+          <div>
+            <strong>Payment</strong>
+            <span>Mobile Money or transfer, confirmed by hand</span>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

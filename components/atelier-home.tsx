@@ -117,10 +117,10 @@ const QUICK_FORMATS: CreatePreset[] = [
 
 const BG_SWATCHES = [
   { name: "Blanc", value: "#ffffff" },
-  { name: "Noir", value: "#05080b" },
-  { name: "Crème", value: "#f5f2ec" },
-  { name: "Ardoise", value: "#0e1a24" },
-  { name: "Cyan", value: "#00b4f0" },
+  { name: "Noir", value: "#1d2733" },
+  { name: "Crème", value: "#faf7f1" },
+  { name: "Bleu nuit", value: "#203e64" },
+  { name: "Or", value: "#b08d4f" },
 ];
 
 function toPx(value: number, unit: CreateUnit): number {
@@ -155,7 +155,7 @@ function CreateDesignDialog({ onClose }: { onClose: () => void }) {
   const [unit, setUnit] = useState<CreateUnit>("px");
   const [orientation, setOrientation] = useState<"portrait" | "paysage">("portrait");
   const [bg, setBg] = useState("#ffffff");
-  const [customBg, setCustomBg] = useState("#00b4f0");
+  const [customBg, setCustomBg] = useState("#203e64");
   const [name, setName] = useState("");
 
   useEffect(() => {
@@ -672,51 +672,53 @@ export default function AtelierHome() {
   return (
     <div className="atelier-home-scope">
       <div className="atelier-home">
-        <header className="atelier-home-hero">
-          <p className="atelier-home-eyebrow">Atelier</p>
-          <h1>Créez vos designs</h1>
-          <p className="atelier-home-subtitle">
-            Ouvrez un design pour le modifier, ou partez d&apos;un modèle.
-          </p>
-          <div className="atelier-home-actions">
-            <button type="button" className="atelier-home-create" onClick={() => setCreateOpen(true)}>
-              ＋ Créer un design
-            </button>
-            <input
-              className="atelier-home-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Rechercher un design ou un modèle…"
-              aria-label="Rechercher un design ou un modèle"
-            />
+        <header className="atelier-home-topbar">
+          <div className="atelier-home-brand">
+            <span className="atelier-home-brand-name">Lakisa</span>
+            <span className="atelier-home-brand-sub">Atelier</span>
           </div>
+          <a className="atelier-home-topbar-link" href="#atelier-home-documents">
+            Tes documents
+          </a>
         </header>
 
-        <section className="atelier-home-quick" aria-labelledby="atelier-home-quick-title">
-          <h2 id="atelier-home-quick-title">Vous pourriez essayer</h2>
-          <div className="atelier-home-quick-row">
-            {QUICK_FORMATS.map((format) => {
-              const box = ratioBox(format.w, format.h);
-              return (
-                <button
-                  key={format.id}
-                  type="button"
-                  className="atelier-home-quick-card"
-                  onClick={() => openEditorWithSize(format.w, format.h, "#ffffff")}
-                >
-                  <span className="atelier-home-quick-ratio">
-                    <span style={{ width: box.width, height: box.height }} />
-                  </span>
-                  <span className="atelier-home-quick-name">{format.name}</span>
-                  <span className="atelier-home-quick-dims">
-                    {format.w} × {format.h} px
-                  </span>
-                </button>
-              );
-            })}
+        <header className="atelier-home-hero">
+          <div>
+            <h1>Bonjour, ton atelier est prêt.</h1>
+            <p className="atelier-home-subtitle">
+              Ouvre un document pour le modifier, ou pars d&apos;un modèle.
+            </p>
           </div>
-        </section>
+          <button type="button" className="atelier-home-create" onClick={() => setCreateOpen(true)}>
+            + Nouveau
+          </button>
+        </header>
+
+        <div className="atelier-home-toolbar">
+          <input
+            className="atelier-home-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Rechercher un document…"
+            aria-label="Rechercher un design ou un modèle"
+          />
+          {categories.length > 1 ? (
+            <div className="atelier-home-categories" role="group" aria-label="Catégories de modèles">
+              {["Tout", ...categories].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`atelier-home-chip${category === value ? " active" : ""}`}
+                  aria-pressed={category === value}
+                  onClick={() => setCategory(value)}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
 
         {error ? (
           <p className="atelier-home-error" role="alert">
@@ -727,9 +729,9 @@ export default function AtelierHome() {
           </p>
         ) : null}
 
-        <section className="atelier-home-section" aria-labelledby="atelier-home-designs-title">
+        <section className="atelier-home-section" id="atelier-home-documents" aria-labelledby="atelier-home-designs-title">
           <div className="atelier-home-section-head">
-            <h2 id="atelier-home-designs-title">Continuez à créer</h2>
+            <h2 id="atelier-home-designs-title">Tes documents</h2>
             {visibleDesigns.length > 8 ? (
               <button
                 type="button"
@@ -742,39 +744,30 @@ export default function AtelierHome() {
           </div>
           {designs === null ? (
             <p className="atelier-home-muted">Chargement de vos designs…</p>
-          ) : visibleDesigns.length === 0 ? (
-            <div className="atelier-home-empty">
-              <p>
-                {needle
-                  ? "Aucun design ne correspond à cette recherche."
-                  : "Aucun design pour l'instant. Votre premier design commence ici."}
-              </p>
+          ) : visibleDesigns.length === 0 && needle ? (
+            <p className="atelier-home-muted">Aucun design ne correspond à cette recherche.</p>
+          ) : (
+            <div className="atelier-home-grid">
               {!needle ? (
                 <button
                   type="button"
-                  className="atelier-home-create"
+                  className="atelier-home-card atelier-home-card--create"
                   onClick={() => setCreateOpen(true)}
                 >
-                  ＋ Créer un design
+                  <span className="atelier-home-thumb atelier-home-thumb--create">
+                    <span className="atelier-home-create-plus" aria-hidden="true">+</span>
+                  </span>
+                  <span className="atelier-home-card-name">Nouveau design</span>
+                  <span className="atelier-home-card-meta">Un geste, on s&apos;occupe du reste</span>
                 </button>
               ) : null}
-            </div>
-          ) : (
-            <div className="atelier-home-grid">
               {shownDesigns.map((design) => (
                 <a
                   key={design.id}
                   className="atelier-home-card"
                   href={`/tools/portfolio-pdf?project=${encodeURIComponent(design.id)}`}
                 >
-                  <span
-                    className="atelier-home-thumb"
-                    style={
-                      design.width && design.height
-                        ? { aspectRatio: `${design.width} / ${design.height}` }
-                        : undefined
-                    }
-                  >
+                  <span className="atelier-home-thumb">
                     {design.thumbnail ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={design.thumbnail} alt="" loading="lazy" />
@@ -800,20 +793,6 @@ export default function AtelierHome() {
           <div className="atelier-home-section-head">
             <h2 id="atelier-home-templates-title">Modèles</h2>
           </div>
-          {categories.length > 1 ? (
-            <div className="atelier-home-categories" role="group" aria-label="Catégories de modèles">
-              {["Tout", ...categories].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`atelier-home-chip${category === value ? " active" : ""}`}
-                  onClick={() => setCategory(value)}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-          ) : null}
           {templates === null ? (
             <p className="atelier-home-muted">Chargement des modèles…</p>
           ) : visibleTemplates.length === 0 ? (
@@ -828,10 +807,7 @@ export default function AtelierHome() {
                     className="atelier-home-card"
                     href={`/tools/portfolio-pdf?template=${encodeURIComponent(template.id)}`}
                   >
-                    <span
-                      className="atelier-home-thumb"
-                      style={page ? { aspectRatio: `${page.width || 1080} / ${page.height || 1080}` } : undefined}
-                    >
+                    <span className="atelier-home-thumb">
                       <TemplateThumb template={template} />
                     </span>
                     <span className="atelier-home-card-name">{template.name}</span>
@@ -845,6 +821,25 @@ export default function AtelierHome() {
               })}
             </div>
           )}
+        </section>
+
+        <section className="atelier-home-quick" aria-labelledby="atelier-home-quick-title">
+          <h2 id="atelier-home-quick-title">Formats rapides</h2>
+          <div className="atelier-home-quick-row">
+            {QUICK_FORMATS.map((format) => (
+              <button
+                key={format.id}
+                type="button"
+                className="atelier-home-quick-pill"
+                onClick={() => openEditorWithSize(format.w, format.h, "#ffffff")}
+              >
+                {format.name}
+                <span>
+                  {format.w} × {format.h}
+                </span>
+              </button>
+            ))}
+          </div>
         </section>
       </div>
       {createOpen ? <CreateDesignDialog onClose={() => setCreateOpen(false)} /> : null}

@@ -1,17 +1,19 @@
-/* Atelier home (Canva-like): designs + templates, responsive.
-   Toujours sombre, facon Canva, avec ses propres jetons fixes et
-   l'accent cyan (#00B4F0) sur Black (#05080B) et Slate (#0E1A24). */
+/* Atelier home v2, maquette 05 (30 Dec 2026): a gallery of documents.
+   Warm gallery white, Lakisa night blue #203E64, Lakisa gold, no green.
+   Covers are the heroes, creation is the first card in one gesture,
+   categories are chips, search stays discreet, buttons stay small.
+   Fraunces serif for titles and document names, DM Sans for interface.
+   The editor (atelier-editor) keeps its own styles, untouched. */
 
 .atelier-home-scope {
-  --paper: #05080B;
-  --ink: #FFFFFF;
-  --muted: rgba(255, 255, 255, 0.58);
-  --line: #1E3040;
-  --surface-2: #0E1A24;
-  --surface-3: #14242F;
-  --atelier-accent: #00B4F0;
-  --atelier-accent-ink: #05080B;
-  --atelier-accent-soft: rgba(0, 180, 240, 0.14);
+  --navy: #203e64;
+  --gold: #b08d4f;
+  --gold-soft: #d2af69;
+  --paper: #faf7f1;
+  --card: #ffffff;
+  --line: #e8e0d2;
+  --ink: #1d2733;
+  --muted: #6f7680;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -19,244 +21,230 @@
 }
 
 .atelier-home {
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 28px 20px 48px;
-  font-family: Manrope, system-ui, sans-serif;
+  padding: 26px 28px 56px;
+  font-family: "DM Sans", system-ui, sans-serif;
   color: var(--ink);
 }
 
-.atelier-home-hero { margin-bottom: 32px; }
-.atelier-home-eyebrow {
-  margin: 0 0 8px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
+/* Brand row, as on the maquette: LAKISA / ATELIER, documents link right. */
+.atelier-home-topbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.atelier-home-brand { display: flex; flex-direction: column; gap: 3px; }
+.atelier-home-brand-name {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: var(--atelier-accent);
+  color: var(--navy);
+  line-height: 1;
+}
+.atelier-home-brand-sub {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.atelier-home-topbar-link {
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+  padding-top: 4px;
+  white-space: nowrap;
+}
+.atelier-home-topbar-link:hover { color: var(--navy); }
+
+.atelier-home-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 30px 0 22px;
 }
 .atelier-home-hero h1 {
-  margin: 0 0 8px;
+  margin: 0;
   font-family: Fraunces, Georgia, serif;
-  font-size: 40px;
-  font-weight: 600;
-  line-height: 1.05;
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 500;
+  line-height: 1.08;
+  color: var(--navy);
 }
-.atelier-home-subtitle { margin: 0; font-size: 15px; color: var(--muted); max-width: 560px; }
+.atelier-home-subtitle { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
 
-.atelier-home-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
-}
+/* Small pill buttons only. */
 .atelier-home-create {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 11px 18px;
+  gap: 6px;
+  padding: 9px 18px;
   border: 0;
   border-radius: 999px;
-  background: var(--atelier-accent);
-  color: var(--atelier-accent-ink);
+  background: var(--navy);
+  color: #fff;
   font: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  box-shadow: 0 10px 24px rgba(32, 62, 100, 0.18);
 }
-.atelier-home-create:hover { filter: brightness(1.06); }
+.atelier-home-create:hover { background: #1a3354; }
+
+/* Discreet search + category chips on one quiet row. */
+.atelier-home-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+}
 .atelier-home-search {
-  flex: 1;
+  flex: 0 1 340px;
   min-width: 200px;
-  padding: 11px 14px;
-  border: 1px solid var(--line);
+  padding: 10px 18px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: #f1ece1;
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   outline: none;
 }
-.atelier-home-search:focus { border-color: var(--atelier-accent); }
-
-/* Formats rapides facon Canva : un clic cree le design et ouvre
-   l'editeur, sans passer par la boite de dialogue. */
-.atelier-home-quick { margin-top: 28px; }
-.atelier-home-quick h2 {
-  margin: 0 0 12px;
-  font-family: Fraunces, Georgia, serif;
-  font-size: 20px;
-  font-weight: 600;
-}
-.atelier-home-quick-row {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scrollbar-width: none;
-}
-.atelier-home-quick-row::-webkit-scrollbar { display: none; }
-.atelier-home-quick-card {
-  flex: none;
-  width: 148px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-}
-.atelier-home-quick-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--atelier-accent);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-}
-.atelier-home-quick-ratio {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 56px;
-  margin-bottom: 8px;
-}
-.atelier-home-quick-ratio span {
-  display: block;
-  border-radius: 3px;
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-}
-.atelier-home-quick-card:hover .atelier-home-quick-ratio span { border-color: var(--atelier-accent); }
-.atelier-home-quick-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
-.atelier-home-quick-dims { font-size: 12px; color: var(--muted); }
-
-.atelier-home-section { margin-top: 40px; }
-.atelier-home-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.atelier-home-section-head h2 { margin-bottom: 0; }
-.atelier-home-show-all {
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0;
-  white-space: nowrap;
-}
-.atelier-home-show-all:hover { color: var(--atelier-accent); }
-.atelier-home-section h2 {
-  margin: 0 0 14px;
-  font-family: Fraunces, Georgia, serif;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-/* Rangee de categories (categories reelles des modeles). */
+.atelier-home-search::placeholder { color: var(--muted); }
+.atelier-home-search:focus { background: var(--card); border-color: var(--gold-soft); }
 .atelier-home-categories {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 14px;
   scrollbar-width: none;
+  padding: 2px;
 }
 .atelier-home-categories::-webkit-scrollbar { display: none; }
 .atelier-home-chip {
   flex: none;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--ink);
-  padding: 8px 14px;
+  background: var(--card);
+  color: var(--muted);
+  padding: 8px 16px;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
-.atelier-home-chip:hover { border-color: var(--atelier-accent); }
+.atelier-home-chip:hover { border-color: var(--gold-soft); color: var(--navy); }
 .atelier-home-chip.active {
-  background: var(--atelier-accent);
-  border-color: var(--atelier-accent);
-  color: var(--atelier-accent-ink);
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
 }
+
+.atelier-home-section { margin-top: 38px; }
+.atelier-home-section:first-of-type { margin-top: 0; }
+.atelier-home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.atelier-home-section h2,
+.atelier-home-quick h2 {
+  margin: 0 0 16px;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--navy);
+}
+.atelier-home-section-head h2 { margin-bottom: 0; }
+.atelier-home-show-all {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 999px;
+  color: var(--navy);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 14px;
+  white-space: nowrap;
+}
+.atelier-home-show-all:hover { border-color: var(--gold-soft); }
 .atelier-home-muted { color: var(--muted); font-size: 14px; }
-.atelier-home-empty {
-  padding: 28px 20px;
-  border: 1px dashed var(--line);
-  border-radius: 12px;
-  background: var(--surface-2);
-  text-align: center;
-}
-.atelier-home-empty p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
 .atelier-home-error {
   margin: 0 0 8px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-2);
+  border-radius: 14px;
+  background: var(--card);
   color: var(--ink);
   font-size: 14px;
 }
 .atelier-home-error button {
   border: 0;
   background: none;
-  color: var(--atelier-accent);
+  color: var(--navy);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
   padding: 0;
 }
 
+/* The gallery: white cards, covers as heroes, serif names underneath. */
 .atelier-home-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
 }
 .atelier-home-card {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  border-radius: 12px;
-  overflow: hidden;
+  padding: 12px 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
   text-decoration: none;
   color: var(--ink);
-  transition: transform 0.16s ease;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 14px 34px rgba(32, 62, 100, 0.05);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
-.atelier-home-card:hover { transform: translateY(-3px); }
-.atelier-home-card:hover .atelier-home-thumb {
-  outline: 2px solid var(--atelier-accent);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+.atelier-home-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--gold-soft);
+  box-shadow: 0 20px 42px rgba(32, 62, 100, 0.1);
 }
 .atelier-home-thumb {
   display: block;
   position: relative;
-  aspect-ratio: 1 / 1;
-  max-height: 340px;
-  border-radius: 12px;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
   overflow: hidden;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  background: #f3eee3;
 }
-.atelier-home-thumb img,
+.atelier-home-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .atelier-home-thumb-svg {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
 }
 .atelier-home-thumb-letter {
   display: grid;
@@ -264,54 +252,100 @@
   width: 100%;
   height: 100%;
   font-family: Fraunces, Georgia, serif;
-  font-size: 44px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: 52px;
+  font-weight: 500;
+  color: var(--navy);
+  background: linear-gradient(160deg, #f6f0e2, #eee3cd);
 }
-.atelier-home-thumb-empty { display: block; width: 100%; height: 100%; background: var(--surface-2); }
+.atelier-home-thumb-empty { display: block; width: 100%; height: 100%; background: #f3eee3; }
 .atelier-home-card-name {
-  margin-top: 8px;
-  font-size: 13px;
-  font-weight: 700;
+  margin: 14px 4px 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .atelier-home-card-meta {
-  margin-top: 2px;
-  font-size: 12px;
+  margin: 4px 4px 0;
+  font-size: 12.5px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Tablette : 3 colonnes. */
-@media (max-width: 1100px) {
-  .atelier-home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Creation, one gesture: always the first card of the gallery. */
+.atelier-home-thumb--create {
+  display: grid;
+  place-items: center;
+  background: #f7f1e3;
+  border: 1.5px solid var(--gold-soft);
+  box-sizing: border-box;
+}
+.atelier-home-create-plus {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  box-shadow: 0 12px 26px rgba(32, 62, 100, 0.22);
 }
 
-/* Mobile (390 px) : 2 colonnes comme Canva, recherche pleine largeur
-   sous le bouton, titres lisibles, aucune carte coupee. */
+/* Quick formats stay, as discreet pills: one click opens the editor. */
+.atelier-home-quick { margin-top: 44px; }
+.atelier-home-quick-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.atelier-home-quick-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--navy);
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.atelier-home-quick-pill span { font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.atelier-home-quick-pill:hover { border-color: var(--gold-soft); }
+
+/* Tablet: 2 columns. */
+@media (max-width: 900px) {
+  .atelier-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Mobile (390 px): brand, title and + Nouveau on top, search full width,
+   chips scroll, gallery stays 2 columns like the maquette. */
 @media (max-width: 600px) {
-  .atelier-home { padding: 20px 16px 40px; }
-  .atelier-home-hero { margin-bottom: 22px; }
-  .atelier-home-hero h1 { font-size: 26px; }
-  .atelier-home-subtitle { font-size: 14px; }
-  .atelier-home-actions { flex-direction: column; }
-  .atelier-home-create { justify-content: center; width: 100%; }
-  .atelier-home-search { width: 100%; min-width: 0; }
+  .atelier-home { padding: 20px 16px 44px; }
+  .atelier-home-brand-name { font-size: 20px; }
+  .atelier-home-hero { margin: 22px 0 18px; align-items: flex-start; }
+  .atelier-home-hero h1 { font-size: 30px; }
+  .atelier-home-subtitle { display: none; }
+  .atelier-home-search { flex: 1 1 100%; min-width: 0; }
   .atelier-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .atelier-home-section { margin-top: 26px; }
-  .atelier-home-section h2 { font-size: 18px; }
-  .atelier-home-quick { margin-top: 22px; }
-  .atelier-home-quick-card { width: 132px; }
+  .atelier-home-card { padding: 8px 8px 12px; border-radius: 16px; }
+  .atelier-home-card-name { font-size: 16px; margin-top: 10px; white-space: normal; }
+  .atelier-home-card-meta { white-space: normal; }
+  .atelier-home-create-plus { width: 44px; height: 44px; font-size: 24px; }
+  .atelier-home-section { margin-top: 30px; }
+  .atelier-home-section h2, .atelier-home-quick h2 { font-size: 20px; }
 }
 
-/* Boite « Creer un design » (facons Photoshop / Canva) : voile sombre,
-   panneau centre, onglets de categories, prereglages avec apercu du
-   ratio, taille personnalisee, orientation, couleur de fond. Sur mobile,
-   la boite devient une feuille plein ecran. */
+/* "Créer un design" dialog, same v2 language: warm white panel, chips,
+   small pill submit. On mobile it becomes a full-screen sheet. */
 .create-dialog-overlay {
   position: fixed;
   inset: 0;
@@ -320,20 +354,28 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(5, 8, 11, 0.72);
+  background: rgba(29, 39, 51, 0.45);
 }
 .create-dialog {
+  --navy: #203e64;
+  --gold: #b08d4f;
+  --gold-soft: #d2af69;
+  --paper: #faf7f1;
+  --card: #ffffff;
+  --line: #e8e0d2;
+  --ink: #1d2733;
+  --muted: #6f7680;
   width: 640px;
   max-width: 100%;
   max-height: calc(100dvh - 48px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface-2);
+  border-radius: 24px;
+  background: var(--paper);
   color: var(--ink);
-  font-family: Manrope, system-ui, sans-serif;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  font-family: "DM Sans", system-ui, sans-serif;
+  box-shadow: 0 28px 70px rgba(32, 62, 100, 0.22);
   overflow: hidden;
 }
 .create-dialog-head {
@@ -341,13 +383,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 20px 0;
+  padding: 20px 22px 0;
 }
 .create-dialog-head h2 {
   margin: 0;
   font-family: Fraunces, Georgia, serif;
-  font-size: 22px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--navy);
 }
 .create-dialog-close {
   flex: none;
@@ -355,18 +398,18 @@
   height: 32px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--surface-3);
-  color: var(--ink);
-  font-size: 20px;
+  background: var(--card);
+  color: var(--navy);
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
 }
-.create-dialog-close:hover { border-color: var(--atelier-accent); }
+.create-dialog-close:hover { border-color: var(--gold-soft); }
 .create-dialog-tabs {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
-  padding: 14px 20px 0;
+  padding: 16px 22px 0;
   scrollbar-width: none;
 }
 .create-dialog-tabs::-webkit-scrollbar { display: none; }
@@ -374,23 +417,23 @@
   flex: none;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: transparent;
-  color: var(--ink);
-  padding: 7px 13px;
+  background: var(--card);
+  color: var(--muted);
+  padding: 7px 14px;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
-.create-dialog-tab:hover { border-color: var(--atelier-accent); }
+.create-dialog-tab:hover { border-color: var(--gold-soft); color: var(--navy); }
 .create-dialog-tab.active {
-  background: var(--atelier-accent);
-  border-color: var(--atelier-accent);
-  color: var(--atelier-accent-ink);
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
 }
 .create-dialog-body {
-  padding: 16px 20px;
+  padding: 18px 22px;
   overflow-y: auto;
 }
 .create-preset-grid {
@@ -405,18 +448,18 @@
   gap: 2px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
+  border-radius: 14px;
+  background: var(--card);
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.create-preset:hover { border-color: var(--atelier-accent); }
+.create-preset:hover { border-color: var(--gold-soft); }
 .create-preset.selected {
-  border-color: var(--atelier-accent);
-  box-shadow: 0 0 0 1px var(--atelier-accent);
-  background: var(--atelier-accent-soft);
+  border-color: var(--navy);
+  box-shadow: 0 0 0 1px var(--navy);
+  background: #f3eee3;
 }
 .create-preset-ratio {
   display: grid;
@@ -428,10 +471,10 @@
 .create-preset-ratio span {
   display: block;
   border-radius: 3px;
-  background: var(--surface-3);
+  background: #f1ece1;
   border: 1px solid var(--line);
 }
-.create-preset.selected .create-preset-ratio span { border-color: var(--atelier-accent); }
+.create-preset.selected .create-preset-ratio span { border-color: var(--gold); }
 .create-preset-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
 .create-preset-dims { font-size: 12px; color: var(--muted); }
 
@@ -447,8 +490,8 @@
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
+  border-radius: 12px;
+  background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -456,7 +499,7 @@
   box-sizing: border-box;
 }
 .create-field input:focus,
-.create-field select:focus { border-color: var(--atelier-accent); }
+.create-field select:focus { border-color: var(--gold-soft); }
 .create-converted { margin: 0; font-size: 13px; color: var(--muted); }
 
 .create-settings {
@@ -473,20 +516,21 @@
   border-radius: 999px;
   overflow: hidden;
   align-self: flex-start;
+  background: var(--card);
 }
 .create-segmented button {
   border: 0;
   background: transparent;
-  color: var(--ink);
-  padding: 8px 16px;
+  color: var(--muted);
+  padding: 7px 16px;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
 .create-segmented button.active {
-  background: var(--atelier-accent);
-  color: var(--atelier-accent-ink);
+  background: var(--navy);
+  color: #fff;
 }
 .create-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .create-swatch {
@@ -497,18 +541,19 @@
   cursor: pointer;
   padding: 0;
 }
-.create-swatch.selected { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 4px var(--atelier-accent); }
+.create-swatch.selected { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--navy); }
 .create-custom-color {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 10px 5px 5px;
+  padding: 5px 12px 5px 5px;
   border: 1px solid var(--line);
   border-radius: 999px;
+  background: var(--card);
   font-size: 12px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--navy);
   cursor: pointer;
   overflow: hidden;
 }
@@ -535,7 +580,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 20px 18px;
+  padding: 14px 22px 18px;
   border-top: 1px solid var(--line);
 }
 .create-summary { margin: 0; font-size: 13px; color: var(--muted); }
@@ -543,15 +588,15 @@
   flex: none;
   border: 0;
   border-radius: 999px;
-  background: var(--atelier-accent);
-  color: var(--atelier-accent-ink);
-  padding: 11px 26px;
+  background: var(--navy);
+  color: #fff;
+  padding: 9px 24px;
   font: inherit;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 13.5px;
+  font-weight: 700;
   cursor: pointer;
 }
-.create-submit:hover:not(:disabled) { filter: brightness(1.06); }
+.create-submit:hover:not(:disabled) { background: #1a3354; }
 .create-submit:disabled { opacity: 0.45; cursor: not-allowed; }
 
 @media (max-width: 600px) {

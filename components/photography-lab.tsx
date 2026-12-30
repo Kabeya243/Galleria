@@ -58,6 +58,28 @@ const ASPECTS: { label: string; ratio: number | null }[] = [
   { label: "16:9", ratio: 16 / 9 },
 ];
 
+// One-tap starting points (maquette chips). A preset only writes the
+// light/colour settings below: crop, rotate and skew are never touched,
+// and every slider stays editable afterwards.
+const PRESETS: { label: string; values: Partial<EditSettings> }[] = [
+  {
+    label: "Catalogue",
+    values: { exposure: 0.15, brightness: 10, contrast: 12, saturation: 6, highlights: -8, shadows: 8, temperature: 4, tint: 0, sharpen: 30, cleanBg: 40, cleanThreshold: 240 },
+  },
+  {
+    label: "Gallery",
+    values: { exposure: 0.1, brightness: 6, contrast: 8, saturation: 4, highlights: -12, shadows: 10, temperature: 0, tint: 0, sharpen: 20, cleanBg: 70, cleanThreshold: 235 },
+  },
+  {
+    label: "Soft",
+    values: { exposure: 0.05, brightness: 6, contrast: -8, saturation: -4, highlights: -15, shadows: 18, temperature: 6, tint: 0, sharpen: 8, cleanBg: 25, cleanThreshold: 242 },
+  },
+  {
+    label: "Deep blacks",
+    values: { exposure: 0, brightness: -4, contrast: 28, saturation: 10, highlights: 5, shadows: -25, temperature: 2, tint: 0, sharpen: 25, cleanBg: 30, cleanThreshold: 240 },
+  },
+];
+
 const PREVIEW_MAX = 1100; // long edge of the preview canvas, px
 const EXPORT_MAX = 4096; // long edge cap at export, px
 
@@ -294,6 +316,10 @@ export default function PhotographyLab({
   const [settings, setSettings] = useState<EditSettings>(DEFAULT_SETTINGS);
   const [mode, setMode] = useState<"edit" | "crop">("edit");
   const [showOriginal, setShowOriginal] = useState(false);
+  // Before/after comparison: the original renders on its own canvas,
+  // clipped to the left of this split (percent). Dragging the handle
+  // moves the split; the edited photo stays underneath on the right.
+  const [split, setSplit] = useState(50);
   const [detecting, setDetecting] = useState(false);
   const [detectNote, setDetectNote] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState<"png" | "jpeg" | "webp">("png");
@@ -328,6 +354,8 @@ export default function PhotographyLab({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const originalCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const splitDragRef = useRef(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const dragRef = useRef<{ handle: string; startX: number; startY: number; crop: CropRect } | null>(null);
@@ -449,6 +477,11 @@ export default function PhotographyLab({
     // be placed; in edit mode it shows the cropped result.
     const applyCrop = mode === "edit";
     renderImage(canvas, img, settings, previewSize.w, previewSize.h, applyCrop, showOriginal);
+    const originalCanvas = originalCanvasRef.current;
+    if (originalCanvas && mode === "edit" && !showOriginal) {
+      // Same crop framing as the edit, no adjustments: an honest before.
+      renderImage(originalCanvas, img, settings, previewSize.w, previewSize.h, true, true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [img, settings, mode, showOriginal, previewSize.w, previewSize.h]);
 
@@ -773,86 +806,125 @@ export default function PhotographyLab({
 
   const crop = settings.crop ?? { x: 0.05, y: 0.05, w: 0.9, h: 0.9 };
 
+  const applyPreset = (values: Partial<EditSettings>) =>
+    setSettings((current) => ({ ...current, ...values }));
+  const presetActive = (values: Partial<EditSettings>) =>
+    Object.entries(values).every(([key, value]) => settings[key as keyof EditSettings] === value);
+
+  const moveSplit = (clientX: number, el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0) setSplit(clamp(((clientX - rect.left) / rect.width) * 100, 2, 98));
+  };
+
   return (
     <div className="plab">
       <style>{`
-        .plab { display: grid; gap: 24px; }
-        .plab-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 28px; align-items: start; }
-        @media (max-width: 860px) { .plab-grid { grid-template-columns: 1fr; } }
-        /* Desktop: the lab fills the viewport (same 100dvh frame as the
-           certificate tool): the source picker stays on top, the grid
-           takes the rest, the preview column never scrolls (the stage
-           stays tightly wrapped around the photo so crop dragging
-           keeps working, the canvas scales down to fit), and only the
-           controls scroll, with a hidden scrollbar. Below 860 px
-           everything stacks and flows naturally. */
-        @media (min-width: 861px) {
-          .plab { height: calc(100dvh - 280px); min-height: 560px; grid-template-rows: auto minmax(0, 1fr); }
-          .plab-grid { min-height: 0; align-items: stretch; }
-          .plab-preview-col { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-          .plab-stage { flex: 0 1 auto; min-height: 0; }
-          .plab-stage-inner { max-width: 100%; max-height: 100%; }
-          .plab-stage canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; }
-          .plab-controls { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+        /* Photography Lab v2 (maquette 03): the photo is the hero, with a
+           sliding before/after handle; preset chips and the four
+           essential sliders beside it, everything else folded. Warm
+           gallery white, Lakisa night blue #203E64, Lakisa gold, no
+           green. The local tokens also restyle the LibraryPicker. */
+        .plab {
+          --navy: #203e64; --gold: #b08d4f; --gold-soft: #d2af69;
+          --paper: #faf7f1; --card: #ffffff; --line: #e8e0d2;
+          --ink: #22344a; --muted: #6f7680;
+          --surface-2: #f3eee3; --surface-3: #ffffff;
+          display: grid; gap: 16px; color: var(--ink);
+        }
+        .plab-hero { background: var(--paper); border: 1px solid var(--line); border-radius: 28px; padding: 24px; box-shadow: 0 24px 60px rgba(32,62,100,.08); }
+        .plab-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: 32px; align-items: start; }
+        @media (max-width: 900px) { .plab-grid { grid-template-columns: 1fr; } .plab-hero { padding: 16px; border-radius: 22px; } }
+        /* Desktop: fill the viewport like the other tools; the photo
+           column never scrolls, only the controls do (hidden scrollbar). */
+        @media (min-width: 901px) {
+          .plab { height: calc(100dvh - 280px); min-height: 580px; grid-template-rows: auto minmax(0, 1fr); }
+          .plab-hero { min-height: 0; }
+          .plab-grid { height: 100%; min-height: 0; align-items: stretch; }
+          .plab-preview-col { min-height: 0; display: flex; flex-direction: column; }
+          .plab-stage { flex: 1 1 auto; min-height: 0; }
+          /* Cap the canvas height so a portrait photo fits the stage
+             whole (handle and bottom edge visible); the inner wrapper
+             shrink-wraps it, keeping before/after aligned. */
+          .plab-stage canvas.plab-main { max-width: 100%; max-height: calc(100dvh - 470px); width: auto; height: auto; }
+          .plab-controls { min-height: 0; overflow-y: auto; scrollbar-width: none; padding-right: 2px; }
           .plab-controls::-webkit-scrollbar { display: none; }
         }
-        .plab-stage { position: relative; border: 1px solid var(--line); border-radius: 8px; background: var(--room-color); min-height: 320px; display: grid; place-items: center; overflow: hidden; padding: 16px; }
-        .plab-stage canvas { max-width: 100%; height: auto; display: block; background: #fdfdfc; box-shadow: 0 1px 6px rgba(0,0,0,.08); }
+        .plab-source { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .plab-source .plab-select { flex: 1 1 240px; }
+        .plab-source-note { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+        .plab-source-note strong { color: var(--navy); }
+        .plab-stage { position: relative; border-radius: 20px; background: linear-gradient(160deg, #f3eee3, #ece3d0); min-height: 340px; display: grid; place-items: center; overflow: hidden; padding: 14px; }
+        .plab-stage canvas.plab-main { max-width: 100%; height: auto; display: block; background: #fdfdfc; border-radius: 12px; box-shadow: 0 14px 34px rgba(32,62,100,.16); }
         .plab-stage-inner { position: relative; line-height: 0; }
-        .plab-empty { padding: 48px 24px; text-align: center; color: var(--muted); line-height: 1.6; max-width: 460px; }
-        .plab-empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 8px; }
-        .plab-cropbox { position: absolute; border: 2px solid #ffffff; background: rgba(255,255,255,0.06); box-shadow: 0 0 0 9999px rgba(20,20,18,.35); cursor: move; touch-action: none; }
-        .plab-handle { position: absolute; width: 18px; height: 18px; background: #000000; border: 2px solid #ffffff; border-radius: 50%; touch-action: none; }
+        .plab-before { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; pointer-events: none; }
+        .plab-tag { position: absolute; top: 12px; z-index: 3; background: rgba(255,255,255,.92); color: var(--navy); font-size: 12px; font-weight: 700; line-height: 1; padding: 7px 13px; border-radius: 999px; box-shadow: 0 6px 16px rgba(32,62,100,.16); pointer-events: none; }
+        .plab-tag-before { left: 12px; }
+        .plab-tag-after { right: 12px; }
+        .plab-split { position: absolute; top: 0; bottom: 0; z-index: 4; width: 34px; margin-left: -17px; cursor: ew-resize; touch-action: none; background: transparent; border: 0; padding: 0; }
+        .plab-split::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: #ffffff; box-shadow: 0 0 0 1px rgba(32,62,100,.18); }
+        .plab-split-knob { position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; background: #ffffff; border: 1.5px solid var(--gold-soft); color: var(--navy); display: grid; place-items: center; font-size: 13px; font-weight: 800; letter-spacing: 1px; box-shadow: 0 8px 20px rgba(32,62,100,.22); }
+        .plab-split:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+        .plab-empty { padding: 44px 24px; text-align: center; color: var(--muted); line-height: 1.65; max-width: 460px; font-size: 13.5px; }
+        .plab-empty strong { display: block; font-family: "Fraunces", Georgia, serif; font-weight: 500; color: var(--navy); font-size: 26px; line-height: 1.15; margin-bottom: 10px; }
+        .plab-cropbox { position: absolute; border: 2px solid #ffffff; background: rgba(255,255,255,.06); box-shadow: 0 0 0 9999px rgba(32,62,100,.35); cursor: move; touch-action: none; z-index: 3; }
+        .plab-handle { position: absolute; width: 18px; height: 18px; background: var(--navy); border: 2px solid #ffffff; border-radius: 50%; touch-action: none; }
         .plab-handle-nw { left: -9px; top: -9px; cursor: nwse-resize; }
         .plab-handle-ne { right: -9px; top: -9px; cursor: nesw-resize; }
         .plab-handle-sw { left: -9px; bottom: -9px; cursor: nesw-resize; }
         .plab-handle-se { right: -9px; bottom: -9px; cursor: nwse-resize; }
         .plab-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
         .plab-bar .plab-meta { margin-left: auto; color: var(--muted); font-size: 12px; }
-        .plab-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-        .plab-seg button { border: 0; background: transparent; padding: 8px 12px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
-        .plab-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-        .plab-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); padding: 9px 13px; font-size: 12px; font-weight: 600; cursor: pointer; }
-        .plab-btn:hover:not(:disabled) { border-color: var(--ink); }
-        .plab-btn:disabled { opacity: .5; cursor: default; }
-        .plab-btn-gold { border-color: #ffffff; color: #ffffff; }
-        .plab-btn-dark { background: #343d35; border-color: #343d35; color: #fffdfa; }
-        .plab-btn-dark:hover:not(:disabled) { background: #49564a; border-color: #49564a; }
-        .plab-controls { display: grid; gap: 22px; }
-        .plab-section { border: 1px solid var(--line); border-radius: 8px; padding: 18px; background: var(--paper); }
-        .plab-section h3 { margin: 0 0 4px; font-size: 14px; }
-        .plab-section > p { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-        .plab-slider { display: grid; grid-template-columns: 118px 1fr 44px; gap: 10px; align-items: center; padding: 6px 0; font-size: 12px; }
+        .plab-seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+        .plab-seg button { border: 0; background: transparent; padding: 6px 13px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; border-radius: 999px; }
+        .plab-seg button[aria-pressed="true"] { background: #ffffff; color: var(--navy); box-shadow: 0 2px 8px rgba(32,62,100,.12); }
+        .plab-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; background: #ffffff; color: var(--navy); padding: 8px 15px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+        .plab-btn:hover:not(:disabled) { border-color: var(--gold-soft); }
+        .plab-btn:disabled { opacity: .45; cursor: default; }
+        .plab-btn-navy { background: var(--navy); border-color: var(--navy); color: #ffffff; }
+        .plab-btn-navy:hover:not(:disabled) { background: #2a4e7c; border-color: #2a4e7c; }
+        .plab-btn[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #ffffff; }
+        .plab-controls { display: grid; gap: 18px; align-content: start; }
+        .plab-kicker { margin: 0 0 10px; color: var(--gold); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+        .plab-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .plab-chip { border: 1px solid var(--line); background: #ffffff; color: var(--muted); border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .plab-chip:hover:not(:disabled) { border-color: var(--gold-soft); color: var(--navy); }
+        .plab-chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #ffffff; }
+        .plab-chip:disabled { opacity: .45; cursor: default; }
+        .plab-slider { display: grid; grid-template-columns: 104px 1fr 46px; gap: 12px; align-items: center; padding: 9px 0; font-size: 13.5px; }
         .plab-slider label { color: var(--muted); font-weight: 600; }
-        .plab-slider output { text-align: right; font-variant-numeric: tabular-nums; }
-        .plab-slider input[type="range"] { width: 100%; accent-color: #ffffff; }
+        .plab-slider output { text-align: right; color: var(--navy); font-weight: 700; font-variant-numeric: tabular-nums; }
+        .plab-slider input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 99px; background: var(--line); outline: none; cursor: pointer; }
+        .plab-slider input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 19px; height: 19px; border-radius: 50%; background: #ffffff; border: 1.5px solid var(--gold-soft); box-shadow: inset 0 0 0 4px #ffffff, inset 0 0 0 9px var(--gold-soft), 0 2px 6px rgba(32,62,100,.18); }
+        .plab-slider input[type="range"]::-moz-range-thumb { width: 17px; height: 17px; border-radius: 50%; background: #ffffff; border: 1.5px solid var(--gold-soft); box-shadow: inset 0 0 0 4px #ffffff, inset 0 0 0 9px var(--gold-soft); }
+        .plab-slider input[type="range"]:disabled { opacity: .45; cursor: default; }
+        .plab-export-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--line); padding-top: 16px; }
+        .plab-export-row .plab-format-label { color: var(--muted); font-size: 13.5px; font-weight: 600; margin-right: auto; }
         .plab-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-        .plab-select, .plab-input { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); font-size: 13px; outline: none; min-width: 0; }
-        .plab-select:focus, .plab-input:focus { border-color: var(--ink); }
-        .plab-input { flex: 1; }
-        .plab-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
-        .plab-note strong { color: var(--ink); }
+        .plab-select, .plab-input { height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #ffffff; color: var(--ink); font-size: 13px; outline: none; min-width: 0; }
+        .plab-select:focus, .plab-input:focus { border-color: var(--gold-soft); }
+        .plab-input { flex: 1; border-radius: 12px; }
+        .plab-note { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+        .plab-note strong { color: var(--navy); }
         .plab-compare { user-select: none; -webkit-user-select: none; }
+        .plab-fold { border-top: 1px solid var(--line); padding-top: 6px; }
+        .plab-fold > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 10px 0; font-family: "Fraunces", Georgia, serif; font-size: 18px; color: var(--navy); }
+        .plab-fold > summary::-webkit-details-marker { display: none; }
+        .plab-fold > summary::after { content: "+"; color: var(--gold); font-family: "DM Sans", sans-serif; font-size: 18px; }
+        .plab-fold[open] > summary::after { content: "–"; }
+        .plab-fold-body { padding: 2px 0 12px; }
+        .plab-fold-body > p { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+        .plab-fold fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
         .plab-saved { display: grid; gap: 8px; }
-        .plab-saved-item { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12px; }
-        .plab-saved-item strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .plab-saved-item { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 12px; background: #ffffff; padding: 8px 12px; font-size: 12.5px; }
+        .plab-saved-item strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--navy); }
         .plab-saved-item small { color: var(--muted); }
         .plab-link { border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 2px; text-decoration: underline; text-underline-offset: 2px; }
-        .plab-link:hover { color: var(--ink); }
-        .plab-source { display: grid; gap: 10px; }
-        .plab-source .plab-row { gap: 10px; }
-        .plab-source select { flex: 1; }
+        .plab-link:hover { color: var(--navy); }
       `}</style>
 
       {/* ---- Source picker ---- */}
-      <div className="plab-section plab-source">
-        <h3>1 · Choose a photo</h3>
-        <p>
-          Pick one of your artworks from your library, or upload a photo from this device. An upload is
-          added to your library, so it is ready in every other tool. The original file is never changed.
-          Edits live as settings until you export.
-        </p>
-        <div className="plab-row">
+      <div>
+        <div className="plab-source">
           <select
             className="plab-select"
             aria-label="Artwork with a photo"
@@ -891,301 +963,387 @@ export default function PhotographyLab({
             <strong>Editing:</strong> {source.title}
             {img ? ` · ${img.naturalWidth} × ${img.naturalHeight} px` : ""}
             {source.kind === "artwork" ? " · from your inventory" : " · uploaded from this device"}
+            {" · an upload is added to your library, ready in every other tool."}
           </p>
         )}
       </div>
 
-      <div className="plab-grid">
-        {/* ---- Preview ---- */}
-        <div className="plab-preview-col">
-          <div className="plab-stage" ref={stageRef}>
-            {!img && !loadingImage && (
-              <div className="plab-empty">
-                <strong>No photo open yet.</strong>
-                Choose one of your artworks above, or upload a photo of a work on paper. For the best result,
-                photograph the work straight on, in even daylight, with the whole sheet (including its white
-                border) in the frame. The lab will help you straighten it, crop to the edge, and clean the
-                background.
-              </div>
-            )}
-            {loadingImage && <div className="plab-empty">Opening your photo…</div>}
-            {imgError && !img && (
-              <div className="plab-empty">
-                <strong>Could not open that photo.</strong>
-                {imgError}
-              </div>
-            )}
-            {img && (
-              <div className="plab-stage-inner">
-                <canvas ref={canvasRef} aria-label="Photo preview" />
-                {mode === "crop" && (
-                  <div
-                    className="plab-cropbox"
-                    style={{
-                      left: `${crop.x * 100}%`,
-                      top: `${crop.y * 100}%`,
-                      width: `${crop.w * 100}%`,
-                      height: `${crop.h * 100}%`,
-                    }}
-                    onPointerDown={(e) => onCropPointerDown(e, "move")}
-                    onPointerMove={onCropPointerMove}
-                    onPointerUp={endCropDrag}
-                    onPointerCancel={endCropDrag}
-                    role="group"
-                    aria-label="Crop rectangle: drag to move, drag a corner to resize"
-                  >
-                    {(["nw", "ne", "sw", "se"] as const).map((h) => (
-                      <span
-                        key={h}
-                        className={`plab-handle plab-handle-${h}`}
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          onCropPointerDown(e, h);
-                        }}
-                        onPointerMove={onCropPointerMove}
-                        onPointerUp={endCropDrag}
-                        onPointerCancel={endCropDrag}
+      <div className="plab-hero">
+        <div className="plab-grid">
+          {/* ---- Photo hero: before / after ---- */}
+          <div className="plab-preview-col">
+            <div className="plab-stage" ref={stageRef}>
+              {!img && !loadingImage && (
+                <div className="plab-empty">
+                  <strong>No photo open yet.</strong>
+                  Choose one of your artworks above, or upload a photo of a work on paper. For the best
+                  result, photograph the work straight on, in even daylight, with the whole sheet
+                  (including its white border) in the frame. The lab will help you straighten it, crop
+                  to the edge, and clean the background.
+                </div>
+              )}
+              {loadingImage && <div className="plab-empty">Opening your photo…</div>}
+              {imgError && !img && (
+                <div className="plab-empty">
+                  <strong>Could not open that photo.</strong>
+                  {imgError}
+                </div>
+              )}
+              {img && (
+                <div className="plab-stage-inner">
+                  <canvas ref={canvasRef} className="plab-main" aria-label="Photo preview" />
+                  {mode === "edit" && !showOriginal && (
+                    <>
+                      <canvas
+                        ref={originalCanvasRef}
+                        className="plab-before"
+                        style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+                        aria-hidden="true"
                       />
-                    ))}
-                  </div>
-                )}
+                      <span className="plab-tag plab-tag-before">Before</span>
+                      <span className="plab-tag plab-tag-after">After</span>
+                      <button
+                        type="button"
+                        className="plab-split"
+                        style={{ left: `${split}%` }}
+                        role="slider"
+                        aria-label="Before and after comparison"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(split)}
+                        onPointerDown={(e) => {
+                          splitDragRef.current = true;
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          const inner = e.currentTarget.parentElement;
+                          if (inner) moveSplit(e.clientX, inner);
+                        }}
+                        onPointerMove={(e) => {
+                          if (!splitDragRef.current) return;
+                          const inner = e.currentTarget.parentElement;
+                          if (inner) moveSplit(e.clientX, inner);
+                        }}
+                        onPointerUp={() => {
+                          splitDragRef.current = false;
+                        }}
+                        onPointerCancel={() => {
+                          splitDragRef.current = false;
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "ArrowLeft") setSplit((v) => clamp(v - 4, 2, 98));
+                          if (e.key === "ArrowRight") setSplit((v) => clamp(v + 4, 2, 98));
+                        }}
+                      >
+                        <span className="plab-split-knob" aria-hidden="true">‹›</span>
+                      </button>
+                    </>
+                  )}
+                  {mode === "crop" && (
+                    <div
+                      className="plab-cropbox"
+                      style={{
+                        left: `${crop.x * 100}%`,
+                        top: `${crop.y * 100}%`,
+                        width: `${crop.w * 100}%`,
+                        height: `${crop.h * 100}%`,
+                      }}
+                      onPointerDown={(e) => onCropPointerDown(e, "move")}
+                      onPointerMove={onCropPointerMove}
+                      onPointerUp={endCropDrag}
+                      onPointerCancel={endCropDrag}
+                      role="group"
+                      aria-label="Crop rectangle: drag to move, drag a corner to resize"
+                    >
+                      {(["nw", "ne", "sw", "se"] as const).map((h) => (
+                        <span
+                          key={h}
+                          className={`plab-handle plab-handle-${h}`}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            onCropPointerDown(e, h);
+                          }}
+                          onPointerMove={onCropPointerMove}
+                          onPointerUp={endCropDrag}
+                          onPointerCancel={endCropDrag}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {img && (
+              <div className="plab-bar">
+                <div className="plab-seg" role="group" aria-label="Preview mode">
+                  <button type="button" aria-pressed={mode === "edit"} onClick={() => setMode("edit")}>
+                    Edit view
+                  </button>
+                  <button type="button" aria-pressed={mode === "crop"} onClick={() => setMode("crop")}>
+                    Crop view
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="plab-btn plab-compare"
+                  onPointerDown={() => setShowOriginal(true)}
+                  onPointerUp={() => setShowOriginal(false)}
+                  onPointerLeave={() => setShowOriginal(false)}
+                  onPointerCancel={() => setShowOriginal(false)}
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  Hold to see original
+                </button>
+                <span className="plab-meta">
+                  {showOriginal
+                    ? "Showing the original photo"
+                    : mode === "crop"
+                      ? "Drag the rectangle to set the crop"
+                      : exportSize
+                        ? `Export will be ${exportSize.w} × ${exportSize.h} px`
+                        : ""}
+                </span>
               </div>
             )}
+            {imgError && img && <p className="plab-note">{imgError}</p>}
           </div>
 
-          {img && (
-            <div className="plab-bar">
-              <div className="plab-seg" role="group" aria-label="Preview mode">
-                <button type="button" aria-pressed={mode === "edit"} onClick={() => setMode("edit")}>
-                  Edit view
-                </button>
-                <button type="button" aria-pressed={mode === "crop"} onClick={() => setMode("crop")}>
-                  Crop view
-                </button>
-              </div>
-              <button
-                type="button"
-                className="plab-btn plab-compare"
-                onPointerDown={() => setShowOriginal(true)}
-                onPointerUp={() => setShowOriginal(false)}
-                onPointerLeave={() => setShowOriginal(false)}
-                onPointerCancel={() => setShowOriginal(false)}
-                onContextMenu={(e) => e.preventDefault()}
-              >
-                Hold to see original
-              </button>
-              <span className="plab-meta">
-                {showOriginal
-                  ? "Showing the original photo"
-                  : mode === "crop"
-                    ? "Drag the gold rectangle to set the crop"
-                    : exportSize
-                      ? `Export will be ${exportSize.w} × ${exportSize.h} px`
-                      : ""}
-              </span>
-            </div>
-          )}
-          {imgError && img && <p className="plab-note">{imgError}</p>}
-        </div>
-
-        {/* ---- Controls ---- */}
-        <div className="plab-controls">
-          <fieldset className="plab-section" disabled={!img} style={{ border: "1px solid var(--line)" }}>
-            <h3>2 · Crop &amp; straighten</h3>
-            <p>
-              Fix the framing first. Edge detection scans in from the borders for the first non-white row and
-              column. It is an estimate, so check the rectangle before you export.
-            </p>
-            <div className="plab-row" style={{ marginBottom: 12 }}>
-              {ASPECTS.map((a) => (
-                <button
-                  key={a.label}
-                  type="button"
-                  className="plab-btn"
-                  onClick={() => applyAspect(a.ratio)}
-                  aria-pressed={
-                    a.ratio === null
-                      ? settings.crop === null
-                      : !!settings.crop &&
-                        Math.abs(settings.crop.w / settings.crop.h - a.ratio) < 0.02
-                  }
-                >
-                  {a.label}
-                </button>
-              ))}
-            </div>
-            <div className="plab-row">
-              <button type="button" className="plab-btn plab-btn-gold" onClick={detectEdges} disabled={detecting}>
-                {detecting ? "Detecting…" : "Detect artwork edges"}
-              </button>
-              <button
-                type="button"
-                className="plab-btn"
-                onClick={() => {
-                  setSettings((s) => ({ ...s, crop: null }));
-                  setMode("edit");
-                }}
-              >
-                Clear crop
-              </button>
-            </div>
-            {detectNote && <p className="plab-note">{detectNote}</p>}
-            <Slider label="Rotate" value={settings.rotate} min={-45} max={45} step={0.1} unit="°" onChange={(v) => set("rotate", v)} />
-            <Slider label="Skew: horizontal" value={settings.skewX} min={-30} max={30} step={0.1} unit="°" onChange={(v) => set("skewX", v)} />
-            <Slider label="Skew: vertical" value={settings.skewY} min={-30} max={30} step={0.1} unit="°" onChange={(v) => set("skewY", v)} />
-          </fieldset>
-
-          <fieldset className="plab-section" disabled={!img} style={{ border: "1px solid var(--line)" }}>
-            <h3>3 · Light &amp; colour</h3>
-            <p>Applied live to the preview. Nothing is written to your original photo.</p>
-            <Slider label="Exposure" value={settings.exposure} min={-2} max={2} step={0.05} unit="" onChange={(v) => set("exposure", v)} />
-            <Slider label="Brightness" value={settings.brightness} min={-100} max={100} step={1} unit="" onChange={(v) => set("brightness", v)} />
-            <Slider label="Contrast" value={settings.contrast} min={-100} max={100} step={1} unit="" onChange={(v) => set("contrast", v)} />
-            <Slider label="Highlights" value={settings.highlights} min={-100} max={100} step={1} unit="" onChange={(v) => set("highlights", v)} />
-            <Slider label="Shadows" value={settings.shadows} min={-100} max={100} step={1} unit="" onChange={(v) => set("shadows", v)} />
-            <Slider label="Saturation" value={settings.saturation} min={-100} max={100} step={1} unit="" onChange={(v) => set("saturation", v)} />
-            <Slider label="Temperature" value={settings.temperature} min={-100} max={100} step={1} unit="" onChange={(v) => set("temperature", v)} />
-            <Slider label="Tint" value={settings.tint} min={-100} max={100} step={1} unit="" onChange={(v) => set("tint", v)} />
-            <Slider label="Sharpen" value={settings.sharpen} min={0} max={100} step={1} unit="" onChange={(v) => set("sharpen", v)} />
-          </fieldset>
-
-          <fieldset className="plab-section" disabled={!img} style={{ border: "1px solid var(--line)" }}>
-            <h3>4 · Clean background</h3>
-            <p>
-              For photos of works on white paper. Pixels brighter than the threshold drift toward pure white.
-              It only ever touches near-white areas, never the artwork itself. Keep the strength low if the paper
-              has warm tones you want to keep.
-            </p>
-            <Slider label="Strength" value={settings.cleanBg} min={0} max={100} step={1} unit="%" onChange={(v) => set("cleanBg", v)} />
-            <Slider label="Threshold" value={settings.cleanThreshold} min={200} max={255} step={1} unit="" onChange={(v) => set("cleanThreshold", v)} />
-          </fieldset>
-
-          <div className="plab-section">
-            <h3>5 · Reset, save &amp; export</h3>
-            <p>
-              Export renders your settings at the original resolution (capped at 4096 px on the long edge, never
-              upscaled). The file downloads to this device; your original stays exactly as it was.
-            </p>
-            <div className="plab-row" style={{ marginBottom: 12 }}>
-              <button type="button" className="plab-btn" disabled={!img || isDefault(settings)} onClick={() => setSettings(DEFAULT_SETTINGS)}>
-                Reset all edits
-              </button>
-              <select
-                className="plab-select"
-                aria-label="Export format"
-                value={exportFormat}
-                onChange={(e) => setExportFormat(e.target.value as "png" | "jpeg" | "webp")}
-              >
-                <option value="png">PNG</option>
-                <option value="jpeg">JPEG</option>
-                <option value="webp">WebP</option>
-              </select>
-              <button type="button" className="plab-btn plab-btn-dark" disabled={!img || exporting} onClick={exportImage}>
-                {exporting ? "Exporting…" : "Export edited photo"}
-              </button>
-            </div>
-            {exportSize && img && (
-              <p className="plab-note">
-                Export size: <strong>{exportSize.w} × {exportSize.h} px</strong>
-                {exportSize.nativeW !== exportSize.w || exportSize.nativeH !== exportSize.h
-                  ? ` (scaled down from ${exportSize.nativeW} × ${exportSize.nativeH} px to fit the 4096 px cap)`
-                  : " (full original resolution)"}
-                .
-              </p>
-            )}
-            {exportNote && <p className="plab-note">{exportNote}</p>}
-
-            <div style={{ marginTop: 18, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
-              <div className="plab-row">
-                <input
-                  className="plab-input"
-                  type="text"
-                  placeholder="Name this edit: e.g. “Nose Ring, catalogue crop”"
-                  value={saveName}
-                  onChange={(e) => setSaveName(e.target.value)}
-                  disabled={!img}
-                  maxLength={200}
-                />
-                <button type="button" className="plab-btn" disabled={!img || saving} onClick={saveEdit}>
-                  {saving ? "Saving…" : "Save edit"}
-                </button>
-              </div>
-              {notice && <p className="plab-note">{notice}</p>}
-              <div className="plab-saved" style={{ marginTop: 14 }}>
-                {savedLoading && <p className="plab-note">Loading your saved edits…</p>}
-                {!savedLoading && saved.length === 0 && (
-                  <p className="plab-note">No saved edits yet. Saved edits keep your settings for an artwork, so you can re-apply them later.</p>
-                )}
-                {saved.map((entry) => (
-                  <div key={entry.id} className="plab-saved-item">
-                    {renamingId === entry.id ? (
-                      <input
-                        className="plab-input"
-                        value={renameValue}
-                        autoFocus
-                        maxLength={200}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void renameSaved(entry.id, renameValue);
-                          if (e.key === "Escape") setRenamingId(null);
-                        }}
-                      />
-                    ) : (
-                      <strong>{entry.title}</strong>
-                    )}
-                    <small>{new Date(entry.updatedAt).toLocaleDateString()}</small>
-                    {renamingId === entry.id ? (
-                      <>
-                        <button type="button" className="plab-link" onClick={() => void renameSaved(entry.id, renameValue)}>
-                          Save
-                        </button>
-                        <button type="button" className="plab-link" onClick={() => setRenamingId(null)}>
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" className="plab-link" onClick={() => void applySaved(entry)}>
-                          Apply
-                        </button>
-                        <button
-                          type="button"
-                          className="plab-link"
-                          onClick={() => {
-                            setRenamingId(entry.id);
-                            setRenameValue(entry.title);
-                          }}
-                        >
-                          Rename
-                        </button>
-                        <button
-                          type="button"
-                          className="plab-link"
-                          onClick={() => {
-                            if (confirmDeleteId === entry.id) {
-                              setConfirmDeleteId(null);
-                              void deleteSaved(entry.id, entry.title);
-                            } else {
-                              setConfirmDeleteId(entry.id);
-                              window.setTimeout(
-                                () => setConfirmDeleteId((current) => (current === entry.id ? null : current)),
-                                10000,
-                              );
-                            }
-                          }}
-                        >
-                          {confirmDeleteId === entry.id ? "Click again to delete" : "Delete"}
-                        </button>
-                      </>
-                    )}
-                  </div>
+          {/* ---- Controls ---- */}
+          <div className="plab-controls">
+            <div>
+              <p className="plab-kicker">Presets</p>
+              <div className="plab-chips">
+                {PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className="plab-chip"
+                    disabled={!img}
+                    aria-pressed={presetActive(preset.values)}
+                    onClick={() => applyPreset(preset.values)}
+                  >
+                    {preset.label}
+                  </button>
                 ))}
               </div>
-              <p className="plab-note" style={{ marginTop: 10 }}>
-                To change a saved edit, apply it, adjust the settings, and save it again under the same name,
-                then delete the older copy.
-              </p>
             </div>
+
+            <fieldset disabled={!img} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+              <Slider label="Light" value={settings.brightness} min={-100} max={100} step={1} unit="" signed onChange={(v) => set("brightness", v)} />
+              <Slider label="Contrast" value={settings.contrast} min={-100} max={100} step={1} unit="" signed onChange={(v) => set("contrast", v)} />
+              <Slider label="Sharpness" value={settings.sharpen} min={0} max={100} step={1} unit="" signed onChange={(v) => set("sharpen", v)} />
+              <Slider label="Warmth" value={settings.temperature} min={-100} max={100} step={1} unit="" signed onChange={(v) => set("temperature", v)} />
+            </fieldset>
+
+            <div>
+              <div className="plab-export-row">
+                <span className="plab-format-label">Format</span>
+                <div className="plab-seg" role="group" aria-label="Export format">
+                  {(["jpeg", "png", "webp"] as const).map((format) => (
+                    <button
+                      key={format}
+                      type="button"
+                      aria-pressed={exportFormat === format}
+                      onClick={() => setExportFormat(format)}
+                    >
+                      {format.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="plab-row" style={{ marginTop: 14, justifyContent: "space-between" }}>
+                <button type="button" className="plab-btn" disabled={!img || isDefault(settings)} onClick={() => setSettings(DEFAULT_SETTINGS)}>
+                  Reset
+                </button>
+                <button type="button" className="plab-btn plab-btn-navy" disabled={!img || exporting} onClick={exportImage}>
+                  {exporting ? "Exporting…" : "Export the photo"}
+                </button>
+              </div>
+              {exportSize && img && (
+                <p className="plab-note">
+                  Export size: <strong>{exportSize.w} × {exportSize.h} px</strong>
+                  {exportSize.nativeW !== exportSize.w || exportSize.nativeH !== exportSize.h
+                    ? ` (scaled down from ${exportSize.nativeW} × ${exportSize.nativeH} px to fit the 4096 px cap, never upscaled)`
+                    : " (full original resolution, never upscaled)"}
+                  .
+                </p>
+              )}
+              {exportNote && <p className="plab-note">{exportNote}</p>}
+              <p className="plab-note">Your original is never touched. Edits live as settings until you export.</p>
+            </div>
+
+            <details className="plab-fold">
+              <summary>More light &amp; colour</summary>
+              <div className="plab-fold-body">
+                <p>Applied live to the preview. Nothing is written to your original photo.</p>
+                <fieldset disabled={!img}>
+                  <Slider label="Exposure" value={settings.exposure} min={-2} max={2} step={0.05} unit="" onChange={(v) => set("exposure", v)} />
+                  <Slider label="Highlights" value={settings.highlights} min={-100} max={100} step={1} unit="" signed onChange={(v) => set("highlights", v)} />
+                  <Slider label="Shadows" value={settings.shadows} min={-100} max={100} step={1} unit="" signed onChange={(v) => set("shadows", v)} />
+                  <Slider label="Saturation" value={settings.saturation} min={-100} max={100} step={1} unit="" signed onChange={(v) => set("saturation", v)} />
+                  <Slider label="Tint" value={settings.tint} min={-100} max={100} step={1} unit="" signed onChange={(v) => set("tint", v)} />
+                </fieldset>
+              </div>
+            </details>
+
+            <details className="plab-fold">
+              <summary>Crop &amp; straighten</summary>
+              <div className="plab-fold-body">
+                <p>
+                  Fix the framing first. Edge detection scans in from the borders for the first non-white
+                  row and column. It is an estimate, so check the rectangle in Crop view before you export.
+                </p>
+                <fieldset disabled={!img}>
+                  <div className="plab-row" style={{ marginBottom: 12 }}>
+                    {ASPECTS.map((a) => (
+                      <button
+                        key={a.label}
+                        type="button"
+                        className="plab-btn"
+                        onClick={() => applyAspect(a.ratio)}
+                        aria-pressed={
+                          a.ratio === null
+                            ? settings.crop === null
+                            : !!settings.crop &&
+                              Math.abs(settings.crop.w / settings.crop.h - a.ratio) < 0.02
+                        }
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="plab-row">
+                    <button type="button" className="plab-btn" onClick={detectEdges} disabled={detecting}>
+                      {detecting ? "Detecting…" : "Detect artwork edges"}
+                    </button>
+                    <button
+                      type="button"
+                      className="plab-btn"
+                      onClick={() => {
+                        setSettings((s) => ({ ...s, crop: null }));
+                        setMode("edit");
+                      }}
+                    >
+                      Clear crop
+                    </button>
+                  </div>
+                  {detectNote && <p className="plab-note">{detectNote}</p>}
+                  <Slider label="Rotate" value={settings.rotate} min={-45} max={45} step={0.1} unit="°" onChange={(v) => set("rotate", v)} />
+                  <Slider label="Skew horizontal" value={settings.skewX} min={-30} max={30} step={0.1} unit="°" onChange={(v) => set("skewX", v)} />
+                  <Slider label="Skew vertical" value={settings.skewY} min={-30} max={30} step={0.1} unit="°" onChange={(v) => set("skewY", v)} />
+                </fieldset>
+              </div>
+            </details>
+
+            <details className="plab-fold">
+              <summary>Clean background</summary>
+              <div className="plab-fold-body">
+                <p>
+                  For photos of works on white paper. Pixels brighter than the threshold drift toward pure
+                  white. It only ever touches near-white areas, never the artwork itself. Keep the
+                  strength low if the paper has warm tones you want to keep.
+                </p>
+                <fieldset disabled={!img}>
+                  <Slider label="Strength" value={settings.cleanBg} min={0} max={100} step={1} unit="%" onChange={(v) => set("cleanBg", v)} />
+                  <Slider label="Threshold" value={settings.cleanThreshold} min={200} max={255} step={1} unit="" onChange={(v) => set("cleanThreshold", v)} />
+                </fieldset>
+              </div>
+            </details>
+
+            <details className="plab-fold">
+              <summary>Saved edits</summary>
+              <div className="plab-fold-body">
+                <p>
+                  Saved edits keep your settings for an artwork, so you can re-apply them later. To change
+                  one, apply it, adjust the settings, save it again under the same name, then delete the
+                  older copy.
+                </p>
+                <div className="plab-row">
+                  <input
+                    className="plab-input"
+                    type="text"
+                    placeholder="Name this edit: e.g. “Nose Ring, catalogue crop”"
+                    value={saveName}
+                    onChange={(e) => setSaveName(e.target.value)}
+                    disabled={!img}
+                    maxLength={200}
+                  />
+                  <button type="button" className="plab-btn" disabled={!img || saving} onClick={saveEdit}>
+                    {saving ? "Saving…" : "Save edit"}
+                  </button>
+                </div>
+                {notice && <p className="plab-note">{notice}</p>}
+                <div className="plab-saved" style={{ marginTop: 14 }}>
+                  {savedLoading && <p className="plab-note">Loading your saved edits…</p>}
+                  {!savedLoading && saved.length === 0 && (
+                    <p className="plab-note">No saved edits yet.</p>
+                  )}
+                  {saved.map((entry) => (
+                    <div key={entry.id} className="plab-saved-item">
+                      {renamingId === entry.id ? (
+                        <input
+                          className="plab-input"
+                          value={renameValue}
+                          autoFocus
+                          maxLength={200}
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void renameSaved(entry.id, renameValue);
+                            if (e.key === "Escape") setRenamingId(null);
+                          }}
+                        />
+                      ) : (
+                        <strong>{entry.title}</strong>
+                      )}
+                      <small>{new Date(entry.updatedAt).toLocaleDateString()}</small>
+                      {renamingId === entry.id ? (
+                        <>
+                          <button type="button" className="plab-link" onClick={() => void renameSaved(entry.id, renameValue)}>
+                            Save
+                          </button>
+                          <button type="button" className="plab-link" onClick={() => setRenamingId(null)}>
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" className="plab-link" onClick={() => void applySaved(entry)}>
+                            Apply
+                          </button>
+                          <button
+                            type="button"
+                            className="plab-link"
+                            onClick={() => {
+                              setRenamingId(entry.id);
+                              setRenameValue(entry.title);
+                            }}
+                          >
+                            Rename
+                          </button>
+                          <button
+                            type="button"
+                            className="plab-link"
+                            onClick={() => {
+                              if (confirmDeleteId === entry.id) {
+                                setConfirmDeleteId(null);
+                                void deleteSaved(entry.id, entry.title);
+                              } else {
+                                setConfirmDeleteId(entry.id);
+                                window.setTimeout(
+                                  () => setConfirmDeleteId((current) => (current === entry.id ? null : current)),
+                                  10000,
+                                );
+                              }
+                            }}
+                          >
+                            {confirmDeleteId === entry.id ? "Click again to delete" : "Delete"}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </details>
           </div>
         </div>
       </div>
@@ -1200,6 +1358,7 @@ function Slider({
   max,
   step,
   unit,
+  signed = false,
   onChange,
 }: {
   label: string;
@@ -1208,9 +1367,12 @@ function Slider({
   max: number;
   step: number;
   unit: string;
+  signed?: boolean;
   onChange: (v: number) => void;
 }) {
   const shown = Number.isInteger(step) ? String(Math.round(value)) : value.toFixed(1);
+  const display = signed && value > 0 ? `+${shown}` : shown;
+  const pct = ((value - min) / (max - min)) * 100;
   return (
     <div className="plab-slider">
       <label>{label}</label>
@@ -1221,10 +1383,13 @@ function Slider({
         max={max}
         step={step}
         value={value}
+        style={{
+          background: `linear-gradient(to right, var(--gold-soft) 0%, var(--gold-soft) ${pct}%, var(--line) ${pct}%, var(--line) 100%)`,
+        }}
         onChange={(e) => onChange(Number(e.target.value))}
       />
       <output>
-        {shown}
+        {display}
         {unit}
       </output>
     </div>

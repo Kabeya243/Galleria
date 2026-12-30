@@ -2321,79 +2321,6 @@ export default function MockupStudio({
 
   return (
     <div className="ms-wrap">
-      <style>{`
-        .ms-wrap { display: flex; flex-direction: column; gap: 20px; }
-        .ms-layout { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 20px; align-items: start; }
-        @media (min-width: 1301px) { .ms-layout { grid-template-columns: minmax(0, 1fr) 640px; } }
-        @media (max-width: 900px) { .ms-layout { grid-template-columns: 1fr; } }
-        @media (min-width: 901px) {
-          .ms-layout { height: calc(100dvh - 300px); min-height: 560px; align-items: stretch; }
-          .ms-preview { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-          .ms-preview canvas { min-height: 0; max-height: 100%; width: auto; max-width: 100%; height: auto; object-fit: contain; margin: 0 auto; }
-          .ms-panel { min-height: 0; max-height: none; overflow-y: auto; scrollbar-width: none; }
-          .ms-panel::-webkit-scrollbar { display: none; }
-        }
-        .ms-preview { background: #fff; border: 1px solid #e8e2d6; border-radius: 12px; padding: 12px; }
-        .ms-preview canvas { width: 100%; height: auto; display: block; border-radius: 6px; background: #f4f2ee; touch-action: none; cursor: grab; }
-        .ms-preview canvas:active { cursor: grabbing; }
-        .ms-preview canvas:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 2px; }
-        .ms-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-        .ms-res-group { display: flex; border: 1px solid #d9d4c9; border-radius: 999px; overflow: hidden; background: #fdfdfc; }
-        .ms-res-group button { border: 0; border-right: 1px solid #d9d4c9; background: transparent; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; color: #1a1a1a; }
-        .ms-res-group button:last-child { border-right: 0; }
-        .ms-res-group button[aria-pressed="true"] { background: #1a1a1a; color: #fdfdfc; }
-        .ms-caption { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: #6b655c; }
-        .ms-panel { background: #fff; border: 1px solid #e8e2d6; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100dvh - 300px); overflow-y: auto; overflow-x: hidden; }
-        .ms-panel-head { position: sticky; top: -12px; z-index: 2; margin: -12px -12px 0; padding: 12px 12px 10px; background: #fff; border-bottom: 1px solid #e8e2d6; }
-        .ms-panel-head h2 { font-family: "Fraunces", Georgia, serif; font-size: 16px; margin: 0; color: #1a1a1a; }
-        .ms-panel-head p { margin: 2px 0 0; font-size: 12px; color: #6b655c; }
-        .ms-section { background: #fdfdfc; border: 1px solid #e8e2d6; border-radius: 10px; padding: 12px; }
-        .ms-section h3 { font-family: "Fraunces", Georgia, serif; font-size: 14px; margin: 0 0 10px; color: #1a1a1a; }
-        .ms-step { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 999px; background: #1a1a1a; color: #fdfdfc; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700; margin-right: 8px; vertical-align: -4px; }
-        .ms-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .ms-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4a4440; }
-        .ms-field input[type="number"], .ms-field input[type="text"], .ms-field select { border: 1px solid #d9d4c9; border-radius: 8px; padding: 6px 8px; font-size: 13px; background: #fdfdfc; color: #1a1a1a; width: 100%; }
-        .ms-field input[type="range"] { width: 100%; accent-color: #1a1a1a; }
-        .ms-field input[type="color"] { width: 100%; height: 32px; border: 1px solid #d9d4c9; border-radius: 8px; background: #fdfdfc; padding: 2px; }
-        .ms-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4a4440; }
-        .ms-check input { accent-color: #1a1a1a; width: 16px; height: 16px; }
-        .ms-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-        .ms-chip { border: 1px solid #d9d4c9; background: #fdfdfc; color: #1a1a1a; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
-        .ms-chip[aria-pressed="true"] { background: #1a1a1a; color: #fdfdfc; border-color: #1a1a1a; }
-        .ms-profiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-        .ms-profile { display: flex; align-items: center; gap: 7px; border: 1px solid #d9d4c9; background: #fdfdfc; color: #1a1a1a; border-radius: 8px; padding: 7px 8px; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
-        .ms-profile[aria-pressed="true"] { border-color: #1a1a1a; box-shadow: 0 0 0 1px #1a1a1a; }
-        .ms-swatch { width: 20px; height: 20px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.18); flex-shrink: 0; box-shadow: inset 0 0 0 3px rgba(255,255,255,0.25); }
-        .ms-walls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-        @media (max-width: 480px) { .ms-walls { grid-template-columns: 1fr; } }
-        .ms-walls button { border: 1px solid #d9d4c9; border-radius: 8px; padding: 0; overflow: hidden; cursor: pointer; background: #fdfdfc; text-align: left; }
-        .ms-walls button[aria-pressed="true"] { border-color: #1a1a1a; box-shadow: 0 0 0 2px #1a1a1a; }
-        .ms-walls img, .ms-walls canvas { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: #e8e2d6; }
-        .ms-walls span { display: block; font-size: 11px; line-height: 1.35; padding: 5px 6px 6px; color: #1a1a1a; }
-        .ms-artlist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-        @media (min-width: 1301px) { .ms-artlist { grid-template-columns: 1fr 1fr 1fr; } }
-        .ms-art { display: flex; gap: 8px; align-items: center; border: 1px solid #e8e2d6; border-radius: 8px; padding: 3px; cursor: pointer; background: #fdfdfc; text-align: left; width: 100%; min-width: 0; }
-        .ms-art[aria-pressed="true"] { border-color: #1a1a1a; box-shadow: 0 0 0 1px #1a1a1a; }
-        .ms-thumb { width: 28px; height: 28px; border-radius: 4px; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 10px; }
-        .ms-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .ms-art strong { display: block; font-size: 12px; color: #1a1a1a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ms-art small { display: block; color: #6b655c; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ms-art > span:last-child { min-width: 0; flex: 1; }
-        .ms-btn { border: 1px solid #1a1a1a; background: #1a1a1a; color: #fdfdfc; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
-        .ms-btn:disabled { opacity: 0.5; cursor: wait; }
-        .ms-btn-ghost { background: #fdfdfc; color: #1a1a1a; }
-        .ms-btn-danger { background: #fdfdfc; color: #8a2f1d; border-color: #e8b4a6; }
-        .ms-note { font-size: 12px; color: #6b655c; margin: 0; line-height: 1.6; }
-        .ms-error { font-size: 13px; color: #8a2f1d; background: #fdf0ec; border: 1px solid #e8b4a6; border-radius: 8px; padding: 10px 12px; margin: 0; }
-        .ms-ok { font-size: 13px; color: #2f5d3a; background: #eef6ef; border: 1px solid #bcd8c0; border-radius: 8px; padding: 10px 12px; margin: 0; }
-        .ms-saved { display: flex; flex-direction: column; gap: 8px; }
-        .ms-saved-item { display: flex; align-items: center; gap: 8px; border: 1px solid #e8e2d6; border-radius: 8px; padding: 8px 10px; background: #fdfdfc; }
-        .ms-saved-item strong { flex: 1; font-size: 13px; color: #1a1a1a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ms-saved-item button { border: 1px solid #d9d4c9; background: #fff; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; color: #1a1a1a; }
-        .ms-saved-item input { flex: 1; border: 1px solid #1a1a1a; border-radius: 6px; padding: 4px 8px; font-size: 13px; }
-        .ms-export { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
-        .ms-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-      `}</style>
 
       <div className="ms-layout">
         <div className="ms-preview">
@@ -2521,7 +2448,9 @@ export default function MockupStudio({
                     aria-pressed={selectedConfig.base === profile.variant}
                     onClick={() => applyQuickProfile(profile.variant)}
                   >
-                    <span className="ms-swatch" style={{ backgroundColor: profile.swatch }} />
+                    <span className="ms-swatch" style={{ border: `7px solid ${profile.swatch}`, backgroundColor: selected.color }}>
+                      {selected.imageUrl ? <img src={selected.imageUrl} alt="" loading="lazy" /> : null}
+                    </span>
                     {profile.label}
                   </button>
                 ))}
@@ -2698,7 +2627,7 @@ export default function MockupStudio({
                   </p>
                 </>
               )}
-              <label className="ms-field" style={{ marginTop: 8 }}>
+              <label className="ms-field ms-height-field">
                 {t("framesWallsTool", "centreHeight")}: {Math.round(selected.hangCm)} cm
                 <input
                   type="range"

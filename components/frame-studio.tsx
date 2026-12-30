@@ -261,22 +261,6 @@ export default function FrameStudio({
 
   return (
     <div className="fs-layout">
-      <style>{`
-        .fs-layout { display: grid; grid-template-columns: minmax(340px, 460px) 1fr; gap: 20px; align-items: start; }
-        @media (max-width: 900px) { .fs-layout { grid-template-columns: 1fr; } }
-        /* Desktop: the studio fills the viewport (same 100dvh frame as
-           the certificate tool): the preview workspace never scrolls
-           (the framed artwork is centred and fits), and only the
-           controls panel scrolls, with a hidden scrollbar. Below
-           900 px the columns stack and everything flows naturally. */
-        @media (min-width: 901px) {
-          .fs-layout { height: calc(100dvh - 280px); min-height: 560px; align-items: stretch; }
-          .fs-panel { min-height: 0; overflow-y: auto; scrollbar-width: none; }
-          .fs-panel::-webkit-scrollbar { display: none; }
-          .fs-workspace { min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        }
-        .fs-workspace { min-width: 0; }
-      `}</style>
       <div className="fs-panel">
       {/* Artwork picker. */}
       <div className="property-section">
@@ -312,7 +296,7 @@ export default function FrameStudio({
       {/* Quick profiles first, full catalogue below. */}
       <div className="property-section">
         <label>FRAME PROFILE</label>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "6px" }}>
+        <div className="fw-quick">
           {(
             [
               ["oak", "Light oak", "#c8a06a"],
@@ -326,16 +310,13 @@ export default function FrameStudio({
             <button
               key={variant}
               type="button"
+              className="fw-quick-btn"
               aria-pressed={frameConfig?.base === variant}
               onClick={() => applyQuickProfile(variant)}
-              style={{
-                display: "flex", alignItems: "center", gap: "7px", padding: "7px 8px",
-                border: "1px solid var(--border)", borderRadius: "8px", background: "var(--surface-3)",
-                color: "var(--ink)", fontSize: "11px", fontWeight: 600, cursor: "pointer", textAlign: "left",
-                boxShadow: frameConfig?.base === variant ? "0 0 0 1px var(--ink)" : undefined,
-              }}
             >
-              <span style={{ width: 20, height: 20, borderRadius: 4, backgroundColor: swatch, border: "1px solid rgba(0,0,0,0.18)", flexShrink: 0 }} />
+              <span className="fw-vignette" style={{ border: `7px solid ${swatch}`, backgroundColor: selected.color }}>
+                {selected.imageUrl ? <img src={selected.imageUrl} alt="" loading="lazy" /> : null}
+              </span>
               {label}
             </button>
           ))}
@@ -710,40 +691,26 @@ export default function FrameStudio({
       </div>
       <div className="fs-workspace">
       {/* Live preview of the artwork in the current frame, and save. */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "20px",
-          alignItems: "flex-start",
-          padding: "16px 0",
-          borderBottom: "1px solid var(--border)",
-        }}
-      >
-        <div
-          style={{
-            flex: "0 0 auto", maxWidth: "100%", padding: "28px",
-            background: "linear-gradient(180deg, #f8f6f1 0%, #efe9dd 100%)",
-            border: "1px solid var(--border)", borderRadius: "10px",
-          }}
-        >
-          <div style={{ filter: "drop-shadow(10px 14px 16px rgba(40,30,20,0.35))" }}>
+      <div className="fw-hero-inner">
+        <div className="fw-hero-frame">
+          <div style={{ filter: "drop-shadow(14px 20px 24px rgba(40,30,20,0.32))" }}>
             <FrameThumbnail
               variant={previewVariant}
               config={custom}
               imageUrl={selected.imageUrl}
               artworkColor={selected.color}
-              width={420}
-              height={315}
+              width={560}
+              height={420}
             />
           </div>
         </div>
-        <div style={{ flex: "1 1 220px", minWidth: "220px" }}>
-          <p className="eyebrow" style={{ margin: "0 0 6px" }}>
-            <span className="status-dot" /> CURRENT FRAME
+        <div className="fw-cartel">
+          <p className="eyebrow">CURRENT FRAME</p>
+          <h3>{selected.title}</h3>
+          <p style={{ margin: "0 0 4px", color: "var(--muted)" }}>
+            {[selected.dimensions, currentLabel].filter(Boolean).join(" · ")}
           </p>
-          <h3 style={{ margin: "0 0 6px", fontSize: "18px" }}>{currentLabel}</h3>
-          <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: "9px", lineHeight: 1.6 }}>
+          <p style={{ margin: "0 0 8px", color: "var(--muted)" }}>
             {isCustomFrame(frameValue)
               ? `A custom frame, based on ${FRAME_VARIANTS[frameConfig?.base ?? "wood"]?.label ?? frameConfig?.base}.`
               : "A built-in frame style. Pick another below, or customise this one."}

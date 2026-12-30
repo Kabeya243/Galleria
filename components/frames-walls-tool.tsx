@@ -5,6 +5,7 @@ import FrameStudio, { type FrameStudioArtwork } from "@/components/frame-studio"
 import LibraryPicker, { type LibraryPickerWork } from "@/components/library-picker";
 import MockupStudio from "@/components/mockup-studio";
 import { useT } from "@/lib/i18n";
+import styles from "./frames-walls.module.css";
 
 // Frames & Art on Walls: the merged tool. One tool, two views sharing the
 // same artworks:
@@ -101,28 +102,17 @@ export default function FramesWallsTool({
   }
 
   return (
-    <div>
-      <style>{`
-        .fw-tabs { display: flex; gap: 8px; margin: 0 0 16px; flex-wrap: wrap; align-items: center; }
-        .fw-tab { border: 1px solid var(--border); background: var(--surface-3); color: var(--ink); border-radius: 999px; padding: 8px 16px; font-size: 12px; font-weight: 600; cursor: pointer; }
-        .fw-tab[aria-selected="true"] { background: var(--ink); color: var(--surface-3); border-color: var(--ink); }
-        .fw-steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
-        .fw-step { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--surface-3); color: var(--ink); border-radius: 999px; padding: 6px 13px 6px 7px; font-size: 12px; font-weight: 600; }
-        .fw-step b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 999px; background: var(--ink); color: var(--surface-3); font-size: 11px; }
-        .fw-step[data-active="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-        .fw-intro { margin: 0 0 16px; color: var(--muted); font-size: 12px; line-height: 1.7; max-width: 720px; }
-        .fw-empty { border: 1px solid var(--border); border-radius: 12px; padding: 28px 22px; max-width: 640px; }
-        .fw-empty strong { display: block; font-size: 15px; margin: 0 0 8px; }
-        .fw-empty p { margin: 0 0 16px; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
-      `}</style>
-      <p className="fw-intro">{t("framesWallsTool", "intro")}</p>
-      <div className="fw-steps" aria-label="Steps">
-        <span className="fw-step" data-active={view === "frames"}><b>1</b>{t("framesWallsTool", "step1")}</span>
-        <span className="fw-step" data-active={view === "frames"}><b>2</b>{t("framesWallsTool", "step2")}</span>
-        <span className="fw-step" data-active={view === "walls"}><b>3</b>{t("framesWallsTool", "step3")}</span>
+    <div className={styles.root}>
+      <div className={styles.topRow}>
+        <p className={styles.intro}>{t("framesWallsTool", "intro")}</p>
+        <div className={styles.steps} aria-label="Steps">
+          <span className={styles.step} data-active={view === "frames"}><b>1</b>{t("framesWallsTool", "step1")}</span>
+          <span className={styles.step} data-active={view === "frames"}><b>2</b>{t("framesWallsTool", "step2")}</span>
+          <span className={styles.step} data-active={view === "walls"}><b>3</b>{t("framesWallsTool", "step3")}</span>
+        </div>
       </div>
       {liveArtworks.length === 0 ? (
-        <div className="fw-empty">
+        <div className={styles.empty}>
           <strong>No artworks yet.</strong>
           <p>
             Choose a work from your library, or add a new one here. It is saved to your library first, then you can
@@ -132,12 +122,12 @@ export default function FramesWallsTool({
         </div>
       ) : (
         <>
-          <div className="fw-tabs" role="tablist" aria-label="Frames and Art on Walls views">
+          <div className={styles.tabs} role="tablist" aria-label="Frames and Art on Walls views">
             <button
               type="button"
               role="tab"
               aria-selected={view === "frames"}
-              className="fw-tab"
+              className={styles.tab}
               onClick={() => setView("frames")}
             >
               {t("framesWallsTool", "framesTab")}
@@ -146,12 +136,14 @@ export default function FramesWallsTool({
               type="button"
               role="tab"
               aria-selected={view === "walls"}
-              className="fw-tab"
+              className={styles.tab}
               onClick={() => setView("walls")}
             >
               {t("framesWallsTool", "wallsTab")}
             </button>
-            <LibraryPicker media="image" allowUpload artistName={artistName} onPick={handleLibraryPick} />
+            <span className={styles.pickerSlot}>
+              <LibraryPicker media="image" allowUpload artistName={artistName} onPick={handleLibraryPick} />
+            </span>
           </div>
 
           <div role="tabpanel" aria-label="Frames" style={{ display: view === "frames" ? "" : "none" }}>
